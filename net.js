@@ -10,10 +10,26 @@
   N.send = m => { const c = N.conn; if (c && c.open) { try { c.send(m); } catch (e) { } } };
   const local = q.get('net') === 'local';
 
+  /* ---------- relay servers ----------
+     When two homes can't connect directly, the data goes through a TURN relay. PeerJS's own TURN servers
+     (eu-0/us-0.turn.peerjs.com) no longer exist, so the game uses a free Metered account (app "torosyosos",
+     credential "toros-y-osos", 20 GB/month; dashboard.metered.ca). These values are public on purpose: a browser
+     game can't hide them. If they stop working, make a new credential there and paste it here.
+     ?relay=1 forces every connection through the relay, to test it with two tabs. */
+  const TURN_USER = '8023dc24adea0723c55bcca1', TURN_PASS = 'ybCDHy6tI1HT04sw';
+  const ICE = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:stun.relay.metered.ca:80' },
+    { urls: ['turn:standard.relay.metered.ca:80', 'turn:standard.relay.metered.ca:80?transport=tcp', 'turn:standard.relay.metered.ca:443', 'turns:standard.relay.metered.ca:443?transport=tcp'], username: TURN_USER, credential: TURN_PASS },
+  ];
+
   /* ---------- transport ---------- */
   function peerOpts() {
-    const ps = q.get('ps'); if (!ps) return { debug: 0 };
-    const [host, port] = ps.split(':'); return { host, port: +port || 9000, path: '/', secure: location.protocol === 'https:', debug: 0 };
+    const o = { debug: 0, config: { iceServers: ICE, sdpSemantics: 'unified-plan' } };
+    if (q.get('relay') === '1') o.config.iceTransportPolicy = 'relay';
+    const ps = q.get('ps'); if (!ps) return o;
+    const [host, port] = ps.split(':'); return Object.assign(o, { host, port: +port || 9000, path: '/', secure: location.protocol === 'https:' });
   }
   // A stand-in for PeerJS over BroadcastChannel, for testing two tabs on one machine (?net=local).
   function localPeer(id) {
@@ -35,7 +51,8 @@
 
   function why(e) {
     const t = e && e.type;
-    if (t === 'peer-unavailable') return 'No existe una sala con ese código. Revisa las letras.';
+    if (t === 'peer-unavailable') return 'No existe una sala con ese código. Revisa las letras, y que quien creó la sala tenga el juego abierto en pantalla.';
+    if (t === 'timeout') return 'La sala existe, pero no se pudo conectar con la otra casa. Vuelvan a intentar; quien creó la sala debe tener el juego abierto en pantalla.';
     if (t === 'browser-incompatible' || t === 'webrtc') return 'Este navegador no permite jugar en línea. Prueba con Chrome, Edge o Safari actualizados.';
     if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed' || !N.available())
       return /claude\.ai|claudeusercontent|anthropic/.test(location.href + document.referrer) ? 'Dentro de Claude no se puede jugar en línea. Abre la versión que subiste a GitHub.' : 'No se pudo llegar al servidor de salas. Revisa tu internet y vuelve a intentar.';
@@ -72,7 +89,7 @@
     if (!N.available()) return fail({ type: 'network' });
     let peer; try { peer = newPeer(); } catch (e) { return fail({ type: 'webrtc' }); }
     N.peer = peer; emit('joining', code);
-    clearTimeout(joinTimer); joinTimer = setTimeout(() => { if (!N.connected && N.role === 'guest') fail({ type: 'timeout' }); }, 15000);
+    clearTimeout(joinTimer); joinTimer = setTimeout(() => { if (!N.connected && N.role === 'guest') fail({ type: 'timeout' }); }, 20000);
     peer.on('open', () => {
       const c = N.conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
       c.on('open', () => { clearTimeout(joinTimer); N.connected = true; emit('joined', code); });
