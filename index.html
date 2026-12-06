@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Toros y Osos</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{ /* One bright world: sky behind, navy glass panels, gold accent. The HUD hugs the edges and the island owns the middle. */
+  --sky1:#62bbff; --sky2:#d9f1ff; --panel:rgba(19,27,58,.88); --panel2:rgba(255,255,255,.1); --ink:#fff; --mute:#b9c5ea;
+  --gold:#ffc83d; --green:#5fd24a; --red:#ff5a4a; --line:rgba(255,255,255,.16);
+  --font:"Baloo 2","Trebuchet MS",system-ui,sans-serif; color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:linear-gradient(#62bbff,#d9f1ff);background:linear-gradient(var(--sky1),var(--sky2) 78%);font-family:var(--font);color:var(--ink);font-size:15px;line-height:1.25;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{position:relative;height:100%;overflow:hidden}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 0 rgba(8,12,30,.35),0 10px 24px rgba(8,12,30,.25)}
+.btn{background:var(--gold);color:#3a2500;font-weight:800;border-radius:12px;padding:9px 16px;box-shadow:0 4px 0 #b9831a;transition:transform .06s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b9831a}
+.btn.alt{background:#34406f;color:#fff;box-shadow:0 4px 0 #1d2647}
+.btn.red{background:var(--red);color:#fff;box-shadow:0 4px 0 #a8342a}
+.btn:disabled{filter:saturate(.3) brightness(.75);cursor:not-allowed}
+.coin{display:inline-block;width:.95em;height:.95em;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffc83d 45%,#d98f12);border:1.5px solid #a86a00;vertical-align:-.12em}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="c" aria-label="Toros y Osos, juego de defensa de torres"></canvas>
+
+<style>
+#hud{position:absolute;inset:0;pointer-events:none}
+#hud>*{pointer-events:auto}
+#top{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 0;pointer-events:none}
+#top>*{pointer-events:auto}
+.pill{display:flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill small{font-weight:500;color:var(--mute);font-size:13px}
+.pill svg{width:18px;height:18px}
+.pill.bump{animation:bump .25s}
+@keyframes bump{50%{transform:scale(1.14)}}
+.sp{flex:1}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{background:none;border-radius:999px;padding:3px 10px;font-weight:800;color:var(--mute);min-width:36px}
+.seg button.on{background:var(--gold);color:#3a2500}
+.ib{width:38px;height:38px;border-radius:50%;background:var(--panel);border:1px solid var(--line);font-weight:800;font-size:15px;display:grid;place-items:center}
+.ib.off{color:#7f8ab3;text-decoration:line-through}
+#toasts{position:absolute;top:58px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(92vw,460px)}
+.toast{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 16px;font-weight:700;animation:tin .25s,tout .4s 2.6s forwards;text-align:center}
+.toast.good{border-color:var(--green);color:#c9ffbf}.toast.bad{border-color:var(--red);color:#ffd0ca}
+@keyframes tin{from{transform:translateY(-10px);opacity:0}}@keyframes tout{to{opacity:0;transform:translateY(-8px)}}
+#banner{position:absolute;top:24%;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 4px 0 rgba(10,16,40,.55),0 0 22px rgba(10,16,40,.35)}
+#banner b{display:block;font-size:clamp(34px,7vw,64px);font-weight:800;line-height:1}
+#banner span{font-size:clamp(15px,2.6vw,22px);font-weight:700;color:#fff3c4}
+#banner.show{animation:ban 2.6s forwards}
+@keyframes ban{0%{opacity:0;transform:scale(.7)}12%{opacity:1;transform:scale(1.06)}18%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
+#cards{position:absolute;left:10px;top:58px;display:flex;flex-direction:column;gap:6px;width:min(300px,62vw);pointer-events:none}
+.ecard{display:flex;gap:10px;align-items:center;padding:8px 12px 8px 8px;animation:tin .3s,tout .5s 6.5s forwards}
+.ecard img{width:52px;height:52px;flex:none;background:var(--panel2);border-radius:10px}
+.ecard b{display:block;font-size:16px}.ecard small{color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.ecard p{margin:0;font-size:13px;color:var(--mute);line-height:1.2}
+#wc{position:absolute;right:10px;top:58px;width:232px;padding:10px 12px 12px}
+#wc h3{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--mute)}#wc h3 b{color:#fff;font-size:17px}
+#chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.chip{display:flex;align-items:center;gap:2px;background:var(--panel2);border-radius:9px;padding:1px 7px 1px 2px;font-weight:800;font-size:13px}
+.chip img{width:26px;height:26px}
+#lanes{font-size:12.5px;color:var(--mute);margin:-3px 0 8px}
+#mkt{border-radius:10px;padding:5px 9px 6px;margin-bottom:8px;background:rgba(255,200,61,.14);border:1px solid rgba(255,200,61,.5);font-size:12px;line-height:1.2;color:var(--mute)}
+#mkt b{display:block;font-size:14.5px;color:var(--gold)}
+#mkt.bull{background:rgba(56,224,106,.14);border-color:rgba(56,224,106,.6)}#mkt.bull b,#mkt.bubble b{color:#6dff9a}
+#mkt.bubble{background:rgba(56,224,106,.2);border-color:#6dff9a}
+#mkt.bear{background:rgba(255,138,61,.14);border-color:rgba(255,138,61,.6)}#mkt.bear b{color:#ffa565}
+#mkt.crash{background:rgba(255,42,42,.25);border-color:#ff4a4a;animation:bump .5s infinite}#mkt.crash b{color:#ff6a5a}
+#tint{position:absolute;inset:0;pointer-events:none!important;background:rgba(255,0,0,.07);box-shadow:inset 0 0 140px 50px rgba(255,10,10,.6);opacity:0;transition:opacity .4s}
+#tint.on{opacity:1;animation:tp 1s infinite alternate}@keyframes tp{to{opacity:.55}}
+.tb span.sale{color:#6dff9a}
+#btnWave{width:100%;font-size:16px}
+#btnWave small{display:block;font-weight:700;font-size:12px;opacity:.8}
+#left{font-weight:700;font-size:14px}#prog{height:8px;border-radius:9px;background:var(--panel2);overflow:hidden;margin-top:6px}#prog i{display:block;height:100%;background:var(--gold);width:0}
+</style>
+<div id="hud" class="hidden">
+  <div id="top">
+    <div class="pill" id="pLives" title="Vidas del castillo"><svg viewBox="0 0 20 20"><path fill="#ff5a4a" d="M10 18 2.6 10.4a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.5z"/></svg><span id="lives">20</span></div>
+    <div class="pill" id="pGold" title="Oro"><i class="coin"></i><span id="gold">0</span></div>
+    <div class="pill" title="Oleada"><small>Oleada</small><span id="wave">0</span><small id="waveMax">/ 20</small></div>
+    <div class="sp"></div>
+    <div class="seg" id="speed" role="group" aria-label="Velocidad"><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="3">3×</button></div>
+    <button class="ib" id="btnSound" aria-label="Sonido" title="Sonido (M)">♪</button>
+    <button class="ib" id="btnPause" aria-label="Pausa" title="Pausa (P)">II</button>
+  </div>
+  <div id="tint"></div>
+  <div id="cards"></div>
+  <div id="toasts"></div>
+  <div id="banner"><b></b><span></span></div>
+  <div id="wc" class="glass">
+    <div id="mkt" class="hidden"><b></b><span></span></div>
+    <div id="wcNext"><h3>Siguiente: <b id="wcN">Oleada 1</b></h3><div id="chips"></div><div id="lanes"></div>
+      <button class="btn" id="btnWave">Comenzar oleada</button></div>
+    <div id="wcNow" class="hidden"><h3><b id="wcNow2">Oleada 1</b> en curso</h3><div id="left">Quedan 0 enemigos</div><div id="prog"><i></i></div></div>
+  </div>
+
+<style>
+#tp{position:absolute;right:10px;bottom:118px;width:268px;padding:10px 12px 12px}
+#tp header{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+#tp header img{width:54px;height:54px;background:var(--panel2);border-radius:10px}
+#tp h3{margin:0;font-size:18px;line-height:1.1}
+#tpLv{color:var(--gold);letter-spacing:2px;font-size:14px}
+#tpStats{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:13.5px;margin:4px 0 8px;font-variant-numeric:tabular-nums}
+#tpStats dt{color:var(--mute)}#tpStats dd{margin:0;font-weight:700}#tpStats em{font-style:normal;color:var(--green)}
+#tp p{margin:0 0 9px;font-size:12.5px;color:var(--mute);line-height:1.25}
+#tp .row{display:flex;gap:8px}#tp .row .btn{flex:1;padding:7px 6px;font-size:14px}
+#tpX{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:var(--panel2);font-weight:800}
+#bottom{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:flex-end;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px));pointer-events:none}
+#bottom>*{pointer-events:auto}
+.hcard{display:flex;gap:8px;align-items:center;padding:7px 9px;flex:none;position:relative}
+.hcard .por{width:56px;height:56px;border-radius:12px;background:linear-gradient(#7fd0ff,#bfe8ff);border:2px solid var(--hc);padding:0;overflow:hidden;flex:none}
+.hcard .por img{width:100%;height:100%;display:block}
+.hcard.ko .por img{filter:grayscale(1) brightness(.6)}
+.hcard.active{box-shadow:0 0 0 3px var(--hc),0 6px 0 rgba(8,12,30,.35)}
+.hInfo{width:104px}.hInfo b{font-size:15px;display:flex;justify-content:space-between;gap:6px}.hInfo b span{color:var(--gold);font-size:12.5px;white-space:nowrap}
+.hInfo small{display:block;font-size:11px;color:var(--mute);margin-top:2px;white-space:nowrap}
+.bar{height:9px;border-radius:9px;background:rgba(0,0,0,.4);overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;width:100%;background:var(--green);transition:width .15s}
+.bar.xp{height:5px}.bar.xp i{background:var(--gold)}
+.abil{position:relative;width:56px;height:56px;border-radius:12px;background:#34406f;box-shadow:0 4px 0 #1d2647;overflow:hidden;display:grid;place-items:center;flex:none}
+.abil svg{width:34px;height:34px}.abil kbd,.tb kbd{position:absolute;left:4px;top:2px;font:800 11px var(--font);color:var(--mute)}
+.abil i{position:absolute;left:0;right:0;bottom:0;background:rgba(8,12,30,.78);height:0}
+.abil em{position:absolute;inset:0;display:grid;place-items:center;font:800 18px var(--font);font-style:normal}
+.abil.aim{outline:3px solid var(--gold)}
+.tb .dots{position:absolute;right:5px;top:5px;display:flex;gap:3px}.tb .dots b{width:11px;height:11px;border-radius:50%;border:2px solid #fff;display:none}
+.tb .dots b.on{display:block}
+#bar{display:flex;gap:6px;padding:7px;overflow-x:auto;scrollbar-width:none;min-width:0}
+#bar::-webkit-scrollbar{display:none}
+.tb{position:relative;flex:none;width:76px;height:86px;border-radius:12px;background:#34406f;box-shadow:0 4px 0 #1d2647;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:4px;font-weight:800;font-size:13.5px;transition:transform .08s}
+.tb img{width:54px;height:54px;margin-bottom:-4px;pointer-events:none}
+.tb span{display:flex;gap:3px;align-items:center;font-variant-numeric:tabular-nums}
+.tb.sel{background:#4a5aa0;outline:3px solid var(--gold);transform:translateY(-4px)}
+.tb.poor{filter:saturate(.35) brightness(.72)}.tb.poor span{color:#ff9d92}
+#tip{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);padding:8px 14px;max-width:min(430px,92vw);text-align:center;font-size:13.5px;pointer-events:none}
+#tip b{font-size:15.5px}#tip span{color:var(--mute)}
+#floats{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.float{position:absolute;font-weight:800;font-size:16px;transform:translate(-50%,-50%);animation:fl 1s forwards;text-shadow:0 2px 0 rgba(10,16,40,.7);white-space:nowrap}
+.float.gold{color:var(--gold)}.float.life{color:var(--red);font-size:26px}.float.lvl{color:#fff;font-size:20px}.float.combo{color:#ff8fc4;font-size:22px}
+@keyframes fl{to{transform:translate(-50%,-190%);opacity:0}}
+@media (max-width:820px),(max-height:520px){
+  body{font-size:13.5px}.pill{font-size:15px;padding:3px 9px}.pill small{font-size:11px}.pill svg{width:15px;height:15px}.ib{width:32px;height:32px}.seg button{min-width:30px;padding:2px 7px}
+  #top{gap:5px;padding-left:6px;padding-right:6px}#toasts,#cards,#wc{top:46px}
+  #wc{width:176px;padding:7px 9px 9px;right:6px}#wc h3{font-size:12px;margin-bottom:4px}#wc h3 b{font-size:14px}.chip{font-size:11.5px}.chip img{width:20px;height:20px}#lanes{display:none}#btnWave{font-size:13.5px;padding:6px 8px}
+  #cards{left:6px;width:min(230px,52vw)}.ecard img{width:38px;height:38px}.ecard p{font-size:11.5px}
+  #bottom{padding-left:6px;padding-right:6px;gap:6px}.hcard{padding:5px 6px;gap:5px}.hcard .por{width:42px;height:42px}.hInfo{width:70px}.hInfo b{font-size:12.5px}.hInfo small{display:none}
+  .abil{width:44px;height:44px}.abil svg{width:26px;height:26px}.abil kbd,.tb kbd{display:none}
+  #bar{padding:5px;gap:5px}.tb{width:56px;height:64px;font-size:12px}.tb img{width:40px;height:40px}
+  #tp{width:226px;right:6px;bottom:88px}#tip{bottom:84px}
+}
+@media (max-height:520px){#tp{bottom:auto;top:46px;right:190px;padding:8px 10px 10px}#tpDesc{display:none}#tp header{margin-bottom:3px}#tp header img{width:36px;height:36px}#tp h3{font-size:15px}#tpStats{grid-template-columns:auto 1fr auto 1fr;font-size:12px;margin:2px 0 6px;gap:1px 7px}#tpStats dd{white-space:nowrap}#tp{width:290px}#tp .row .btn{padding:5px;font-size:13px}#cards{width:min(210px,30vw)}}
+@media (max-width:560px) and (orientation:portrait){#top{gap:4px}#top .pill small:first-child{display:none}.pill{padding:3px 8px}.seg button{min-width:26px;padding:2px 5px}#cards{top:132px;width:min(260px,70vw)}#tp .row .btn{white-space:nowrap;font-size:13px}#bottom{flex-wrap:wrap}.hcard{order:1}#bar{order:2;width:100%}#tp{bottom:150px}#tip{bottom:150px}}
+</style>
+  <div id="tip" class="glass hidden"></div>
+  <div id="tp" class="glass hidden">
+    <button id="tpX" aria-label="Cerrar">×</button>
+    <header><img id="tpImg" alt=""><div><h3 id="tpName"></h3><div id="tpLv"></div></div></header>
+    <dl id="tpStats"></dl><p id="tpDesc"></p>
+    <div class="row"><button class="btn" id="tpUp"></button><button class="btn alt" id="tpSell"></button></div>
+  </div>
+  <div id="bottom">
+    <div id="bar" class="glass" role="toolbar" aria-label="Torres"></div>
+  </div>
+</div>
+<div id="floats"></div>
+
+<style>
+.ov{position:absolute;inset:0;display:flex;align-items:center;padding:20px clamp(14px,5vw,64px);overflow:auto}
+.ov.dim{background:rgba(10,16,40,.5);justify-content:center}
+.sheet{padding:22px 24px 24px;width:min(400px,100%);max-height:100%;overflow:auto}
+.sheet h1{margin:0;font-size:clamp(34px,6vw,48px);white-space:nowrap;line-height:.9;font-weight:800;text-wrap:balance;text-shadow:0 4px 0 rgba(8,12,30,.5)}
+.sheet h1 span{color:var(--gold)}
+.sheet h2{margin:0 0 8px;font-size:30px;line-height:1;text-wrap:balance}
+.sheet>p{margin:8px 0 16px;color:var(--mute);font-size:15.5px;max-width:34ch}
+.sheet label{display:block;font-weight:700;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.sheet input{width:100%;font:700 17px var(--font);color:#fff;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:7px 11px;user-select:text;-webkit-user-select:text}
+#diff{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#diff button{background:#34406f;border-radius:10px;padding:7px 4px;font-weight:800;line-height:1.1}
+#diff button small{display:block;font-weight:500;font-size:11.5px;color:var(--mute)}
+#diff button.on{background:var(--gold);color:#3a2500}#diff button.on small{color:#6b4a08}
+.stack{display:flex;flex-direction:column;gap:9px;margin-top:16px}.stack .btn{font-size:18px;padding:11px}
+.stack .btn small{display:block;font-size:12px;font-weight:700;opacity:.75}
+.maps{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.maps button{background:#26305a;border-radius:10px;padding:6px 9px;text-align:left;font-weight:800;font-size:15px;line-height:1.15;border:2px solid transparent}
+.maps button small{display:flex;justify-content:space-between;gap:6px;font-weight:500;font-size:11.5px;color:var(--mute)}.maps button small i{font-style:normal;color:var(--gold);letter-spacing:1px}
+.maps button.on{background:var(--gold);color:#3a2500}.maps button.on small{color:#6b4a08}.maps button.on small i{color:#8a5a00}
+#mapDesc{margin:7px 0 10px;font-size:13.5px;min-height:2.4em}
+.pc{display:flex;flex-direction:column;gap:4px;min-width:0}.pick .of{background:#34406f;border:0;border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700;color:var(--mute);display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pick .of b{display:inline;font-size:12px;color:#fff}
+.modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:4px}
+.online{margin-top:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+#onStart{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#onStart .or{color:var(--mute);font-size:13px}
+.join{display:flex;gap:6px;flex:1;min-width:180px}.join input::placeholder{letter-spacing:.06em;font-size:14px}.join input{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:18px!important;padding:6px 8px!important}
+.code{display:flex;align-items:center;gap:10px}.code small{color:var(--mute);font-size:12px;max-width:5.5em;line-height:1.1}.code b{font-size:34px;letter-spacing:.18em;color:var(--gold);font-variant-numeric:tabular-nums;flex:1}.code .btn{padding:6px 12px;font-size:14px}
+#onStatus{margin:6px 0 2px;font-size:13.5px;color:#e6ebff}.lnk{background:none;color:var(--mute);text-decoration:underline;padding:0;font-size:13px}
+.err{margin:8px 0 0;font-size:13px;color:#ffc2bb;background:rgba(255,90,74,.15);border-radius:8px;padding:6px 9px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.rules{margin-top:10px;font-size:13px}.rules summary{cursor:pointer;color:var(--mute);font-weight:700}
+#rules{display:grid;gap:5px;margin-top:6px}.rrow{display:grid;grid-template-columns:5.6em 1fr 1fr 1fr;gap:4px;align-items:center}.rrow span{color:var(--mute);font-size:12.5px}
+.rrow button{background:#26305a;border-radius:8px;padding:4px 2px;font-weight:700;font-size:12.5px}.rrow button.on{background:var(--gold);color:#3a2500}
+.sheet button:disabled{opacity:.45;cursor:default}
+.hcard.other{opacity:.86}.hcard.other .abil{box-shadow:none;background:#2a3358}
+.modes button{background:#34406f;border-radius:10px;padding:8px 6px;font-weight:800;line-height:1.1;font-size:16px}.modes button small{display:block;font-weight:500;font-size:11.5px;color:var(--mute)}
+.modes button.on{background:var(--gold);color:#3a2500}.modes button.on small{color:#6b4a08}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.pick button{background:#26305a;border-radius:12px;padding:6px;display:flex;gap:8px;align-items:center;text-align:left;border:2px solid transparent;line-height:1.15}
+.pick button img{width:46px;height:46px;border-radius:9px;background:linear-gradient(#7fd0ff,#bfe8ff);flex:none}
+.pick button b{display:block;font-size:16px}.pick button small{font-size:11.5px;color:var(--mute)}
+.pick button.on{border-color:var(--hc);background:#323e72}.pick.both button{cursor:default;border-color:var(--hc)}
+.sheet.wide{width:min(640px,100%)}.lead{margin:6px 0 12px;color:var(--mute);font-size:14.5px}.lead b{color:#ff8fc4}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ctl{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 12px;border-top:4px solid var(--hc)}
+.ctl h3{margin:0 0 6px;font-size:16px}.ctl ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:13.5px;color:var(--mute)}
+.ctl kbd,.how kbd{font:800 12px var(--font);color:#fff;background:#34406f;border-radius:5px;padding:1px 6px;box-shadow:0 2px 0 #1d2647}
+@media (max-width:560px){.two{grid-template-columns:1fr}}
+.how{margin:14px 0 0;padding:0;list-style:none;font-size:13.5px;color:var(--mute);display:grid;gap:5px}.how b{color:#fff}
+.stats{display:grid;grid-template-columns:1fr auto;gap:3px 14px;margin:12px 0 4px;font-size:16px}.stats dd{margin:0;font-weight:800;font-variant-numeric:tabular-nums;text-align:right}.stats dt{color:var(--mute)}
+@media (max-width:700px){.ov{align-items:flex-end;justify-content:center;padding:10px}.sheet{padding:16px 18px 18px}.sheet>p{margin:6px 0 10px;font-size:14px}.stack{margin-top:12px}}
+@media (max-height:760px){.sheet .how{display:none}.sheet h1{font-size:36px}}
+@media (max-height:520px){.ov{align-items:flex-start}.sheet{padding:12px 16px}.sheet h1{font-size:28px}.sheet>p{display:none}#mapDesc{display:none}.maps{grid-template-columns:repeat(4,1fr);margin-bottom:6px}.maps button{font-size:12.5px;padding:4px 6px}.maps button small{display:none}.how{display:none}.stack{flex-direction:row;margin-top:10px}.stack .btn{flex:1;font-size:15px;padding:8px}.sheet label{margin-top:7px}.pick{margin-top:6px}.pick button img{width:34px;height:34px}.lead{font-size:12.5px;margin:4px 0 8px}.ctl ul{font-size:12px}}
+</style>
+<div id="menu" class="ov">
+  <div class="sheet glass">
+    <h1>Toros <span>y Osos</span></h1>
+    <label id="lblMap" style="margin-top:8px">Mapa</label>
+    <div id="maps" class="maps" role="group" aria-labelledby="lblMap"></div>
+    <p id="mapDesc"></p>
+    <div class="modes" role="group" aria-label="Modo de juego"><button id="mSolo" class="on">Un jugador<small>solo tú</small></button><button id="mCoop">Juntos<small>misma compu</small></button><button id="mOnline">En línea<small>cada quien en su casa</small></button></div>
+    <div id="online" class="online hidden">
+      <div id="onStart"><button class="btn" id="btnHost">Crear sala</button><span class="or">o</span><div class="join"><label for="inCode" class="sr">Código de la sala</label><input id="inCode" maxlength="4" placeholder="CÓDIGO" autocomplete="off" spellcheck="false"><button class="btn alt" id="btnJoin">Unirme</button></div></div>
+      <div id="onRoom" class="hidden"><div class="code"><small id="lblHost">Tu sala</small><b id="roomCode">····</b><button id="btnCopy" class="btn alt">Copiar</button></div><p id="onStatus"></p><button class="lnk" id="btnLeave">Salir de la sala</button></div>
+      <p id="onErr" class="err hidden"></p>
+    </div>
+    <div id="pick" class="pick"></div>
+    <label id="lblDiff">Dificultad</label>
+    <div id="diff" role="group" aria-labelledby="lblDiff"></div>
+    <details class="rules"><summary>Reglas de la partida</summary><div id="rules"></div></details>
+    <div class="stack"><button class="btn" id="btnPlay">Jugar</button></div>
+    <ul class="how" id="howMenu"></ul>
+  </div>
+</div>
+<div id="coopHelp" class="ov dim hidden">
+  <div class="sheet glass wide"><h2>Cómo se juega en pareja</h2>
+    <p class="lead">Comparten el oro y las vidas. Cada quien construye solo en su mitad, pero los dos pueden caminar por toda la isla. Si atacan juntos al mismo enemigo hacen <b>combo</b> y pegan más fuerte. Si uno cae, el otro lo levanta acercándose.</p>
+    <div class="two"><div class="ctl" style="--hc:#4f8dff"><h3 id="ctlH0">Lucho</h3><ul id="ctl0"></ul></div><div class="ctl" style="--hc:#ff5fa2"><h3 id="ctlH1">Yorka</h3><ul id="ctl1"></ul></div></div>
+    <p class="lead" id="padInfo">El mouse o el dedo sirven para los dos: toca un retrato para elegir a quién mueves.</p>
+    <div class="stack"><button class="btn" id="btnGo">¡A defender!</button></div></div>
+</div>
+<div id="pause" class="ov dim hidden">
+  <div class="sheet glass"><h2>Pausa</h2>
+    <ul class="how" id="howPause" style="margin-top:4px"></ul>
+    <div class="stack"><button class="btn" id="btnResume">Continuar</button><button class="btn alt" id="btnRestart">Reiniciar partida</button><button class="btn alt" id="btnQuit">Salir al menú</button></div></div>
+</div>
+<div id="end" class="ov dim hidden">
+  <div class="sheet glass"><h2 id="endT"></h2><p id="endP" style="margin:0"></p>
+    <dl class="stats" id="endS"></dl>
+    <div class="stack"><button class="btn hidden" id="btnEndless">Seguir en modo infinito</button><button class="btn" id="btnAgain">Jugar otra vez</button><button class="btn alt" id="btnEndMenu">Salir al menú</button></div></div>
+</div>
+</div>
+<script src="three.min.js"></script>
+<script src="vox.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="net.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
