@@ -116,3 +116,15 @@
 @keyframes pbBlink{from{opacity:1}to{opacity:.35}}
 #arc.over .pbArr{display:none!important}
 @media (orientation:portrait){#arc.pb #arcToasts{top:calc(216px + env(safe-area-inset-top,0px))}}
+/* Duelo de castillos: the little map with both roads */
+#duMap{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(60px + env(safe-area-inset-top,0px));width:184px;height:auto;border-radius:10px;border:2px solid rgba(255,255,255,.32);background:rgba(10,16,40,.6);pointer-events:none;image-rendering:pixelated;opacity:.94}
+#arc.over #duMap{display:none}
+#arc.du #arcSide{top:calc(152px + env(safe-area-inset-top,0px))}
+@media (max-height:520px){#duMap{width:156px;top:calc(50px + env(safe-area-inset-top,0px))}#arc.du #arcSide{top:calc(126px + env(safe-area-inset-top,0px))}}
+@media (orientation:portrait){#duMap{width:150px;top:calc(128px + env(safe-area-inset-top,0px))}#arc.du #arcSide{top:calc(94px + env(safe-area-inset-top,0px))}#arc.du #arcToasts{top:calc(204px + env(safe-area-inset-top,0px))}}
+/* a button that is ready for its big moment */
+.ab.rdy{border-color:var(--gold);background:#7a5200;animation:abRdy .5s infinite alternate}
+@keyframes abRdy{from{box-shadow:0 4px 0 #161d3d,0 0 0 0 rgba(255,200,61,.0)}to{box-shadow:0 4px 0 #161d3d,0 0 0 6px rgba(255,200,61,.55)}}
+.ap.boss{border-color:#ff5a4a;background:#5a1a1a}
+.cards3 button i{font-style:normal;font-size:12px;color:var(--gold)}
+#arcSheet .pnote{margin:8px 0 0;color:var(--mute);font-size:13px;line-height:1.3;font-weight:700}

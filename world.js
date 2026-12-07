@@ -893,25 +893,34 @@
     arena_paint2: paintField('wallst', { name: 'Wall Street', sky: ['#3d4f9a', '#ffc79a'], sun: [0xffe0b8, 2.5], hemi: [0xd8deff, 0x6a6272, 1.8], cloud: 0xf6cdc4, seed: 51, liquid: { type: 'water', col: ['#2f7fb8', '#3789c2'], opacity: .88, cells: () => [] } }),
     arena_paint3: paintField('oficina', { name: 'El Corporativo', sky: ['#78aee3', '#eef5fb'], sun: [0xfffaf0, 2.2], hemi: [0xf4f8ff, 0x8a8f9c, 1.75], cloud: 0xffffff, seed: 91 }),
     arena_paint4: paintField('olimpo', { name: 'El Olimpo', sky: ['#3a8fe0', '#ffe9c4'], sun: [0xfff0d0, 2.6], hemi: [0xeaf4ff, 0xb9a070, 1.6], cloud: 0xffffff, seed: 77 }),
-    // Duelo de castillos: one castle at each end, two roads between them and a gold mine in the middle.
+    // Duelo de castillos: one castle at each end, two wide roads between them, a gold mine in the middle
+    // and a chest that shows up now and then above or below the roads. The troops walk the lanes.
     arena_duelo: {
-      arena: 1, name: 'El Duelo', sky: ['#62bbff', '#d9f1ff'], sun: [0xfff0d2, 2.5], hemi: [0xe6f3ff, 0x9a8460, 1.55], cloud: 0xffffff, seed: 53, size: [40, 22], land: { pow: 9, noise: .03 },
-      goal: { x: 35, z: 11 }, castles: [[5, 11], [35, 11]], mine: [20, 11], homes: { N: [8.5, 11], S: [31.5, 11] }, halfNames: ['oeste', 'este'], half: cx => cx < 20 ? 'N' : 'S',
+      arena: 1, name: 'El Duelo', sky: ['#62bbff', '#d9f1ff'], sun: [0xfff0d2, 2.5], hemi: [0xe6f3ff, 0x9a8460, 1.55], cloud: 0xffffff, seed: 53, size: [40, 18], land: { pow: 9, noise: .03 },
+      goal: { x: 35, z: 9 }, castles: [[5, 9], [35, 9]], mine: [20, 9], chests: [[20, 2.5], [20, 15.5]], homes: { N: [8.5, 9], S: [31.5, 9] }, halfNames: ['oeste', 'este'], half: cx => cx < 20 ? 'N' : 'S',
       paths: {
-        N: [[7.5, 10.5], [9.5, 10.5], [9.5, 4.5], [30.5, 4.5], [30.5, 10.5], [32.5, 10.5]],
-        S: [[7.5, 11.5], [9.5, 11.5], [9.5, 17.5], [30.5, 17.5], [30.5, 11.5], [32.5, 11.5]]
+        N: [[7.5, 8.5], [9.5, 8.5], [9.5, 4.5], [30.5, 4.5], [30.5, 8.5], [32.5, 8.5]],
+        S: [[7.5, 9.5], [9.5, 9.5], [9.5, 13.5], [30.5, 13.5], [30.5, 9.5], [32.5, 9.5]]
+      },
+      lanes: {
+        N: [[8.4, 9], [10, 9], [10, 5], [30, 5], [30, 9], [31.6, 9]],
+        S: [[8.4, 9], [10, 9], [10, 13], [30, 13], [30, 9], [31.6, 9]]
       },
       col: AR.col(AR.grass([99, 198, 60], [88, 186, 52]), ['#e3c576', '#ecd084']),
       build() {
-        VOX.put(S, M.castle(), 35, 0, 11, .25, 0); VOX.put(S, M.castle(), 5, 0, 11, .25, 2);
-        for (let z = 8; z <= 13; z++) for (let x = 2; x <= 7; x++) if (kind[I(x, z)] !== K.PATH) { block[I(x, z)] = 1; solid[I(x, z)] = 1; }
-        for (let z = 8; z <= 13; z++) for (let x = 2; x <= 7; x++) S.push([x + .5, 0, z + .5, 1, .02, 1, '#b5ae9a']);
-        deco(M.banner('#4f8dff', '#ffc83d'), 8.3, 8.4, .16, 0, 0); deco(M.banner('#4f8dff', '#ffc83d'), 8.3, 13.6, .16, 0, 0);
-        deco(M.banner('#ff5fa2', '#ffc83d'), 31.7, 8.4, .16, 0, 0); deco(M.banner('#ff5fa2', '#ffc83d'), 31.7, 13.6, .16, 0, 0);
-        for (const [x, z] of [[14, 8], [14, 13], [17, 2], [17, 19], [19, 7], [19, 14]]) for (const m of [0, 1]) { const X = m ? 39 - x : x; if (x === 19) AR.rock(X, z); else if (x === 17) AR.hay(X, z); else AR.crate(X, z); }
-        for (let z = 10; z <= 11; z++) for (let x = 19; x <= 20; x++) S.push([x + .5, 0, z + .5, 1, .05, 1, (x + z) & 1 ? '#ffd766' : '#f2c23c']);
-        for (const [dx, dz, h] of [[-.5, -.5, .5], [.4, -.3, .34], [-.2, .5, .4], [.6, .5, .26]]) S.push([20 + dx, .05, 11 + dz, .5, h, .5, '#ffc83d'], [20 + dx, .05 + h, 11 + dz, .3, .12, .3, '#fff0a8']);
-        AR.rim((x, z) => x > 12 && x < 27 && (z < 2 || z > 19) && Math.abs(x - 19.5) < 3);
+        VOX.put(S, M.castle(), 35, 0, 9, .25, 0); VOX.put(S, M.castle(), 5, 0, 9, .25, 2);
+        for (let z = 6; z <= 11; z++) for (let x = 2; x <= 7; x++) if (kind[I(x, z)] !== K.PATH) { block[I(x, z)] = 1; solid[I(x, z)] = 1; }
+        for (let z = 6; z <= 11; z++) for (let x = 2; x <= 7; x++) S.push([x + .5, 0, z + .5, 1, .02, 1, '#b5ae9a']);
+        // the roads are two cells wide
+        for (let z = 4; z <= 13; z++) { kind[I(10, z)] = K.PATH; kind[I(29, z)] = K.PATH; }
+        for (let x = 9; x <= 30; x++) { kind[I(x, 5)] = K.PATH; kind[I(x, 12)] = K.PATH; }
+        deco(M.banner('#4f8dff', '#ffc83d'), 8.3, 6.4, .16, 0, 0); deco(M.banner('#4f8dff', '#ffc83d'), 8.3, 11.6, .16, 0, 0);
+        deco(M.banner('#ff5fa2', '#ffc83d'), 31.7, 6.4, .16, 0, 0); deco(M.banner('#ff5fa2', '#ffc83d'), 31.7, 11.6, .16, 0, 0);
+        for (const [x, z, k] of [[14, 7, 0], [14, 10, 0], [16, 2, 1], [16, 15, 1], [18, 6, 2], [18, 11, 2], [13, 2, 2], [13, 15, 2]]) for (const m of [0, 1]) { const X = m ? 39 - x : x; if (k === 2) AR.rock(X, z); else if (k === 1) AR.hay(X, z); else AR.crate(X, z); }
+        for (let z = 8; z <= 9; z++) for (let x = 19; x <= 20; x++) S.push([x + .5, 0, z + .5, 1, .05, 1, (x + z) & 1 ? '#ffd766' : '#f2c23c']);
+        for (const [dx, dz, h] of [[-.5, -.5, .5], [.4, -.3, .34], [-.2, .5, .4], [.6, .5, .26]]) S.push([20 + dx, .05, 9 + dz, .5, h, .5, '#ffc83d'], [20 + dx, .05 + h, 9 + dz, .3, .12, .3, '#fff0a8']);
+        for (const [cx, cz] of this.chests) for (let z = Math.floor(cz); z <= Math.floor(cz); z++) for (let x = 19; x <= 20; x++) S.push([x + .5, 0, z + .5, 1, .03, 1, (x + z) & 1 ? '#c9b48a' : '#bda678']);
+        AR.rim((x, z) => (z < 3 || z > 14) && Math.abs(x - 19.5) < 3);
         for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) { const i = I(x, z); if (kind[i] !== K.GRASS || block[i]) continue; if (R() < .06) deco(M.flower(FL[(R() * 5) | 0]), x + .2 + R() * .6, z + .2 + R() * .6, .055, 0, 0); }
       }
     },

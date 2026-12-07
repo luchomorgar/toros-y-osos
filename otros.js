@@ -239,14 +239,14 @@
   A.addMob = function (o) {
     const m = Object.assign({ kind: 'mob', y: 0, ang: 0, t: Math.random() * 3, ph: Math.random() * 6, mv: 0, r: .32, sc: 1, alive: true, hit: 0, inv: 0, slow: 0, stun: 0, go: 0, turn: 9 }, o);
     if (m.id == null) m.id = A.nid++;
-    m.max = m.max || m.hp; m.H = m.H || (m.g.H || 1) * m.sc; m.ta = m.ang; m.rx = m.x; m.rz = m.z; m.g.position.set(m.x, 0, m.z); group.add(m.g); m.bar = mkBar(m.barW || .7, m.barCol || A.TEAM[m.team] || '#ff5a4a'); if (m.mark) m.ring = mkRing(A.TEAM[m.team], m.r + .08); mobs.push(m); byId.set(m.id, m); return m;
+    m.max = m.max || m.hp; m.H = m.H || (m.g.H || 1) * m.sc; m.ta = m.ang; m.rx = m.x; m.rz = m.z; m.g.position.set(m.x, 0, m.z); group.add(m.g); m.bar = mkBar(m.barW || .7, m.barCol || A.TEAM[m.team] || '#ff5a4a'); if (m.mark) m.ring = mkRing(m.ringCol || A.TEAM[m.team], m.r + .08); mobs.push(m); byId.set(m.id, m); return m;
   };
-  // Keep a crowd from standing on top of each other (and off the heroes' toes).
+  // Keep a crowd from standing on top of each other (and off the toes of the heroes of the other side).
   A.spread = function (dt) {
     for (let i = 0; i < mobs.length; i++) {
       const a = mobs[i]; if (!a.alive) continue;
       for (let j = i + 1; j < mobs.length; j++) { const b = mobs[j]; if (!b.alive || a.fly !== b.fly) continue; const dx = b.x - a.x, dz = b.z - a.z, rr = a.r + b.r, d2 = dx * dx + dz * dz; if (d2 >= rr * rr || d2 < 1e-6) continue; const d = Math.sqrt(d2), p = (rr - d) * .5 * Math.min(1, dt * 12), ux = dx / d, uz = dz / d, wa = b.r / rr, wb = a.r / rr; A.move(a, -ux * p * wa * 2, -uz * p * wa * 2); A.move(b, ux * p * wb * 2, uz * p * wb * 2); }
-      for (const h of heroes) { if (!h.alive || a.fly) continue; const dx = a.x - h.x, dz = a.z - h.z, rr = a.r + h.r, d2 = dx * dx + dz * dz; if (d2 >= rr * rr || d2 < 1e-6) continue; const d = Math.sqrt(d2), p = (rr - d) * Math.min(1, dt * 14); A.move(a, dx / d * p, dz / d * p); }
+      for (const h of heroes) { if (!h.alive || a.fly || a.team === h.team) continue; const dx = a.x - h.x, dz = a.z - h.z, rr = a.r + h.r, d2 = dx * dx + dz * dz; if (d2 >= rr * rr || d2 < 1e-6) continue; const d = Math.sqrt(d2), p = (rr - d) * Math.min(1, dt * 14); A.move(a, dx / d * p, dz / d * p); }
     }
   };
 
@@ -382,7 +382,7 @@
   Net.on('left', () => { if (A.on && A.net) { A.stop(); A.note('Se cerró la sala'); } });
   // A note on the menu, for when the game is already put away.
   A.note = t => { const n = $('#moreNote'); if (n) { n.textContent = t; n.classList.remove('hidden'); } };
-  A.AV = 4;
+  A.AV = 5;
   // What a player asks for: the phone that runs the game does it.
   A.cmd = function (c, d) { if (A.net === 'guest') sendArc({ a: 'c', c, d: d || {} }); else if (gm.cmd && A.my) gm.cmd(A.my, c, d || {}); };
   A.host = () => A.net !== 'guest';
@@ -405,7 +405,7 @@
     for (const id of ['#menu', '#end', '#pause', '#hud', '#coopHelp']) $(id).classList.add('hidden');
     el.classList.remove('hidden', 'over'); ovEl.classList.add('hidden'); $('#arcToasts').innerHTML = ''; banEl.className = ''; waitEl.textContent = ''; sideEl.innerHTML = ''; infoEl.innerHTML = '';
     st.L = st.R = null; mouse.down = false; for (const k in keys) keys[k] = false; el.classList.toggle('mouse', !kit.touchy); mouse.seen = !kit.touchy; homeSticks();
-    gm.init(o);
+    gm.init(o); insN = 0;
     A.my = A.my || heroes[0]; A.my.local = true; for (const h of heroes) if (h !== A.my && A.net && !h.bot) h.remote = true;
     const c = G.cam; c.yaw = 0; c.pitch = PITCH; c.ty = 0; c.tx = A.my.x; c.tz = A.my.z; c.shake = 0; camera(1);
     if (kit.touchy && innerHeight > innerWidth) setTimeout(() => { if (A.on) A.toast('Tip: gira el celular, se juega mejor acostado', ''); }, 1200);
@@ -472,11 +472,15 @@
     const vw = .4617 * d * asp, vh = .4617 * d / Math.sin(c.pitch), W = G.W, H = G.H, f = gm.focus ? gm.focus() : h;
     const L = gm.lead ? gm.lead(h) : null;
     let tx = f.x + (L ? L.x : h.alive ? Math.sin(h.ang) * .8 : 0), tz = f.z + (L ? L.z : h.alive ? Math.cos(h.ang) * .5 : 0) + .6;
-    tx = vw >= W + 3 ? W / 2 : clamp(tx, vw / 2 - 1.5, W - vw / 2 + 1.5); tz = vh >= H + 4 ? H / 2 + .6 : clamp(tz, vh / 2 - 2, H - vh / 2 + 2.6 + Math.max(0, vh - 20) * .35);   // on a tall screen the south edge must clear the buttons
+    tx = vw >= W + 3 ? W / 2 : clamp(tx, vw / 2 - 1.5, W - vw / 2 + 1.5);
+    if (gm.band !== undefined) { const px = innerHeight / vh, lo = vh / 2 - insT / px - gm.band, hi = H + gm.band - vh / 2 + insB / px; tz = lo >= hi ? (lo + hi) / 2 : clamp(tz, lo, hi); }   // the field stays between the panels above and the buttons below
+    else tz = vh >= H + 4 ? H / 2 + .6 : clamp(tz, vh / 2 - 2, H - vh / 2 + 2.6 + Math.max(0, vh - 20) * .35);   // on a tall screen the south edge must clear the buttons
     c.tx += (tx - c.tx) * k; c.tz += (tz - c.tz) * k;
     if (W > 60 && G.sunAt) G.sunAt(c.tx, c.tz);   // in a big field the shadows follow the camera
   }
-  let hudAcc = 0, cdShown = -1;
+  let hudAcc = 0, cdShown = -1, insT = 56, insB = 70, insN = 0;
+  // How much of the screen the panels above and the buttons below take, for the games that keep their field between them.
+  function insets() { const r = infoEl.getBoundingClientRect(), a = actsEl.getBoundingClientRect(), sd = innerHeight > innerWidth && sideEl.childElementCount ? sideEl.getBoundingClientRect().bottom : 0; insT = Math.max(r.bottom, sd) + 4; insB = a.height ? innerHeight - a.top + 4 : 0; }
   const PITCH = .93;
   A.frame = function (dt) {
     if (!A.on) return; G.NET.out.length = 0;
@@ -523,7 +527,7 @@
     if (!guest) netHost(dt);
     else if (A.my && (inAcc += dt) >= .05) { const h = A.my; inAcc = 0; sendArc({ a: 'i', p: [Math.round(h.x * F), Math.round(h.z * F), Math.round(h.fa * 100), Math.round(h.ax * 100), Math.round(h.az * 100), run && h.fire ? 1 : 0, Math.round(h.go * 10), h.tp, h.tch ? 1 : 0, h.sn] }); }   // also the sign that this phone is still here
     G.fxKit.tick(dt); camera(Math.min(1, dt * 5));
-    if ((hudAcc += dt) > .1) { hudAcc = 0; if (gm.hud) { const s = gm.hud(); if (s !== lastInfo) { lastInfo = s; infoEl.innerHTML = s; } } if (gm.side) { const s = gm.side(); if (s !== lastSide) { lastSide = s; sideEl.innerHTML = s; } } if (gm.acts) gm.acts(); }
+    if ((hudAcc += dt) > .1) { hudAcc = 0; if (gm.hud) { const s = gm.hud(); if (s !== lastInfo) { lastInfo = s; infoEl.innerHTML = s; } } if (gm.side) { const s = gm.side(); if (s !== lastSide) { lastSide = s; sideEl.innerHTML = s; } } if (gm.acts) gm.acts(); if (gm.band !== undefined && insN++ % 4 === 0) insets(); }
   };
 
   /* ---------- the menu ---------- */
