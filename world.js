@@ -221,6 +221,93 @@
     col: (grass, path) => ({ path, bed: '#c8b27a', dirt: ['#845430', '#8d5b34'], dirtRock: '#868a97', stone: STONE, plaza: '#b5ae9a', rock: (h, a) => a ? '#a3a7b3' : '#969aa7', grass })
   };
 
+  /* ----- ancient Greece for El Olimpo (voxel units, scaled when placed) ----- */
+  const MB = ['#f4efe4', '#e6dfcf', '#cfc6b0'];   // marble: light, mid, shadow
+  const GRK = {
+    column: (h = 8) => [[0, 0, 0, 2.4, .5, 2.4, MB[1]], [0, .5, 0, 1.5, h, 1.5, MB[0]], [-.45, .5, .76, .2, h, .05, MB[2]], [.45, .5, .76, .2, h, .05, MB[2]], [0, h + .5, 0, 2.1, .4, 2.1, MB[1]], [0, h + .9, 0, 2.7, .4, 2.7, MB[0]]],
+    stump: (h = 3) => [[0, 0, 0, 2.4, .5, 2.4, MB[1]], [0, .5, 0, 1.5, h, 1.5, MB[0]], [.3, h + .5, -.2, .8, .5, .8, MB[1]], [2.2, 0, 1.2, 1.5, 1.5, 2.4, MB[1]], [-1.8, 0, -1.6, 1.5, .9, 1.5, MB[2]]],
+    cypress: (h = 0) => [[0, 0, 0, .8, 1.4, .8, C.trunkD], [0, 1.2, 0, 2.4, 3 + h, 2.4, '#1f5a3a'], [0, 4.2 + h, 0, 2, 3, 2, '#2a6e48'], [0, 7.2 + h, 0, 1.5, 2.6, 1.5, '#1f5a3a'], [0, 9.8 + h, 0, .9, 1.6, .9, '#2a6e48']],
+    olive: () => [[0, 0, 0, 1.5, 3.6, 1.5, '#6b5a44'], [.7, 2.6, .2, 1, 1.8, 1, '#5a4a38'], [-.6, 3, -.3, .9, 1.4, .9, '#5a4a38'], [0, 4, 0, 5.6, 2.6, 5.2, '#6f8f5e'], [0, 4.6, 0, 6.6, 1.4, 4, '#6f8f5e'], [.4, 6.6, -.2, 4, 1.5, 3.6, '#8fae7a'], [-2.3, 4.4, 1.8, 2.2, 1.6, 2, '#5f7f50'], [2, 6, 1.4, 1.6, 1.2, 1.6, '#a9c592'],
+      [1.4, 4.6, 2.62, .5, .5, .1, '#2f3324'], [-1, 5.2, 2.62, .5, .5, .1, '#2f3324'], [2.82, 5, -.6, .1, .5, .5, '#2f3324']],
+    // a small white house of the town, with its tiled roof and a blue door
+    oikos: (k = 0) => [[0, 0, 0, 4.4, 3.2, 4, '#f4efe4'], [0, 3.2, 0, 4.8, .4, 4.4, '#c96a4a'], [0, 3.6, 0, 4.8, .4, 3, '#d47a56'], [0, 4, 0, 4.8, .35, 1.4, '#c96a4a'], [-.9, 0, 2.02, 1, 2, .06, k & 1 ? '#3b6fd9' : '#2f8fb0'], [1.1, 1.3, 2.02, .9, .9, .06, '#3a4a5a'], [2.22, 1.3, 0, .06, .9, .9, '#3a4a5a'], [0, 0, 0, 4.6, .3, 4.2, MB[2]]],
+    amphora: (c = '#c96a3e') => [[0, 0, 0, 1, .4, 1, c], [0, .4, 0, 1.9, 2, 1.9, c], [0, 1.2, 0, 2, .45, 2, '#2a2019'], [0, 2.4, 0, 1.3, .6, 1.3, c], [0, 3, 0, .8, .8, .8, c], [0, 3.8, 0, 1.3, .3, 1.3, '#a8502c'], [.95, 2.5, 0, .3, 1.1, .3, '#a8502c'], [-.95, 2.5, 0, .3, 1.1, .3, '#a8502c']],
+    statue: () => [[0, 0, 0, 3.2, 1.6, 3.2, MB[1]], [0, 1.6, 0, 2.6, .3, 2.6, MB[0]], [.6, 1.9, 0, .9, 3, .9, MB[0]], [-.6, 1.9, 0, .9, 3, .9, MB[0]], [0, 3.4, 0, 2.6, 1.6, 1.5, MB[1]], [0, 4.9, 0, 2.4, 3, 1.4, MB[0]], [0, 7.9, 0, 1.6, 1.6, 1.6, MB[0]],
+      [0, 9.3, -.1, 1.8, .5, 1.9, C.gold], [0, 9.8, -.2, .5, 1, 1.9, C.gold], [1.7, 6, .2, .8, 1.9, .8, MB[0]], [2, 1.9, .5, .3, 9.4, .3, C.gold], [2, 11.3, .5, .5, 1, .5, C.gold], [-1.7, 5, .3, .8, 2.9, .8, MB[0]], [-1.8, 4.2, 1, .4, 2.6, 2.6, C.gold], [-1.8, 5.1, 1.26, .3, .8, .8, C.goldD]],
+    brazier: () => [[.8, 0, .8, .35, 2.6, .35, '#7a5a2c'], [-.8, 0, .8, .35, 2.6, .35, '#7a5a2c'], [.8, 0, -.8, .35, 2.6, .35, '#7a5a2c'], [-.8, 0, -.8, .35, 2.6, .35, '#7a5a2c'], [0, 2.4, 0, 2.6, .7, 2.6, '#d19a4a'], [0, 3.1, 0, 2.9, .3, 2.9, '#a8742e']],
+    trireme() {
+      const W = C.wood, D = C.woodD, b = [[0, 0, 0, 3, 1.3, 11, W], [0, 1.3, 0, 3.4, .5, 11.4, D], [0, 1.3, 0, 2.4, .55, 10.4, C.woodL], [0, .1, 6.4, 1.6, 1, 2.2, W], [0, .2, 7.9, .8, .7, 1.6, '#d19a4a'], [0, 1.3, -5.6, 1, 2.6, 1, D], [0, 3.7, -5, 1, .9, 1.8, D], [0, 4.4, -4.2, .8, .7, .8, '#c0392b'],
+        [1.52, .5, 4.4, .08, .7, 1.1, '#ffffff'], [-1.52, .5, 4.4, .08, .7, 1.1, '#ffffff'], [1.56, .65, 4.5, .06, .4, .5, '#1c1c22'], [-1.56, .65, 4.5, .06, .4, .5, '#1c1c22'],
+        [0, 1.8, .4, .5, 7.4, .5, D], [0, 8, .4, 6.6, .3, .3, D], [0, 4.2, .62, 6, 3.8, .12, '#f1ece0'], [0, 5.6, .7, 6, .7, .06, '#c0392b'], [0, 4.5, .7, 6, .3, .06, '#3b6fd9']];
+      for (let k = -2; k <= 2; k++) b.push([2.6, .5, k * 1.9, 2.2, .2, .3, C.woodL], [-2.6, .5, k * 1.9, 2.2, .2, .3, C.woodL], [1.72, 1.3, k * 1.9, .1, .9, .9, k & 1 ? '#c0392b' : '#d19a4a'], [-1.72, 1.3, k * 1.9, .1, .9, .9, k & 1 ? '#d19a4a' : '#c0392b']);
+      return b;
+    },
+    // the wooden horse nobody should have let in
+    horse: () => [[0, .5, 0, 4.2, .4, 8, C.woodD], [2.2, 0, 2.8, .5, 1.6, 1.6, '#3b2a18'], [-2.2, 0, 2.8, .5, 1.6, 1.6, '#3b2a18'], [2.2, 0, -2.8, .5, 1.6, 1.6, '#3b2a18'], [-2.2, 0, -2.8, .5, 1.6, 1.6, '#3b2a18'],
+      [1.1, .9, 2.2, 1, 3.4, 1, C.woodD], [-1.1, .9, 2.2, 1, 3.4, 1, C.woodD], [1.1, .9, -2.2, 1, 3.4, 1, C.woodD], [-1.1, .9, -2.2, 1, 3.4, 1, C.woodD], [0, 4.3, 0, 3.4, 3.2, 6.6, C.wood], [0, 4.3, 0, 3.5, .4, 6.7, C.woodD], [0, 6.4, 0, 3.5, .3, 6.7, C.woodD],
+      [0, 7, 2.6, 2.2, 3.4, 2.2, C.wood], [0, 9.6, 3.6, 1.9, 1.9, 3.4, C.woodL], [0, 9.6, 5.4, 1.5, 1.3, .6, C.wood], [.7, 11.5, 2.8, .5, 1, .5, C.woodD], [-.7, 11.5, 2.8, .5, 1, .5, C.woodD], [0, 7.4, 1.3, .7, 4, .9, '#3b2a18'],
+      [.97, 10.5, 4.2, .1, .5, .5, '#1c1c22'], [-.97, 10.5, 4.2, .1, .5, .5, '#1c1c22'], [0, 5, -3.6, .7, 3.4, .7, '#3b2a18'], [1.76, 5, -.6, .1, 1.5, 1.8, C.woodD], [1.82, 5.6, .1, .1, .3, .3, C.gold]],
+    stall: col => [[-2.2, 0, -1.2, .3, 4.6, .3, C.woodD], [2.2, 0, -1.2, .3, 4.6, .3, C.woodD], [-2.2, 0, 1.2, .3, 4, .3, C.woodD], [2.2, 0, 1.2, .3, 4, .3, C.woodD], [0, 4.4, 0, 5.4, .3, 3.4, col], [0, 4.1, 1.5, 5.4, .5, .3, '#f1ece0'],
+      [0, 0, 0, 4.4, 1.6, 2, C.wood], [-1.3, 1.6, 0, 1.2, .7, 1.2, '#6f8f3a'], [.2, 1.6, .2, 1, .9, 1, '#c96a3e'], [1.5, 1.6, -.1, 1, .6, 1, '#7a2f6a']]
+  };
+  // The temple that stands in for the castle: steps, a ring of columns, the inner room and a pediment that looks west, where the enemies come from.
+  function temple(cx, cz) {
+    const x0 = cx + .2;
+    S.push([cx, 0, cz, 4.9, .14, 4.6, MB[2]], [cx + .1, .14, cz, 4.5, .14, 4.3, MB[1]], [x0, .28, cz, 4.1, .14, 4, MB[0]]);
+    const col = (x, z) => S.push([x, .42, z, .34, .08, .34, MB[1]], [x, .5, z, .24, 1.7, .24, MB[0]], [x, 2.2, z, .36, .1, .36, MB[1]]);
+    for (let k = 0; k < 6; k++) { col(x0 - 1.8, cz - 1.75 + k * .7); col(x0 + 1.8, cz - 1.75 + k * .7); }
+    for (let k = 1; k < 5; k++) { col(x0 - 1.8 + k * .72, cz - 1.75); col(x0 - 1.8 + k * .72, cz + 1.75); }
+    S.push([cx + .5, .42, cz, 2.3, 1.88, 2.3, '#e9e2d0'], [cx - .67, .42, cz, .06, 1.36, .94, C.gold], [cx - .68, .42, cz, .06, 1.26, .74, '#3a2f2a']);
+    GL.push([cx - .7, .46, cz, .04, 1.1, .56, '#ffd98a']);
+    S.push([x0, 2.3, cz, 4, .26, 3.9, MB[0]], [x0, 2.36, cz, 4.04, .1, 3.94, '#3b6fd9']);
+    for (let k = 0; k < 8; k++) S.push([x0 - 2.03, 2.36, cz - 1.75 + k * .5, .04, .1, .22, C.gold]);
+    for (let k = 0; k < 5; k++) S.push([x0, 2.56 + k * .15, cz, 4.1, .15, 4 - k * .86, k & 1 ? '#c96a4a' : '#d47a56'], [x0 - 2.06, 2.56 + k * .15, cz, .05, .15, 3.7 - k * .86, '#3b6fd9']);
+    S.push([x0 - 2.1, 2.72, cz, .05, .3, .5, C.gold], [x0 - 2.1, 2.8, cz, .06, .12, .9, C.gold], [x0 - 2.05, 3.31, cz, .14, .3, .2, C.gold], [x0 + 2.05, 3.31, cz, .14, .3, .2, C.gold]);
+    for (const dz of [-1.95, 1.95]) S.push([x0 - 2, 2.56, cz + dz, .16, .26, .16, C.gold], [x0 + 2, 2.56, cz + dz, .16, .26, .16, C.gold]);
+    for (const dz of [-1.75, 1.75]) { VOX.put(S, GRK.brazier(), cx - 2.1, .14, cz + dz, .1, 0); GL.push([cx - 2.1, .47, cz + dz, .18, .2, .18, '#ff8a2a'], [cx - 2.08, .62, cz + dz - .02, .1, .16, .1, '#ffd24a']); }
+  }
+
+  /* ----- Bolivia: La Paz on one side, Cochabamba on the other (voxel units, scaled when placed) ----- */
+  const BOL = {
+    // the bare brick houses that climb the hills of La Paz
+    casa: (k = 0) => { const A = k & 1 ? '#b5533c' : '#a94a35', b = [[0, 0, 0, 4, 3.2, 4, A], [0, 3.2, 0, 4.3, .3, 4.3, k & 2 ? '#9aa0aa' : '#7fa0b8'], [0, 0, 2.02, 1, 1.9, .06, '#4a3426'], [-1.3, 1.4, 2.02, .9, .9, .06, '#bfe6ff'], [1.3, 1.4, 2.02, .9, .9, .06, '#bfe6ff']];
+      if (k & 4) b.push([.5, 3.5, -.3, 3, 2.6, 3, A], [.5, 6.1, -.3, 3.3, .3, 3.3, '#9aa0aa'], [.5, 4.4, 1.22, 1, 1, .06, '#bfe6ff']); return b; },
+    // a colourful Andean-style building with a little house on its roof
+    cholet: (c1, c2) => [[0, 0, 0, 5, 3, 4.6, '#f4f4ee'], [-1.4, 0, 2.32, 1.4, 2.2, .06, '#2a2d36'], [1.2, .6, 2.32, 2, 1.6, .06, '#7fd0ff'], [0, 3, 0, 5.2, .4, 4.8, c2], [0, 3.4, 0, 5, 5.6, 4.6, c1],
+      [-1.3, 4.2, 2.32, 1.5, 3.8, .06, '#5fb8e8'], [1.3, 4.2, 2.32, 1.5, 3.8, .06, '#5fb8e8'], [0, 4.2, 2.34, .6, 3.8, .08, c2], [-1.3, 5.8, 2.36, 1.7, .4, .06, c2], [1.3, 5.8, 2.36, 1.7, .4, .06, c2], [0, 8.2, 2.34, 4.4, .5, .08, c2], [0, 8.5, 2.38, 1.2, .9, .06, '#ffd23d'],
+      [2.52, 4.4, 0, .06, 3.4, 1.6, '#5fb8e8'], [-2.52, 4.4, 0, .06, 3.4, 1.6, '#5fb8e8'], [0, 9, 0, 5.4, .5, 5, c2], [0, 9.5, -.4, 3, 2, 3, '#f4f4ee'], [0, 10.1, 1.12, .9, .9, .06, '#7fd0ff'], [0, 11.5, -.4, 3.6, .5, 3.6, c2], [0, 12, -.4, 2.2, .5, 2.2, c2]],
+    edificio: (h, col, win = '#bfe6ff') => { const b = [[0, 0, 0, 4, h, 4, col], [0, h, 0, 4.3, .3, 4.3, '#55575f'], [1, h + .3, -.8, 1.2, .8, 1.2, '#8a8f9c']]; for (let y = 1.4; y < h - .8; y += 1.6) b.push([0, y, 2.02, 3.2, .8, .06, win], [2.02, y, 0, .06, .8, 3.2, win]); return b; },
+    estacion: col => [[0, 0, 0, 5, 3.2, 4, '#e9ebef'], [0, 3.2, 0, 5.8, .5, 4.8, col], [0, 3.7, 0, 4.4, .4, 3.6, col], [0, .4, 2.02, 2.4, 2, .06, '#2a2d36'], [-1.9, 1.4, 2.02, .8, 1, .06, '#bfe6ff'], [1.9, 1.4, 2.02, .8, 1, .06, '#bfe6ff']],
+    cristo: () => [[0, 0, 0, 3, 1.8, 3, '#d8d2c4'], [0, 1.8, 0, 2.2, .4, 2.2, '#c9c2b2'], [0, 2.2, 0, 2, 2.6, 1.6, '#ecece6'], [0, 4.8, 0, 1.7, 3.6, 1.4, '#f7f7f2'], [0, 7, 0, 8.6, .9, 1, '#f7f7f2'], [4.6, 6.8, 0, .7, .7, .8, '#ecece6'], [-4.6, 6.8, 0, .7, .7, .8, '#ecece6'],
+      [3, 6.2, 0, 2.4, .9, 1, '#ecece6'], [-3, 6.2, 0, 2.4, .9, 1, '#ecece6'], [0, 8.4, 0, 1.3, 1.5, 1.3, '#f7f7f2'], [0, 8.2, -.2, 1.5, 1, 1.3, '#ecece6']],
+    flag: cols => { const b = [[0, 0, 0, .8, .3, .8, '#8a8f9c'], [0, 0, 0, .3, 9.4, .3, '#c9ccd4'], [0, 9.4, 0, .5, .5, .5, C.gold]], h = 2.4 / cols.length; cols.forEach((c, k) => b.push([1.85, 9.2 - (k + 1) * h, 0, 3.4, h, .16, c])); return b; },
+    llantas: () => [[0, 0, 0, 2, .7, 2, '#1c1c22'], [0, .5, 0, 1, .25, 1, '#3a3d46'], [.5, .7, .3, 2, .7, 2, '#22242b'], [.5, 1.2, .3, 1, .25, 1, '#3a3d46'], [-1.6, 0, 1.2, 1.2, .9, 1, '#8a8f9c'], [1.9, 0, -1.2, 1, .7, 1.1, '#767a88']],
+    fuente: () => [[0, 0, 0, 4.2, .9, 4.2, '#c9c2b2'], [0, .9, 0, 3.6, .12, 3.6, '#6fc8f0'], [0, .9, 0, .8, 1.8, .8, '#b9b3a6'], [0, 2.7, 0, 1.9, .3, 1.9, '#c9c2b2'], [0, 3, 0, .5, .7, .5, '#6fc8f0']],
+    // the zebras that help people cross the street in La Paz
+    cebra: () => [[.4, 0, 0, .6, 1.6, .7, '#f4f4ee'], [-.4, 0, 0, .6, 1.6, .7, '#f4f4ee'], [.4, .6, 0, .64, .3, .74, '#1c1c22'], [-.4, .6, 0, .64, .3, .74, '#1c1c22'], [0, 1.6, 0, 1.7, 2.2, 1.1, '#f4f4ee'], [0, 2, 0, 1.74, .3, 1.14, '#1c1c22'], [0, 2.8, 0, 1.74, .3, 1.14, '#1c1c22'],
+      [0, 3.8, 0, 1.6, 1.5, 1.4, '#f4f4ee'], [0, 3.9, .8, 1, .8, .5, '#1c1c22'], [.5, 5.3, 0, .4, .7, .3, '#f4f4ee'], [-.5, 5.3, 0, .4, .7, .3, '#f4f4ee'], [0, 5.3, -.35, .4, .5, .9, '#1c1c22'], [.5, 4.6, .72, .25, .25, .06, '#1c1c22'], [-.5, 4.6, .72, .25, .25, .06, '#1c1c22'],
+      [1.15, 3.2, 0, .5, 1.7, .5, '#f4f4ee'], [-1.15, 1.9, 0, .5, 1.7, .5, '#f4f4ee'], [1.15, 4.3, 0, .52, .3, .52, '#1c1c22']],
+    eucalipto: () => [[0, 0, 0, .8, 6.4, .8, '#b9b3a2'], [0, 5.2, 0, 2.8, 3, 2.8, '#5a8f6a'], [.3, 8, -.2, 2.1, 2.4, 2.1, '#6fa37a'], [-.9, 4.2, .6, 1.5, 1.4, 1.5, '#4f8260']],
+    paja: () => [[0, 0, 0, .35, 1.3, .35, '#d9c070'], [.5, 0, .3, .35, 1, .35, '#c9b060'], [-.4, 0, -.2, .35, 1.5, .35, '#e2cc80'], [.1, 0, -.5, .35, .9, .35, '#c9b060']],
+    pato: (c = '#f4f4ee') => [[0, 0, 0, .9, .6, 1.4, c], [0, .5, .6, .6, .7, .6, c], [0, .7, 1, .35, .25, .4, '#e8a020'], [0, .2, -.8, .5, .5, .4, c]],
+    flamenco: () => [[.2, 0, 0, .2, 2.2, .2, '#e2a6a0'], [-.2, 0, 0, .2, 2.2, .2, '#e2a6a0'], [0, 2.2, 0, 1.2, .9, 1.8, '#ff9fb8'], [0, 2.9, .9, .4, 1.8, .4, '#ff9fb8'], [0, 4.6, 1.1, .6, .6, .8, '#ffb3c6'], [0, 4.5, 1.6, .3, .4, .5, '#2a2d36']],
+    puesto: (c1, c2) => [[0, 0, 0, 5, 2.4, 2.6, '#8a6a48'], [0, 1, 1.32, 5, .8, .06, c1], [-2.3, 2.4, -1, .3, 3, .3, C.woodD], [2.3, 2.4, -1, .3, 3, .3, C.woodD], [0, 5.2, -.2, 5.8, .35, 3.6, c1], [-1.9, 5.25, -.2, .9, .35, 3.62, c2], [0, 5.25, -.2, .9, .35, 3.62, c2], [1.9, 5.25, -.2, .9, .35, 3.62, c2],
+      [-1.5, 2.4, .2, 1.2, .7, 1.2, '#e8a020'], [0, 2.4, .1, 1, .9, 1, '#c0392b'], [1.5, 2.4, .3, 1.2, .5, 1.2, '#5fd24a']],
+    arco: col => [[0, 0, -4.4, 1.6, 9, 1.6, col], [0, 0, 4.4, 1.6, 9, 1.6, col], [0, 9, 0, 2, 2.4, 10.6, col], [0, 11.4, 0, 2.4, .5, 11, '#55575f'], [1.02, 9.5, 0, .06, 1.4, 8, '#ffd23d']]
+  };
+  // The bus terminal between the two cities: it stands in for the castle, with a door for each road.
+  function terminal(cx, cz) {
+    S.push([cx, 0, cz, 2.9, 1.5, 4.3, '#f1e3c2'], [cx, 0, cz, 2.96, .3, 4.36, '#c96a4a'], [cx, 1.5, cz, 3.1, .2, 4.5, '#8e2a20'], [cx, 1.7, cz, 2.6, .22, 4.5, '#c0392b'], [cx, 1.92, cz, 1.9, .2, 4.5, '#c0392b'], [cx, 2.12, cz, 1.1, .16, 4.5, '#d9483b']);
+    for (const s of [-1, 1]) {
+      S.push([cx + s * 1.46, 0, cz, .06, 1.05, 1.1, '#2a2d36'], [cx + s * 1.75, 1.1, cz, .6, .08, 1.5, '#ffd23d'], [cx + s * 1.98, 0, cz - .7, .06, 1.1, .06, '#c9ccd4'], [cx + s * 1.98, 0, cz + .7, .06, 1.1, .06, '#c9ccd4']);
+      for (const dz of [-1.4, 1.4]) S.push([cx + s * 1.46, .6, cz + dz, .04, .5, .7, '#7fd0ff']);
+      S.push([cx + s * 1.9, 0, cz + 1.75, .5, .28, .3, '#8a5a32'], [cx + s * 1.9, .28, cz + 1.75, .56, .05, .36, '#6b4423'], [cx + s * 1.86, .33, cz + 1.75, .3, .22, .2, s < 0 ? '#e0389a' : '#3b6fd9']);
+    }
+    for (let k = -1; k <= 1; k++) S.push([cx + k * .85, .55, cz + 2.16, .5, .6, .04, '#7fd0ff']);
+    S.push([cx, 1.5, cz + 2.05, 1, .95, .3, '#f1e3c2'], [cx, 2.45, cz + 2.05, 1.16, .1, .4, '#8e2a20'], [cx, 1.72, cz + 2.21, .5, .5, .03, '#ffffff'], [cx, 1.95, cz + 2.23, .04, .2, .02, '#2a2d36'], [cx + .07, 1.95, cz + 2.23, .16, .04, .02, '#2a2d36']);
+    S.push([cx, 2.28, cz, .06, 1.5, .06, '#c9ccd4'], [cx + .46, 3.5, cz, .84, .18, .04, '#d52b1e'], [cx + .46, 3.32, cz, .84, .18, .04, '#f9e300'], [cx + .46, 3.14, cz, .84, .18, .04, '#007934']);
+  }
+
   const MAPS = G.MAPS = {
     /* ================= arenas for "Otros juegos" (they never show among the maps) ================= */
     // La Horda: an old arena at sunset. The horde comes in through four portals.
@@ -348,7 +435,7 @@
 
     /* ================= Los Cabos: one long boardwalk from the marina to the all-inclusive hotel ================= */
     cabos: {
-      name: 'Los Cabos', tag: 'Camino largo', stars: 2, isNew: 1,
+      name: 'Los Cabos', tag: 'Camino largo', stars: 2,
       desc: 'Un solo camino por la playa de Cabo San Lucas, del muelle hasta el hotel todo incluido. Cada oleada trae su propio día de playa.',
       sky: ['#3fa9f5', '#c8f0ff'], sun: [0xfff1d6, 2.6], hemi: [0xeaf6ff, 0xc9a774, 1.6], cloud: 0xffffff, seed: 23, land: { pow: 5, noise: .1 },
       goal: { x: 31, z: 12.5 }, goalH: 4.4, homes: { N: [26.5, 10.6], S: [26.5, 14.5] }, halfNames: ['oeste', 'este'], laneNames: {},
@@ -561,6 +648,223 @@
     },
 
     /* ================= El Volcán: short roads, lava everywhere, eruptions ================= */
+    /* ================= El Olimpo: the myths walk from the labyrinth and from the harbour to the temple ================= */
+    olimpo: {
+      name: 'El Olimpo', tag: 'Mitología griega', stars: 3, isNew: 1,
+      desc: 'Del laberinto del Minotauro y de las naves del puerto salen las criaturas de los mitos rumbo al templo. En cada oleada, un dios distinto mete la mano.',
+      sky: ['#3a8fe0', '#ffe9c4'], sun: [0xfff0d0, 2.6], hemi: [0xeaf4ff, 0xb9a070, 1.6], cloud: 0xffffff, seed: 77, land: { pow: 4.2, noise: .16 },
+      goal: { x: 31, z: 12 }, goalH: 4.6, homes: { N: [27.5, 9.5], S: [27.5, 14.5] }, halfNames: ['norte', 'sur'], laneNames: { N: 'el laberinto', S: 'el puerto' }, laneShort: { N: 'Laberinto', S: 'Puerto' },
+      force: [[0, 2, 4, 7], [0, 17, 5, 22]], fit: [[31.5, 6.4, 1.5]],
+      paths: {
+        N: [[1.4, 4.5], [8.5, 4.5], [8.5, 9.5], [15.5, 9.5], [15.5, 3.5], [23.5, 3.5], [23.5, 10.5], [26.5, 10.5], [26.5, 11.5], [28.9, 11.5]],
+        S: [[1.4, 19.5], [6.5, 19.5], [6.5, 14.5], [12.5, 14.5], [12.5, 18.5], [20.5, 18.5], [20.5, 13.5], [25.5, 13.5], [25.5, 12.5], [28.9, 12.5]]
+      },
+      liquid: {
+        type: 'water', opacity: .86,
+        cells() { const o = []; for (let z = 21; z < H; z++) for (let x = 0; x < W; x++) if (kind[I(x, z)]) o.push([x, z]); for (let z = 18; z <= 20; z++) for (let x = 0; x <= 3; x++) o.push([x, z]); return o; },
+        col(x, z, a) { const d = z - (x <= 3 ? 18 : 21); return d <= 0 ? (a ? '#6fd6e6' : '#7adcea') : d === 1 ? (a ? '#3fb8e0' : '#49c0e6') : (a ? '#2196d6' : '#2a9edc'); }
+      },
+      // each wave has the mood of a god; a perfect one pleases them all, and Pandora's box is better left alone
+      market: 'gods', review: { name: 'Los dioses', lv: ['Complacidos', 'Indiferentes', 'Enojados'] },
+      txt: { end: ['¡El Olimpo está a salvo!', 'Cayó el templo'], goal: 'el templo', tip: 'En cada oleada manda un dios distinto: míralo arriba a la derecha. ¡Y ojo con la caja de Pandora!',
+        how: 'En cada oleada un dios mete la mano (Atenea, Hermes, Hefesto, Midas, Hades…): arriba a la derecha dice a quién le tocó. Si una oleada sale perfecta, los dioses quedan complacidos y les dan oro. La Medusa convierte torres en piedra por un rato. Y si aparece la caja de Pandora… alguien la va a abrir. Aquí los jefes son un cíclope y el Minotauro, igual de fuertes.' },
+      swap: { s: 'ep', g: 'st', w: ['ce', 'cb'], o: 'hp', b: 'ha', h: ['or', 'md'], S: 'hy', t: 'ta', B: 'CI', T: 'MI', K: 'PF', R: 'AS' }, tune: { hp: 1.1, fly: .8 },
+      col: {
+        path: ['#dccfb2', '#d2c5a6'], bed: '#d9c690', dirt: ['#b9a078', '#c2a981'], dirtRock: '#b9b3a6', stone: ['#d3ccbc', '#c6bfad', '#a39c8a'], plaza: '#ece6d8',
+        rock: (h, a) => h >= 7 ? '#f7fafc' : h >= 4 ? (a ? '#bdb7aa' : '#b1ab9e') : a ? '#cfc8b8' : '#c4bdac',
+        grass(x, z, i, a) {
+          const m = mark[i], v = ((noise(x * .5 + 9, z * .5 + 3) - .5) * 20) | 0;
+          if (m === 1) return a ? '#e6dfcf' : '#dad2c0';                                   // the agora's paving
+          if (m === 2) return `rgb(${232 + (v >> 1)},${214 + (v >> 1)},${164 + (v >> 1)})`;   // the beach
+          if (m === 3) return a ? '#b9b0a0' : '#aea594';                                   // the floor of the labyrinth
+          if (block[i] === 3) return a ? '#8a6a44' : '#80603c';                            // the vineyard
+          return `rgb(${(a ? 156 : 146) + v},${(a ? 182 : 172) + v},${(a ? 88 : 80) + (v >> 1)})`;
+        }
+      },
+      build() {
+        const g = this.goal, LAB = (x, z) => x <= 6 && (z <= 2 || (z >= 6 && z <= 8 && x <= 5));
+        for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const i = I(x, z); if (kind[i] !== K.GRASS) continue; if (zone(x, z, [14, 11, 18, 12])) mark[i] = 1; else if (z === 20 || (x <= 4 && z >= 17)) mark[i] = 2; else if (LAB(x, z)) mark[i] = 3; }
+        // ---- Mount Olympus behind the temple, with snow and a small golden temple on the summit ----
+        bumps([[31.5, 2.2, 5, 10]], (x, z) => x >= 26 && z <= 6 && !P1(x, z), 1);
+        bumps([[11.5, .8, 2.3, 3], [20, .2, 1.8, 2]], (x, z) => z <= 1 && x >= 8 && !P1(x, z), 1);
+        { const y = hgt[I(31, 2)] * .5, x = 31.5, z = 2.5; S.push([x, y, z, .9, .08, .64, MB[0]], [x, y + .5, z, .96, .1, .7, C.gold], [x, y + .6, z, .96, .08, .4, C.gold], [x, y + .68, z, .96, .06, .14, C.goldD]); for (const dx of [-.34, 0, .34]) for (const dz of [-.22, .22]) S.push([x + dx, y + .08, z + dz, .08, .42, .08, MB[0]]); GL.push([x, y + .1, z, .3, .3, .2, '#fff3b0']); }
+        // ---- the temple, and the labyrinth where the north road is born ----
+        temple(31.3, 12);
+        for (let z = 0; z <= 8; z++) for (let x = 0; x <= 6; x++) { const i = I(x, z); if (kind[i] !== K.GRASS || !LAB(x, z) || block[i]) continue; if (((x & 1) === 0 && hash(x, z + 3) > .25) || ((z & 1) === 0 && hash(x + 5, z) > .35)) AR.wall(x, z, (x + z) & 1 ? MB[1] : MB[2], .7 + ((hash(x, z) * 3) | 0) * .12); }
+        deco(re(M.portal(), { '#3a2c4f': MB[1], '#2c2140': MB[2], '#c77dff': '#c0392b' }), 1.15, 4.5, .2, 0, 0); shut(1, 3, 1, 3); shut(1, 5, 1, 5);
+        S.push([1.15, 2.44, 4.12, .16, .34, .14, C.gold], [1.15, 2.44, 4.88, .16, .34, .14, C.gold], [1.15, 2.44, 4.5, .16, .1, .9, C.gold]);
+        // ---- the harbour: a pier over the water, a trireme at anchor and another one out at sea ----
+        VOX.put(S, GRK.trireme(), 2, -.4, 21.9, .17, 1); VOX.put(S, GRK.trireme(), 24.4, -.36, 22.5, .14, 3);
+        deco(GRK.amphora(), 4.35, 20.35, .1, 0, 1); deco(GRK.amphora('#b9603a'), 4.75, 20.6, .08, 0, 0); deco(GRK.amphora('#d9a05a'), 5.4, 20.4, .09, 0, 1); AR.crate(5, 17);
+        this.falls = [10, 19, 28].filter(x => kind[I(x - 1, H - 1)] === K.WATER && kind[I(x, H - 1)] === K.WATER).map(x => ({ x, w: 2, col: '#8be4f0' }));
+        // ---- the agora, the wooden horse, the vineyard and the theatre ----
+        deco(GRK.statue(), 16.5, 11.5, .12, 0, 2); deco(GRK.stall('#c0392b'), 14.5, 12.4, .12, 0, 2); deco(GRK.stall('#3b6fd9'), 18.5, 12.4, .12, 0, 2);
+        deco(GRK.amphora(), 15.3, 12.6, .07, 0, 0); deco(GRK.amphora('#d9a05a'), 17.7, 12.65, .07, 0, 0);
+        deco(GRK.horse(), 3.5, 11.5, .13, 1, 2); shut(2, 11, 4, 11);
+        for (let z = 13; z <= 16; z++) for (let x = 1; x <= 4; x++) { const i = I(x, z); if (kind[i] !== K.GRASS || block[i] || P1(x, z)) continue; block[i] = 3; for (const dz of [.28, .72]) { S.push([x + .5, 0, z + dz, .92, .32, .16, '#4f8a3a'], [x + .5, .32, z + dz, .8, .08, .12, '#6fae4a']); for (const dx of [.2, .5, .8]) if (hash(x * 5 + dx * 10, z * 3 + dz * 10) > .4) S.push([x + dx, .12, z + dz + .09, .09, .12, .05, '#7a2f8a']); } }
+        { const cx = 31.5, cz = 19.5; shut(29, 17, 33, 19); S.push([cx, 0, cz - .1, 2.3, .09, .8, '#d9c9a8'], [cx - 1, .09, cz - .4, .12, .7, .12, MB[0]], [cx + 1, .09, cz - .4, .12, .7, .12, MB[0]], [cx, .79, cz - .4, 2.3, .1, .16, MB[1]]);
+          [1.15, 1.8, 2.45].forEach((r, k) => { for (let a = 198; a <= 342; a += 12 - k * 2) { const q = a * Math.PI / 180; S.push([cx + Math.cos(q) * r, 0, cz + Math.sin(q) * r, .46, .16 + k * .17, .46, k & 1 ? MB[1] : MB[0]]); } }); }
+        [[28.5, 7.5, 0], [30.6, 7.6, 1], [33.4, 8.5, 0], [34.5, 11.5, 1], [34.5, 14.5, 0], [28.5, 16.5, 1], [24.5, 6.5, 0], [21.5, 6.5, 1]].forEach(([x, z, k]) => { if (kind[I(Math.floor(x), Math.floor(z))] === K.GRASS && !block[I(Math.floor(x), Math.floor(z))] && !hgt[I(Math.floor(x), Math.floor(z))]) deco(GRK.oikos(k), x, z, .13, 0, 2); });
+        for (const [x, z] of [[10.5, 6.5], [11.5, 6.5], [9.5, 16.5], [22.5, 15.5], [23.5, 15.5]]) deco(GRK.column(7), x, z, .11, 0, 2);
+        S.push([11, .94, 6.5, 1.3, .12, .3, MB[1]], [23, .94, 15.5, 1.3, .12, .3, MB[1]]);
+        for (const [x, st] of [[16.5, 0], [18.5, 1], [20.5, 0], [22.5, 0]]) if (kind[I(Math.floor(x), 0)] === K.GRASS && !hgt[I(Math.floor(x), 0)]) deco(st ? GRK.stump(3) : GRK.column(8), x, .6, .12, 0, 2);
+        S.push([21.5, 1.13, .6, 2.36, .14, .34, MB[1]]);
+        // ---- olive trees, cypresses, fallen columns and poppies ----
+        const pale = () => re(M.rock(), { [C.st]: '#d3ccbc', [C.stL]: '#e6dfcf', [C.stD]: '#b9b3a6' }), FLW = ['#e23d3d', '#ffd23d', '#ffffff', '#e23d3d', '#b28dff'];
+        for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+          const i = I(x, z); if (kind[i] !== K.GRASS || block[i] || rocky[i] || mark[i] === 1 || mark[i] === 3) continue;
+          const np = P1(x, z), f = noise(x * .24 + 3, z * .24 + 7), r = R(), jx = x + .5 + (R() - .5) * .3, jz = z + .5 + (R() - .5) * .3;
+          if (mark[i] === 2) { if (r < .05 && !np) deco(pale(), jx, jz, .08, (R() * 4) | 0, 1); else if (r < .09) S.push([jx, 0, jz, .14, .05, .14, '#f4efe4'], [jx + .05, .05, jz, .06, .04, .06, '#ffd9c8']); continue; }
+          const p = np ? .035 : f > .52 ? .42 : .13;
+          if (r < p) { const t = R(); if (t < .48) deco(GRK.olive(), jx, jz, .12 + R() * .03, (R() * 4) | 0, 2); else if (t < .88) deco(GRK.cypress((R() * 3) | 0), jx, jz, .13 + R() * .03, 0, 2); else deco(M.bush('#7d9668', '#a9bf92'), jx, jz, .1, 0, 1); }
+          else if (r < p + .02 && !np) deco(GRK.stump(2 + ((R() * 3) | 0)), jx, jz, .1, (R() * 4) | 0, 2);
+          else if (r < p + .035 && !np) deco(pale(), jx, jz, .09 + R() * .03, (R() * 4) | 0, 2);
+          else if (r < p + .16) deco(M.flower(FLW[(R() * 5) | 0]), x + .2 + R() * .6, z + .2 + R() * .6, .055, 0, 0);
+        }
+      },
+      extras(grp, anim) {
+        const sign = (o, x, y, z, w, h, tilt = 0) => { const s = panel(w, h, signDraw(Object.assign({ bg: '#e6dfcf', ink: '#6a2a1c', ink2: '#3b2f2a', edge: '#c9a45a' }, o))); s.mesh.position.set(x, y, z); s.mesh.rotation.x = -tilt; grp.add(s.mesh); };
+        sign({ title: 'LABERINTO', sub: 'Entrada libre · Salida no garantizada' }, 2.9, 1.32, 6.1, 2.2, .5, .2);
+        sign({ title: 'PUERTO', sub: 'Próxima salida a Ítaca: unos 10 años' }, 4.9, .86, 20.98, 1.9, .44, .2);
+        sign({ title: 'ÁGORA', sub: 'Filosofía gratis · Aceitunas no' }, 16.5, .3, 13.02, 1.7, .4, .5);
+        sign({ title: 'HOY: TRAGEDIA', sub: 'Mañana, comedia (si sobrevive el coro)' }, 31.5, .34, 19.98, 2, .44, .45);
+        portalGlow(grp, anim, 1.15, 4.5, 0xff5a3a);
+        // clouds that circle the summit, the fire of the temple and, now and then, Zeus clearing his throat
+        const cm = new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .92 }), cl = [];
+        for (let k = 0; k < 7; k++) { const m = new T.Mesh(new T.BoxGeometry(1.1 + hash(k, 1) * 1.1, .34, .7 + hash(k, 2) * .6), cm); m.userData = { a: k / 7 * Math.PI * 2, r: 2.3 + hash(k, 3) * 1.5, y: 2.5 + hash(k, 4) * 1.3 }; grp.add(m); cl.push(m); }
+        const fire = new T.PointLight(0xffa040, 6, 5); fire.position.set(29.2, 1.1, 12); grp.add(fire);
+        const zeus = new T.PointLight(0xd6e8ff, 0, 18); zeus.position.set(31.5, 6.4, 3); grp.add(zeus);
+        anim.push(t => { for (const m of cl) { const u = m.userData, a = u.a + t * .07; m.position.set(31.5 + Math.cos(a) * u.r, u.y + Math.sin(t * .6 + u.a) * .06, 2.6 + Math.sin(a) * u.r * .5); } fire.intensity = 5 + Math.sin(t * 9) * 1.2 + Math.sin(t * 23) * .6; const u = t % 13; zeus.intensity = u < .1 || (u > .22 && u < .3) ? 70 : 0; });
+      }
+    },
+
+    /* ================= Bolivia: La Paz to the west, Cochabamba to the east, and the bus terminal in between ================= */
+    bolivia: {
+      name: 'Bolivia', tag: 'La Paz y Cochabamba', stars: 3, isNew: 1, size: [44, 28],
+      desc: 'De un lado La Paz, con sus cerros, el Illimani y el teleférico; del otro Cochabamba, con el Cristo, el Tunari y la laguna. Los transportistas salieron a bloquear y todos van a la terminal.',
+      sky: ['#2f86d9', '#d8efff'], sun: [0xfff4dc, 2.6], hemi: [0xeaf4ff, 0xa08a64, 1.6], cloud: 0xffffff, seed: 59, land: { pow: 5, noise: .1 },
+      goal: { x: 22.5, z: 14.5 }, goalH: 4, startH: 3, homes: { N: [26.5, 17.5], S: [18.5, 17.5] }, halfNames: ['lado de Cochabamba', 'lado de La Paz'],
+      laneNames: { N: 'Cochabamba', S: 'La Paz' }, laneShort: { N: 'Cochabamba', S: 'La Paz' }, half: cx => cx < 22 ? 'S' : 'N',
+      force: [[0, 2, 3, 6], [40, 20, 43, 24]], fit: [[16.4, 6.4, 1], [37.5, 6.2, 2.5], [5.5, 3.8, 1.5]],
+      paths: {
+        N: [[42.6, 22.5], [33.5, 22.5], [33.5, 17.5], [39.5, 17.5], [39.5, 6.5], [29.5, 6.5], [29.5, 14.5], [24.6, 14.5]],
+        S: [[1.4, 4.5], [10.5, 4.5], [10.5, 10.5], [4.5, 10.5], [4.5, 20.5], [14.5, 20.5], [14.5, 14.5], [20.4, 14.5]]
+      },
+      flyTo: { N: [24.6, 14.5], S: [20.4, 14.5] },
+      // the Alalay lagoon, in the bend of the Cochabamba road
+      liquid: { type: 'water', col: ['#3f9fd0', '#49a8d8'], opacity: .86, cells() { const o = []; for (let z = 9; z <= 13; z++) for (let x = 31; x <= 37; x++) if (((x + .5 - 34.5) / 2.4) ** 2 + ((z + .5 - 11.5) / 1.6) ** 2 <= 1) o.push([x, z]); return o; } },
+      // every wave has its kind of day; the blockades leave towers cut off for a while and a perfect wave earns a little extra from the market lady
+      market: 'bolivia',
+      meeting: { every: 26, n: 2, t: 6, msg: n => '¡Bloqueo! ' + (n === 1 ? 'Una torre quedó' : n + ' torres quedaron') + ' sin paso. (Dicen que es solo por 24 horas…)', cancel: 'levantó el bloqueo' },
+      review: { name: 'La casera', lv: ['¡Con yapa!', 'Yapita', 'Sin yapa'] },
+      txt: { end: ['¡Se levantó el bloqueo!', 'Tomaron la terminal'], goal: 'la terminal', tip: 'Cada oleada trae su tipo de día: míralo arriba a la derecha. ¡Y cuidado con los bloqueos!',
+        how: 'La Paz queda al oeste y Cochabamba al este; los dos caminos terminan en la terminal del centro. Cada oleada trae su tipo de día (feria, hora pico, surazo, api con pastel…). Los bloqueos dejan torres sin paso un rato; Inspirar de Yorka los levanta. Si una oleada sale perfecta, la casera les da yapa. Y si corre el rumor de paro… viene el bloqueo nacional. Jugando juntos, Yorka construye en La Paz y Lucho en Cochabamba.' },
+      swap: { s: 'pb', g: ['lz', 'tm'], w: ['tq', 'mn'], o: 'mo', b: ['pm', 'cd'], h: ['dg', 'vc'], S: 'fl', t: 'vq', B: 'JK', T: 'WW', K: 'JG', R: 'WG' }, tune: { hp: 1.15, fly: .8 },
+      col: {
+        path: ['#6c6f78', '#74777f'], bed: '#7d8a6a', dirt: ['#9a6a40', '#a37246'], dirtRock: '#94806a', stone: ['#8a8378', '#7f786e', '#676158'], plaza: '#d8d2c4',
+        rock(h, a, x, z) {
+          if (x >= 22) return h >= 8 ? '#eef3f6' : h >= 5 ? (a ? '#4f8a66' : '#47805e') : a ? '#6aa85a' : '#62a054';
+          if (x >= 11 && z <= 3) return h >= 6 ? '#f7fafc' : h >= 4 ? (a ? '#9aa3b8' : '#8f98ae') : a ? '#a8998a' : '#9c8e80';
+          if (z >= 22 && x >= 8) return h >= 3 ? (a ? '#e2b27c' : '#d9a870') : a ? '#d39a62' : '#c98f58';
+          return a ? '#c08a5c' : '#b68254';
+        },
+        grass(x, z, i, a) {
+          const m = mark[i], v = ((noise(x * .5 + 9, z * .5 + 3) - .5) * 20) | 0, k = clamp((x - 19.5) / 6, 0, 1);
+          if (m === 1) return a ? '#cfc8ba' : '#c2bbac';                 // the square of La Paz
+          if (m === 2) return a ? '#ead9b8' : '#dfcda9';                 // the square of Cochabamba
+          if (m === 3) return a ? '#4fa85a' : '#479e52';                 // the football pitch
+          if (block[i] === 3) return a ? '#8a6a3e' : '#80603a';          // the cornfield
+          const lp = a ? [203, 172, 114] : [194, 163, 106], cb = a ? [104, 190, 84] : [94, 180, 76];
+          return `rgb(${Math.round(lp[0] + (cb[0] - lp[0]) * k) + v},${Math.round(lp[1] + (cb[1] - lp[1]) * k) + v},${Math.round(lp[2] + (cb[2] - lp[2]) * k) + (v >> 1)})`;
+        }
+      },
+      build() {
+        const g = this.goal;
+        for (let z = 17; z <= 19; z++) for (let x = 16; x <= 28; x++) { const i = I(x, z); if (kind[i] === K.GRASS && (x <= 19 || x >= 25)) mark[i] = x <= 19 ? 1 : 2; }
+        // ---- La Paz: El Alto on its ledge, the Illimani behind, hillsides full of brick houses and the clay spires of the Valle de la Luna ----
+        for (let z = 0; z <= 2; z++) for (let x = 0; x <= 9; x++) setH(x, z, 3);
+        bumps([[13.2, 1, 3.2, 7], [16.4, .9, 3.8, 11], [19.6, 1.2, 3, 8]], (x, z) => z <= 3 && x >= 11 && x <= 21 && !P1(x, z), 1);
+        bumps([[.6, 14.5, 3.3, 5]], (x, z) => x <= 2 && z >= 7 && z <= 19 && !P1(x, z), 1);
+        bumps([[2, 26.5, 4.4, 4]], (x, z) => x <= 6 && z >= 22 && !P1(x, z), 1);
+        for (let z = 22; z < H; z++) for (let x = 8; x <= 14; x++) { const i = I(x, z); if (kind[i] === K.GRASS && !P1(x, z) && hash(x * 3, z * 7) > .3) { hgt[i] = 1 + ((hash(x, z) * (z >= 25 ? 4 : 2)) | 0); rocky[i] = 1; } }
+        // ---- Cochabamba: the Tunari range behind, the hill of the Cristo and green hills to the east ----
+        for (let x = 23; x < W; x++) for (const z of [0, 1]) { const i = I(x, z); if (kind[i] === K.GRASS) { hgt[i] = z ? 2 + ((hash(x, 3) * 2) | 0) : 3 + ((hash(x, 7) * 3) | 0); rocky[i] = 1; } }
+        bumps([[26.5, .4, 4.4, 9], [31, .2, 3.4, 6], [42.6, .6, 3.4, 6]], (x, z) => x >= 23 && z <= 3 && !P1(x, z), 1);
+        bumps([[37.5, 2.4, 3.4, 7]], (x, z) => x >= 33 && z <= 4 && !P1(x, z), 1);
+        bumps([[43.6, 12, 3, 4]], (x, z) => x >= 41 && z >= 5 && z <= 19 && !P1(x, z), 1);
+        deco(BOL.cristo(), 37.5, 2.5, .26, 0, 2, hgt[I(37, 2)] * .5);
+        // ---- the terminal in the middle and an arch over each road where it comes in ----
+        terminal(g.x, g.z);
+        deco(BOL.arco('#8a8f9c'), 1.3, 4.5, .2, 0, 0); shut(1, 3, 1, 3); shut(1, 5, 1, 5);
+        deco(BOL.arco('#8a8f9c'), 42.7, 22.5, .2, 2, 0); shut(42, 21, 42, 21); shut(42, 23, 42, 23);
+        for (const [x, z] of [[3.4, 3.35], [41.2, 23.7], [2.6, 5.7]]) { deco(BOL.llantas(), x, z, .11, 0, 1); GL.push([x, .15, z, .12, .22, .12, '#ff8a2a'], [x + .03, .3, z - .02, .07, .16, .07, '#ffd24a']); }
+        // ---- houses: bare brick on the heights of La Paz, with two cholets up in El Alto ----
+        deco(BOL.estacion('#e23d3d'), 5.5, 1.5, .13, 0, 2, 1.5); S.push([5.5, 2.03, 1.5, .14, 1.2, .14, '#c9ccd4'], [5.5, 3.2, 1.5, .5, .07, .12, '#c9ccd4']);
+        deco(BOL.cholet('#e8842c', '#2f9a5a'), 2.5, 1.5, .12, 0, 2, 1.5); deco(BOL.cholet('#e0389a', '#ffd23d'), 8.5, 1.4, .12, 0, 2, 1.5);
+        for (let z = 0; z < H; z++) for (let x = 0; x < 11; x++) { const i = I(x, z), h = hgt[i]; if (kind[i] !== K.GRASS || !rocky[i] || block[i] || h < 2 || (z >= 22 && x >= 8)) continue; if (hash(x * 7 + 1, z * 5) < .62) deco(BOL.casa((hash(x, z * 3) * 8) | 0), x + .5, z + .5, .14, 0, 2, h * .5); }
+        // ---- downtown La Paz and the lower station of the cable car ----
+        deco(BOL.edificio(9, '#8fa3b8'), 13.5, 6.5, .13, 0, 2); deco(BOL.edificio(12, '#c9b79a', '#9fd0f0'), 15.5, 5.5, .13, 0, 2); deco(BOL.edificio(10, '#7f8ea3'), 19.5, 6.5, .13, 0, 2); deco(BOL.cholet('#3b6fd9', '#e8842c'), 15.5, 8.5, .12, 0, 2);
+        deco(BOL.estacion('#e23d3d'), 17.5, 8.5, .13, 0, 2); S.push([17.5, .53, 8.5, .14, 1.8, .14, '#c9ccd4'], [17.5, 2.3, 8.5, .5, .07, .12, '#c9ccd4']);
+        shut(12, 5, 12, 5); S.push([12.7, 0, 5.7, .16, 2.72, .16, '#c9ccd4'], [12.7, 2.72, 5.7, .56, .07, .14, '#c9ccd4'], [12.7, 0, 5.7, .4, .12, .4, '#8a8f9c']);
+        deco(BOL.cholet('#2f9a5a', '#ffd23d'), 8.5, 15.5, .12, 0, 2); deco(BOL.cholet('#e0389a', '#3b6fd9'), 12.5, 8.5, .12, 0, 2); deco(BOL.cholet('#e8842c', '#7a2f8a'), 7.5, 7.5, .12, 0, 2); deco(BOL.edificio(8, '#b9a48a'), 17.5, 11.5, .12, 0, 2); deco(BOL.edificio(7, '#9fb0c4'), 12.5, 12.5, .12, 0, 2);
+        // the neighbourhood pitch, where there is always a game on
+        for (let z = 22; z <= 23; z++) for (let x = 17; x <= 20; x++) { const i = I(x, z); if (kind[i] === K.GRASS && !block[i]) { mark[i] = 3; block[i] = 1; } }
+        S.push([19, 0, 23, 3.8, .012, .04, '#ffffff'], [19, 0, 22.06, 3.8, .012, .04, '#ffffff'], [19, 0, 23.94, 3.8, .012, .04, '#ffffff'], [17.1, 0, 23, .04, .012, 1.9, '#ffffff'], [20.9, 0, 23, .04, .012, 1.9, '#ffffff'], [19, 0, 23, .04, .012, 1.9, '#ffffff'], [19, 0, 23, .5, .013, .5, '#ffffff'], [19, 0, 23, .42, .014, .42, '#3f9a4a']);
+        for (const x of [17.06, 20.94]) S.push([x, 0, 22.6, .05, .4, .05, '#f4f4ee'], [x, 0, 23.4, .05, .4, .05, '#f4f4ee'], [x, .4, 23, .05, .05, .85, '#f4f4ee']);
+        S.push([18.4, 0, 22.7, .1, .1, .1, '#f4f4ee']);
+        deco(BOL.cebra(), 15.45, 21.45, .1, 0, 1); for (let k = 0; k < 4; k++) S.push([14.14 + k * .24, -.058, 20.5, .12, .012, .8, '#f4f4ee']);
+        // ---- the two squares: fountain, flag and name of each city ----
+        deco(BOL.fuente(), 16.5, 18.5, .12, 0, 2); deco(BOL.flag(['#d52b1e', '#007934']), 19.5, 19.5, .2, 0, 2); shut(16, 19, 18, 19);
+        for (const [x, z] of [[17.3, 17.4], [17.7, 17.8], [19.2, 17.3], [18.9, 18.6], [17.2, 18.2], [19.5, 18.1]]) S.push([x, 0, z, .09, .08, .14, '#8a8f9c'], [x, .07, z + .06, .07, .07, .07, '#6b7280']);
+        deco(BOL.fuente(), 27.5, 18.5, .12, 0, 2); deco(BOL.flag(['#5bc0f0']), 25.5, 19.5, .2, 0, 2); shut(26, 19, 28, 19);
+        deco(BCH.palm(7), 25.4, 17.4, .1, 0, 2); deco(BCH.palm(6), 28.5, 17.4, .1, 2, 2);
+        // ---- Cochabamba: old houses with tiled roofs, the church, the market and the cornfield ----
+        const TEJA = ['#c96a4a', '#a8502c'];
+        [[24.5, 9.5, 0], [26.6, 8.4, 3], [25.5, 11.4, 0], [27.5, 4.5, 0], [24.5, 5.4, 1]].forEach(([x, z, r]) => deco(M.house(TEJA[0], TEJA[1]), x, z, .12, r, 2));
+        deco([[0, 0, 0, 4.6, 4.4, 7, '#f4ecd8'], [0, 4.4, 0, 5, .5, 7.4, TEJA[0]], [0, 4.9, 0, 3.4, .5, 7.4, TEJA[1]], [0, 5.4, 0, 1.6, .4, 7.4, TEJA[0]], [0, 0, 3.52, 1.4, 2.6, .06, '#6b4423'], [0, 3, 3.52, 1, 1, .06, '#7fd0ff'],
+          [3.2, 0, 2.4, 2.4, 8, 2.4, '#f4ecd8'], [3.2, 5.6, 3.62, 1, 1.4, .06, '#3a2a22'], [3.2, 8, 2.4, 2.8, .4, 2.8, TEJA[1]], [3.2, 8.4, 2.4, 1.8, 1, 1.8, TEJA[0]], [3.2, 9.4, 2.4, .2, 1.2, .2, C.gold], [3.2, 10, 2.4, .7, .2, .2, C.gold]], 26, 6.4, .13, 0, 2); shut(25, 6, 26, 6);
+        for (let z = 24; z <= 26; z++) for (let x = 36; x <= 41; x++) { const i = I(x, z); if (kind[i] !== K.GRASS || block[i] || P1(x, z)) continue; block[i] = 3; for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) { const hh = .34 + hash(x * 3 + k, z * 3 + j) * .2; S.push([x + .2 + k * .3, 0, z + .2 + j * .3, .12, hh, .12, '#5fa83a'], [x + .2 + k * .3, hh, z + .2 + j * .3, .08, .1, .08, '#f2d24a']); } }
+        deco(BOL.puesto('#e0389a', '#ffd23d'), 16.5, 24.5, .12, 0, 2); deco(BOL.puesto('#3b6fd9', '#f4f4ee'), 19, 24.5, .12, 0, 2); deco(BOL.puesto('#2f9a5a', '#ffd23d'), 26, 24.5, .12, 0, 2); deco(BOL.puesto('#e8842c', '#f4f4ee'), 28.5, 24.5, .12, 0, 2); deco(BOL.puesto('#c0392b', '#ffd23d'), 31, 24.5, .12, 0, 2);
+        // ---- the lagoon: reeds on the shore, ducks and two flamingos ----
+        VOX.put(S, BOL.flamenco(), 33.3, -.42, 11.6, .09, 1); VOX.put(S, BOL.flamenco(), 33.8, -.42, 11.2, .08, 0); VOX.put(S, BOL.pato(), 35.4, -.17, 11.4, .1, 1); VOX.put(S, BOL.pato('#d8c49a'), 34.6, -.17, 12.3, .09, 3); VOX.put(S, BOL.pato(), 36, -.17, 11.8, .08, 2);
+        for (const [x, z] of [[31.6, 10.5], [31.5, 12.4], [37.4, 10.6], [37.5, 12.5], [33.4, 9.6], [35.6, 13.4], [34.4, 13.5], [35.5, 9.5]]) deco(re(BCH.grass(), { '#9ab85a': '#6f9a4a', '#b9c86a': '#8fb85a' }), x, z, .1, 0, 0);
+        // ---- straw and a few eucalyptus on the altiplano; jacarandas, molles and flowers in the valley ----
+        for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+          const i = I(x, z); if (kind[i] !== K.GRASS || block[i] || rocky[i] || mark[i]) continue;
+          const np = P1(x, z), f = noise(x * .24 + 3, z * .24 + 7), r = R(), jx = x + .5 + (R() - .5) * .3, jz = z + .5 + (R() - .5) * .3;
+          if (x < 22) {
+            const p = np ? .02 : f > .55 ? .3 : .09;
+            if (r < p) { if (R() < .4) deco(BOL.eucalipto(), jx, jz, .12 + R() * .03, (R() * 4) | 0, 2); else deco(BOL.casa((R() * 8) | 0), jx, jz, .14, 0, 2); }
+            else if (r < p + .02 && !np) deco(re(M.rock(), { [C.st]: '#b9a48a', [C.stL]: '#cdb89c', [C.stD]: '#9c8870' }), jx, jz, .09 + R() * .03, (R() * 4) | 0, 2);
+            else if (r < p + .24) deco(BOL.paja(), x + .2 + R() * .6, z + .2 + R() * .6, .1, 0, 0);
+          } else {
+            const p = np ? .03 : f > .56 ? .3 : .08;
+            if (r < p) { const t = R(), s = .1 + R() * .03; if (t < .36) deco(M.tree('#9b6cd9', '#b99aee', (R() * 2) | 0), jx, jz, s, (R() * 4) | 0, 2); else if (t < .74) deco(M.tree(R() < .5 ? C.leaf : C.leafD, C.leafL, (R() * 3) | 0), jx, jz, s, (R() * 4) | 0, 2); else if (t < .88) deco(BOL.eucalipto(), jx, jz, .12, 0, 2); else deco(M.bush(C.leaf, C.leafL), jx, jz, .1, 0, 1); }
+            else if (r < p + .15) deco(M.flower(FL[(R() * 5) | 0]), x + .2 + R() * .6, z + .2 + R() * .6, .06, 0, 0);
+          }
+        }
+      },
+      extras(grp, anim) {
+        const sign = (o, x, y, z, w, h, tilt = 0) => { const s = panel(w, h, signDraw(o)); s.mesh.position.set(x, y, z); s.mesh.rotation.x = -tilt; grp.add(s.mesh); };
+        sign({ title: 'TERMINAL', sub: 'La Paz ⇄ Cochabamba · Sale cuando se llena', bg: '#1f5fa8', ink: '#ffffff', ink2: '#ffe14a', edge: '#ffd23d' }, 22.5, 1.1, 16.7, 2.5, .54);
+        sign({ title: 'LA PAZ', sub: 'A 3.650 metros · Camina despacito', bg: '#d52b1e', ink: '#ffffff', ink2: '#d8ffd8', edge: '#007934' }, 17.5, .52, 19.96, 2.5, .6, .3);
+        sign({ title: 'COCHABAMBA', sub: 'La capital del buen comer', bg: '#3fa9e0', ink: '#ffffff', ink2: '#fff3c4', edge: '#ffffff' }, 27.5, .52, 19.96, 2.5, .6, .3);
+        sign({ title: 'BLOQUEO', sub: 'Hasta las últimas consecuencias (o hasta el almuerzo)', bg: '#f4f4ee', ink: '#c0392b', ink2: '#2a2d36', edge: '#c0392b' }, 1.3, 2.05, 5.5, 2.4, .5);
+        sign({ title: 'BLOQUEO', sub: 'No hay paso. Ni modo', bg: '#f4f4ee', ink: '#c0392b', ink2: '#2a2d36', edge: '#c0392b' }, 42.7, 2.05, 23.5, 2, .5);
+        sign({ title: 'SALTEÑAS', sub: 'Solo hasta el mediodía', bg: '#ffd23d', ink: '#c0392b', ink2: '#5a3a22' }, 16.5, .86, 25.02, 1.5, .36, .2);
+        sign({ title: 'API CON PASTEL', sub: 'Para el frío', bg: '#7a2f8a', ink: '#ffffff', ink2: '#ffe3ef' }, 19, .86, 25.02, 1.5, .36, .2);
+        sign({ title: 'SILPANCHO', sub: 'Más grande que el plato', bg: '#ffffff', ink: '#2f9a5a', ink2: '#55607a' }, 26, .86, 25.02, 1.5, .36, .2);
+        sign({ title: 'CHICHARRÓN', sub: 'Domingos (y si sobra, lunes)', bg: '#e8842c', ink: '#ffffff', ink2: '#fff3c4' }, 28.5, .86, 25.02, 1.5, .36, .2);
+        sign({ title: 'MOCOCHINCHI', sub: 'Bien frío', bg: '#c0392b', ink: '#ffffff', ink2: '#ffe14a' }, 31, .86, 25.02, 1.5, .36, .2);
+        // the cable car: two ropes from El Alto down to the city, and cabins that go and come
+        const A = new T.Vector3(5.5, 3.22, 1.5), B = new T.Vector3(17.5, 2.32, 8.5), D = B.clone().sub(A), len = D.length(), side = new T.Vector3(D.z, 0, -D.x).normalize().multiplyScalar(.2);
+        const rope = new T.MeshBasicMaterial({ color: 0x3a3d46 }), cabs = [];
+        for (const s of [-1, 1]) { const m = new T.Mesh(new T.BoxGeometry(.035, .035, len), rope); m.position.copy(A).add(B).multiplyScalar(.5).addScaledVector(side, s); m.lookAt(B.clone().addScaledVector(side, s)); grp.add(m); }
+        ['#e23d3d', '#ffd23d', '#2f9a5a', '#e23d3d', '#ffd23d', '#2f9a5a'].forEach((c, k) => { const cab = VOX.mesh([[0, -.36, 0, .3, .26, .26, c], [0, -.28, 0, .31, .12, .27, '#bfe6ff'], [0, -.1, 0, .04, .1, .04, '#3a3d46'], [0, -.38, 0, .32, .03, .28, '#3a3d46']], 1); cab.userData = { o: k / 6, s: k & 1 ? 1 : -1 }; grp.add(cab); cabs.push(cab); });
+        anim.push(t => { for (const c of cabs) { const u = c.userData; let k = (t * .035 + u.o) % 1; if (u.s < 0) k = 1 - k; c.position.copy(A).addScaledVector(D, k).addScaledVector(side, u.s); } });
+      }
+    },
+
     volcan: {
       name: 'El Volcán', tag: 'Muy difícil', stars: 4, desc: 'Caminos cortos, poco espacio y un volcán que apaga tus torres.',
       sky: ['#170b10', '#8a3016'], sun: [0xffc09a, 2.3], hemi: [0xffb696, 0x4c2c24, 1.75], cloud: 0x3d3136, seed: 37,

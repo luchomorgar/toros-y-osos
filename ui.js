@@ -202,7 +202,7 @@
     newEnemy(k) { const b = $('#cards'); while (b.childElementCount > 1) b.firstChild.remove(); const el = document.createElement('div'); el.className = 'ecard glass'; el.innerHTML = `<img alt="" src="${TH['e_' + k]}"><div><small>${EN[k].boss ? 'Jefe' : 'Enemigo nuevo'}</small><b>${EN[k].name}</b><p>${EN[k].desc}</p></div>`; b.appendChild(el); setTimeout(() => el.remove(), 7100); },
     end(win) {
       const S = G.S, m = G.map, w = win ? S.wave : S.wave - 1; selectBuild(null); keepAwake(false);
-      const tt = m.market === 'office' ? ['¡Sobrevivieron al año fiscal!', 'Recursos Humanos colapsó'] : m.market === 'beach' ? ['¡Salvaron las vacaciones!', 'Se acabó el todo incluido'] : m.market ? ['¡La Bolsa está a salvo!', 'Cayó la Bolsa'] : m.key === 'valdoro' ? ['¡Valdoro resiste!', 'Valdoro cayó'] : ['¡Castillo a salvo!', 'El castillo cayó'];
+      const tt = m.txt && m.txt.end ? m.txt.end : m.market === 'office' ? ['¡Sobrevivieron al año fiscal!', 'Recursos Humanos colapsó'] : m.market === 'beach' ? ['¡Salvaron las vacaciones!', 'Se acabó el todo incluido'] : m.market ? ['¡La Bolsa está a salvo!', 'Cayó la Bolsa'] : m.key === 'valdoro' ? ['¡Valdoro resiste!', 'Valdoro cayó'] : ['¡Castillo a salvo!', 'El castillo cayó'];
       $('#endT').textContent = tt[win ? 0 : 1]; $('#endRec').classList.toggle('hidden', !(w > runBest && w > 0));
       $('#endP').textContent = win ? `Superaron las ${S.maxW || 20} oleadas en ${S.diff.name.toLowerCase()} con ${S.lives} vidas.` : `Resistieron hasta la oleada ${S.wave} en ${S.diff.name.toLowerCase()}.`;
       let h = `<dt>Enemigos derrotados</dt><dd>${S.kills}</dd><dt>Oro ganado</dt><dd>${S.earned}</dd><dt>Torres en pie</dt><dd>${G.towers.length}</dd>`;
@@ -220,7 +220,7 @@
   const PROTO = Net.PROTO;                           // online protocol; both players need the same one
   // The end screen's buttons depend on who runs the game, and that can change while it's open.
   function endButtons() { const S = G.S; $('#btnEndless').classList.toggle('hidden', !(S.mode === 'win' && !S.husk)); $('#btnAgain').textContent = isGuestGame() ? 'Pedir otra partida' : 'Jugar otra vez'; }
-  const MAP_ORDER = ['valle', 'cabos', 'wallstreet', 'corporativo', 'valdoro', 'volcan'];
+  const MAP_ORDER = ['valle', 'olimpo', 'bolivia', 'cabos', 'wallstreet', 'corporativo', 'valdoro', 'volcan'];
   const mapList = () => MAP_ORDER.filter(k => G.MAPS[k]).concat(Object.keys(G.MAPS).filter(k => !MAP_ORDER.includes(k) && !G.MAPS[k].arena));
   let diff = 'normal', coop = false, online = false, heroPick = 'lucho', mapKey = 'valle', rules = { gold: 0, lives: 'normal', waves: 20 };
   const lobby = { msg: '', err: '', hostHero: 'lucho' }, peer = { looks: null };
@@ -434,7 +434,7 @@
     const hn = G.map.halfNames; $('#ctlH0').textContent = 'Lucho · construye en el ' + hn[0]; $('#ctlH1').textContent = 'Yorka · construye en el ' + hn[1];
     if (online) G.ui.toast('Tú eres ' + HERO[heroPick].name + ' y construyes en el ' + G.map.halfNames[G.NET.me] + '. ¡Suerte!', 'good');
     else if (coop) { $('#ctl0').innerHTML = ctlList(CTRL.p0).map(x => '<li>' + x + '</li>').join(''); $('#ctl1').innerHTML = ctlList(CTRL.p1).map(x => '<li>' + x + '</li>').join(''); padNote(); G.S.paused = true; $('#coopHelp').classList.remove('hidden'); }
-    else G.ui.toast(G.map.market === 'office' ? 'Cada oleada trae su clima laboral: míralo arriba a la derecha. ¡Y cuidado con las juntas!' : G.map.market === 'beach' ? 'Cada oleada trae su día de playa: míralo arriba a la derecha. ¡Y cuidado con los vendedores de tiempo compartido!' : G.map.market ? 'El mercado cambia en cada oleada: míralo arriba a la derecha' : G.map.eruption ? 'Cuidado: el volcán apaga torres con lava' : 'Elige una torre abajo y colócala junto al camino', '');
+    else G.ui.toast(G.map.txt && G.map.txt.tip ? G.map.txt.tip : G.map.market === 'office' ? 'Cada oleada trae su clima laboral: míralo arriba a la derecha. ¡Y cuidado con las juntas!' : G.map.market === 'beach' ? 'Cada oleada trae su día de playa: míralo arriba a la derecha. ¡Y cuidado con los vendedores de tiempo compartido!' : G.map.market ? 'El mercado cambia en cada oleada: míralo arriba a la derecha' : G.map.eruption ? 'Cuidado: el volcán apaga torres con lava' : 'Elige una torre abajo y colócala junto al camino', '');
     // a one-time tip for phones held upright
     if (touchy && innerHeight > innerWidth) { try { if (!localStorage.getItem('toros-osos-rot')) { localStorage.setItem('toros-osos-rot', '1'); setTimeout(() => G.ui.toast('Tip: gira el celular para ver más isla', ''), 2600); } } catch (e) { } }
   }
@@ -608,13 +608,13 @@
 
   /* ----- how to play ----- */
   let howTab = 'basico';
-  const goalOf = m => m.market === 'office' ? 'Recursos Humanos' : m.market === 'beach' ? 'el hotel' : m.market ? 'la Bolsa' : 'el castillo';
+  const goalOf = m => m.txt && m.txt.goal ? m.txt.goal : m.market === 'office' ? 'Recursos Humanos' : m.market === 'beach' ? 'el hotel' : m.market ? 'la Bolsa' : 'el castillo';
   function drawHow() {
     document.querySelectorAll('#howTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === howTab));
     const m = G.MAPS[mapKey], it = (img, tag, name, desc) => `<div class="it"><img alt="" src="${img}"><div><span class="tag">${tag}</span><b>${name}</b><p>${desc}</p></div></div>`;
     let h = '';
-    if (howTab === 'basico') h = `<ol class="steps"><li>Los enemigos salen por los caminos y van hacia ${goalOf(m)}. Cada uno que llega les quita vidas.</li><li>Elige una torre en la barra de abajo y toca un espacio libre junto al camino. Las torres atacan solas.</li><li>Cada enemigo derrotado da oro. Úsalo para construir más torres o para mejorarlas (toca una torre).</li><li>Tu héroe también pelea. Toca el suelo para moverlo y usa sus dos habilidades.</li><li>Entre oleadas tienen 20 segundos. Si adelantan la oleada, ganan oro extra.</li><li>Sobrevivan a todas las oleadas para ganar. Los jefes siempre son un oso y un toro, igual de fuertes.</li></ol>`
-      + `<h3 class="lbl">Este mapa: ${m.name}</h3><p class="note">${m.market === 'office' ? 'Cada oleada trae su clima laboral (quincena, viernes, café, home office…). Las juntas de última hora dejan torres sin trabajar; Inspirar de Yorka las cancela. Si una oleada sale perfecta, Recursos Humanos les da un bono. Y en el cierre de mes… llega la auditoría.' : m.market === 'beach' ? 'Cada oleada trae su día de playa (crucero, happy hour, calor, temporada baja…). Las pláticas de tiempo compartido se llevan torres un rato; Inspirar de Yorka las saca. Si una oleada sale perfecta, los huéspedes dejan cinco estrellas y propina. Y cuando hay olas perfectas… cuidado con la marejada.' : m.market ? 'El mercado cambia en cada oleada: alcista, bajista o lateral. Su oro guardado gana interés. Si hay euforia, cuidado: la burbuja revienta y sale una estampida.' : m.eruption ? 'El volcán lanza lava cada tanto y apaga algunas torres. Los caminos son cortos: construyan rápido.' : m.desc}</p>`;
+    if (howTab === 'basico') h = `<ol class="steps"><li>Los enemigos salen por los caminos y van hacia ${goalOf(m)}. Cada uno que llega les quita vidas.</li><li>Elige una torre en la barra de abajo y toca un espacio libre junto al camino. Las torres atacan solas.</li><li>Cada enemigo derrotado da oro. Úsalo para construir más torres o para mejorarlas (toca una torre).</li><li>Tu héroe también pelea. Toca el suelo para moverlo y usa sus dos habilidades.</li><li>Entre oleadas tienen 20 segundos. Si adelantan la oleada, ganan oro extra.</li><li>Sobrevivan a todas las oleadas para ganar. Los jefes casi siempre son un oso y un toro, igual de fuertes.</li></ol>`
+      + `<h3 class="lbl">Este mapa: ${m.name}</h3><p class="note">${m.txt && m.txt.how ? m.txt.how : m.market === 'office' ? 'Cada oleada trae su clima laboral (quincena, viernes, café, home office…). Las juntas de última hora dejan torres sin trabajar; Inspirar de Yorka las cancela. Si una oleada sale perfecta, Recursos Humanos les da un bono. Y en el cierre de mes… llega la auditoría.' : m.market === 'beach' ? 'Cada oleada trae su día de playa (crucero, happy hour, calor, temporada baja…). Las pláticas de tiempo compartido se llevan torres un rato; Inspirar de Yorka las saca. Si una oleada sale perfecta, los huéspedes dejan cinco estrellas y propina. Y cuando hay olas perfectas… cuidado con la marejada.' : m.market ? 'El mercado cambia en cada oleada: alcista, bajista o lateral. Su oro guardado gana interés. Si hay euforia, cuidado: la burbuja revienta y sale una estampida.' : m.eruption ? 'El volcán lanza lava cada tanto y apaga algunas torres. Los caminos son cortos: construyan rápido.' : m.desc}</p>`;
     else if (howTab === 'torres') h = '<div class="list">' + KEYS.map(k => { const d = TW[k]; return it(TH['t_' + k + '_3'], d.cost + ' de oro', d.name, d.desc); }).join('') + '</div><p class="note">Cada torre se mejora dos veces. Al venderla recuperas el 70% de lo que gastaste.</p>';
     else if (howTab === 'enemigos') {
       const sw = m.swap || {}, keys = [];
@@ -688,8 +688,8 @@
   }
 
   /* ----- first screen ----- */
-  const nk = mapList().find(k => G.MAPS[k].isNew);
-  if (nk) { const b = $('#hNews'); b.innerHTML = `<b>Nuevo</b> Mapa: ${G.MAPS[nk].name}<span>›</span>`; b.classList.remove('hidden'); b.onclick = () => { online = false; if (mapKey !== nk) { mapKey = nk; G.loadMap(nk); saveMenu(); } audioInit(); go('setup'); }; }
+  const nks = mapList().filter(k => G.MAPS[k].isNew), nk = nks[0];
+  if (nk) { const b = $('#hNews'); b.innerHTML = `<b>Nuevo</b> ${nks.length > 1 ? 'Mapas' : 'Mapa'}: ${nks.map(k => G.MAPS[k].name).join(' y ')}<span>›</span>`; b.classList.remove('hidden'); b.onclick = () => { online = false; if (mapKey !== nk) { mapKey = nk; G.loadMap(nk); saveMenu(); } audioInit(); go('setup'); }; }
   // A shared link (?sala=ABCD) walks straight into that room.
   const qs = new URLSearchParams(location.search), sala = (qs.get('sala') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
   if (sala.length === 4 || sala.length === 6) {

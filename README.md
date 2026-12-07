@@ -8,7 +8,7 @@ Juego de defensa de torres en voxel para uno o dos jugadores: Lucho y Yorka. Pen
 - **En línea**: cada quien desde su celular o compu, en la misma partida.
 
 ## Mapas
-Valle Verde, Los Cabos (playa, con El Arco y un hotel todo incluido que defender), Wall Street (con mercado), El Corporativo (oficina con juntas, quincena y auditorías), El Asedio de Valdoro y El Volcán.
+Valle Verde, El Olimpo (mitología griega: un templo que defender, el laberinto, el puerto, cíclopes, centauros, la Medusa y el Minotauro), Bolivia (La Paz de un lado y Cochabamba del otro, con trufis, micros y bloqueos rumbo a la terminal), Los Cabos (playa, con El Arco y un hotel todo incluido que defender), Wall Street (con mercado), El Corporativo (oficina con juntas, quincena y auditorías), El Asedio de Valdoro y El Volcán.
 
 En la playa los héroes se ponen solos el traje de baño. En **Personajes → Playa** se cambia ese atuendo, con una gorra opcional.
 

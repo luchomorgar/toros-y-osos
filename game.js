@@ -125,6 +125,54 @@
   V('T', { k: 'TG', name: 'Toro de guerra', make: P({ '#7a3f24': '#2a2226', '#5a2c18': '#18141a', '#c99a78': '#5a4a44' }, () => E.bull(false), [[[0, 9.6, 0, 7.6, .8, 8, '#7a1c1c'], [3.9, 5.4, 0, .4, 4.2, 8, '#7a1c1c'], [-3.9, 5.4, 0, .4, 4.2, 8, '#7a1c1c'], [0, 11, 7.6, 3.6, 1, 2.6, '#55575f']], .1]), col: '#2a2226' });
   V('K', { k: 'NG', name: 'El Nigromante', desc: 'Jefe final. Levanta esqueletos sin parar: derríbalo rápido.', roar: 0, summon: [5, 'sk', 3], make: E.necro, col: '#241a2c' });
   V('R', { k: 'DR', name: 'Dragón Carmesí', desc: 'Jefe final, igual de fuerte que El Nigromante. Vuela directo a la ciudad y su aliento de fuego aturde tus torres.', fly: true, charge: 0, spd: .5, roar: [2.6, 2.6], roarMsg: '¡El aliento del dragón aturdió tus torres!', fire: 1, make: E.dragon, col: '#7a1f1f' });
+  // El Olimpo: the creatures of the Greek myths. Here the bosses are a cyclops (it stuns, like the bear) and the Minotaur (it charges, like the bull).
+  const BZ = '#d19a4a', BZD = '#a8742e', BZL = '#e8c070', TAN = '#d9a982';
+  V('s', { k: 'ep', name: 'Esparto', desc: 'Guerreros de hueso que brotan de los dientes de un dragón. Débiles, pero llegan en montón.', hp: 30, make: P({ '#2a2630': '#7a1c1c' }, E.skeleton, [[[0, 12.6, -.2, 7, 1.4, 6.8, BZ], [3.3, 9.8, .4, .5, 2.8, 3.4, BZ], [-3.3, 9.8, .4, .5, 2.8, 3.4, BZ], [0, 10.4, 3.2, .6, 2.2, .3, BZ], [0, 14, -.4, 1, 1.8, 5.6, '#c0392b'], [4.3, 3.4, .6, .4, 4.6, 4.6, BZ], [4.55, 5, .6, .2, 1.4, 1.4, '#c0392b']], .05]), col: BZ });
+  V('g', { k: 'st', name: 'Sátiro', desc: 'Mitad cabra y pura travesura: rápido y escurridizo.', hp: 42, spd: 1.65, make: P({ '#6fbf4b': TAN, '#5aa63c': '#c08a66', '#7a5230': TAN, '#5a3d22': '#6b4423', '#ffe14a': '#ffffff', '#200': '#111111' }, E.goblin, [[[2.2, 13.6, 0, .9, 1.9, .9, '#efe6cf'], [-2.2, 13.6, 0, .9, 1.9, .9, '#efe6cf'], [2.4, 15.3, -.5, .7, .8, .7, '#c9b48a'], [-2.4, 15.3, -.5, .7, .8, .7, '#c9b48a'], [0, 7, 3.2, 1.8, 1.5, .5, '#6b4423'], [0, 13.6, -.6, 5, .7, 4.6, '#6b4423'], [0, 2.4, 0, 6.3, 1, 3.7, '#6b4423']], .05]), col: TAN });
+  V('w', { k: 'ce', name: 'Centauro', desc: 'Galopa a toda velocidad y aguanta más que un lobo. El hielo lo frena.', hp: 82, spd: 2.3, make: () => E.centaur(), col: '#8a5a34' });
+  V('w', { k: 'cb', name: 'Cerbero', desc: 'El perro de tres cabezas se escapó del inframundo. Rapidísimo.', hp: 68, spd: 2.6, sc: 1.1, make: P({ '#7d8597': '#33292c', '#a9b0c0': '#4d3f42', '#5b6274': '#1e1719', '#ffd23d': '#ff3b30' }, E.wolf, [[[3.1, 4.2, 4.8, 2.6, 2.8, 3, '#33292c'], [3.1, 4.2, 6.9, 1.6, 1.4, 1.4, '#4d3f42'], [3.1, 5, 7.6, .8, .6, .4, '#111111'], [3.9, 5.8, 6.35, .6, .6, .2, '#ff3b30'], [2.3, 5.8, 6.35, .6, .6, .2, '#ff3b30'], [3.1, 7, 4.4, 1.8, 1.2, .9, '#1e1719'],
+    [-3.1, 4.2, 4.8, 2.6, 2.8, 3, '#33292c'], [-3.1, 4.2, 6.9, 1.6, 1.4, 1.4, '#4d3f42'], [-3.1, 5, 7.6, .8, .6, .4, '#111111'], [-3.9, 5.8, 6.35, .6, .6, .2, '#ff3b30'], [-2.3, 5.8, 6.35, .6, .6, .2, '#ff3b30'], [-3.1, 7, 4.4, 1.8, 1.2, .9, '#1e1719'], [0, 3.4, 3.4, 5, .9, 1, '#c0392b']], .06]), col: '#33292c' });
+  V('o', { k: 'hp', name: 'Hoplita', desc: 'Su escudo y su coraza de bronce paran la mitad del daño de flechas y cañones. La magia y la ballesta los atraviesan.', make: P({ '#4c8a3a': TAN, [C.steel]: BZ, [C.steelD]: BZD, '#4a4f5c': TAN, '#2c2f38': '#8a5a32', '#efe6cf': BZL, '#ff3b30': '#111111', '#fff': TAN, [C.redD]: '#c0392b', [C.stL]: '#e9ebef' }, E.orc), col: BZ });
+  V('b', { k: 'ha', name: 'Arpía', desc: 'Vuela directo al templo. El cañón no la alcanza.', hp: 50, spd: 1.95, make: () => E.bird('#7a4a6a', '#56324c', TAN, '#c08a66', .075, [[0, 4, 2.9, 2.6, .8, 2.8, '#2a2019'], [0, 2, 1.9, 2.6, 2.2, .5, '#2a2019'], [0, 2.1, 4.32, 1, .3, .1, '#7a3a30'], [.8, -1.2, .4, .5, 1.2, .5, '#e8a94a'], [-.8, -1.2, .4, .5, 1.2, .5, '#e8a94a'], [.8, -1.4, 1, .5, .4, 1, '#e8a94a'], [-.8, -1.4, 1, .5, .4, 1, '#e8a94a']]), col: '#7a4a6a' });
+  V('h', { k: 'or', name: 'Oráculo', desc: 'Sus profecías curan a los enemigos cercanos. Elimínalo primero.', make: P({ '#6d3fb0': '#f1ece0', '#4f2c85': '#d8cfb8', '#5a9c54': TAN, '#ef5b3a': '#3fae4a', '#ffc83d': '#6fd06a', '#3ad0c0': '#3fae4a', '#5dff8a': '#7fe0ff' }, E.shaman), col: '#f1ece0' });
+  V('h', { k: 'md', name: 'Medusa', desc: 'No cura: su mirada convierte en piedra a tus torres por un rato. Derríbala antes de que se acerque.', heal: false, rock: true, rockKind: 'gaze', hp: 150, make: () => E.gorgon(), col: '#2f7a5a' });
+  V('S', { k: 'hy', name: 'Hidra', desc: 'Al caer, sus tres cabezas siguen adelante como serpientes.', child: 'sp', make: () => E.hydra(), col: '#2f8f6a' });
+  V('s', { k: 'sp', name: 'Serpiente', desc: 'Una cabeza de la hidra que no se rinde. Rápida y frágil.', hp: 24, spd: 1.45, make: () => E.serpent(), col: '#2f8f6a' });
+  V('t', { k: 'ta', name: 'Talos', desc: 'El gigante de bronce. Muy blindado, y lanza rocas que aturden tus torres.', armor: .4, make: P({ '#7f9bb5': '#c98a3a', '#64809b': '#a06a24', '#9fb6cc': '#e0a850', '#6b4a2b': '#a06a24', '#3a2b20': BZL, '#5a3d22': '#7a4a1c', '#ffe14a': '#7fe0ff', '#fff': BZL }, E.troll), col: '#c98a3a' });
+  V('B', { k: 'CI', name: 'Cíclope', art: 'el ', desc: 'Jefe. Su pisotón hace temblar el suelo y aturde las torres cercanas.', roarMsg: '¡El pisotón del cíclope aturdió tus torres!', make: () => E.cyclops(false), col: '#d6a57e' });
+  V('T', { k: 'MI', name: 'Minotauro', art: 'el ', desc: 'Jefe. Cada tanto embiste y corre tres veces más rápido. Mientras embiste, nada lo frena.', make: () => E.minotaur(false), col: '#7a4a2c' });
+  V('K', { k: 'PF', name: 'Polifemo', desc: 'Jefe final: el rey de los cíclopes. Si entra al templo, se acabó.', roarMsg: '¡El pisotón de Polifemo aturdió tus torres!', make: () => E.cyclops(true), col: '#b98562' });
+  V('R', { k: 'AS', name: 'Asterión', desc: 'Jefe final: el Minotauro del laberinto, igual de fuerte que Polifemo. Embiste sin descanso.', make: () => E.minotaur(true), col: '#2a2326' });
+  EN.qm = { name: 'Quimera', desc: 'Salió de la caja de Pandora: león, cabra y serpiente a la vez. Aguanta muchísimo y nada la frena.', hp: 420, spd: 1.05, gold: 60, lives: 3, armor: .2, noslow: 1, melee: 20, big: 1, sc: .8,
+    make: P({ '#8a5a34': '#d9a040', '#6c4526': '#a8742e', '#d2a070': '#f0d090' }, () => E.bear(false), [[[0, 5.6, 5.4, 8.6, 7.8, 2.2, '#8a4a1c'], [0, 12.4, 6.6, 5, 1.2, 3, '#8a4a1c'], [0, 11.7, -2, 2.6, 3, 2.8, '#e9e2d2'], [0, 11.9, -.3, 1.4, 1.4, 1, '#d8cdb6'], [.9, 14.7, -2.4, .5, 1.8, .5, '#55575f'], [-.9, 14.7, -2.4, .5, 1.8, .5, '#55575f'], [0, 10.6, -.6, .8, 1.2, .5, '#e9e2d2'],
+      [0, 8, -7.4, 1.3, 4.8, 1.3, '#3fae4a'], [0, 12.8, -6.9, 1.7, 1.5, 2.6, '#3fae4a'], [.6, 13.8, -5.7, .4, .4, .2, '#ffe14a'], [-.6, 13.8, -5.7, .4, .4, .2, '#ffe14a']], .1]), col: '#d9a040' };
+  // Bolivia (La Paz and Cochabamba): the traffic comes out to block; the bosses are the Andean bear and the bull of the Waca Waca dance
+  const AGU = '#e0389a';
+  const juk = king => { const CR = '#e8d4a8', b = [[1.8, 9.5, 10.02, 2.3, 2.5, .1, CR], [-1.8, 9.5, 10.02, 2.3, 2.5, .1, CR], [0, 9.7, 10.02, 1.4, 1, .1, CR]];
+    if (king) b.push([0, 10.5, -1.2, 8.7, .7, 8.6, '#c0392b'], [0, 10.55, -3.6, 8.8, .7, 1, '#ffd23d'], [0, 10.55, -1.6, 8.8, .7, 1, '#3fae4a'], [0, 10.55, .4, 8.8, .7, .9, '#3b6fd9'], [4.2, 6.6, -1.2, .4, 4, 8.6, '#c0392b'], [-4.2, 6.6, -1.2, .4, 4, 8.6, '#c0392b'], [4.25, 6.2, -1.2, .4, .6, 8.6, '#ffd23d'], [-4.25, 6.2, -1.2, .4, .6, 8.6, '#ffd23d']);
+    else b.push([0, 12.5, 7.4, 7.2, 1.5, 4.6, '#d9483b'], [0, 12.5, 7.4, 7.4, .5, 4.8, '#ffd23d'], [0, 13.2, 7.4, 7.3, .3, 4.7, '#3fae4a'], [0, 14, 7.4, 3.6, 1, 2.8, '#d9483b'], [0, 15, 7.4, 1.6, .9, 1.4, '#3b6fd9'], [0, 15.9, 7.4, 1, 1, 1, '#ffffff'], [3.75, 9.4, 7.2, .5, 3.2, 2.6, '#d9483b'], [-3.75, 9.4, 7.2, .5, 3.2, 2.6, '#d9483b'], [3.75, 8, 7.2, .5, 1.4, .6, '#ffd23d'], [-3.75, 8, 7.2, .5, 1.4, .6, '#ffd23d']);
+    return [b, king ? .125 : .1]; };
+  const waca = king => { const b = [[0, 9.25, -4.6, 7.5, .65, .9, '#ffd23d'], [0, 9.25, -3, 7.5, .65, .9, '#3fae4a'], [0, 9.25, -1.4, 7.5, .65, .9, '#3b6fd9'], [3.8, 5.2, -3, .45, .7, 5.6, '#ffd23d'], [-3.8, 5.2, -3, .45, .7, 5.6, '#ffd23d'], [4.4, 11.4, 7.6, 1.4, .5, 1.3, '#ffd23d'], [-4.4, 11.4, 7.6, 1.4, .5, 1.3, '#3fae4a'], [4.4, 12.3, 7.6, 1.3, .4, 1.2, '#e23d3d'], [-4.4, 12.3, 7.6, 1.3, .4, 1.2, '#e23d3d'], [0, 3.2, 9.4, 1.4, 1.4, 1, '#ffc83d']];
+    if (!king) b.push([0, 9.2, -3, 7.4, .6, 5.6, AGU], [3.75, 5.8, -3, .4, 3.4, 5.6, AGU], [-3.75, 5.8, -3, .4, 3.4, 5.6, AGU], [0, 10.9, 8.7, 1.5, 1, 1, '#ffd23d'], [1.4, 10.8, 8.7, 1, .8, .9, AGU], [-1.4, 10.8, 8.7, 1, .8, .9, '#3fae4a']);
+    return [b, king ? .125 : .1]; };
+  V('s', { k: 'pb', name: 'Piedra de bloqueo', desc: 'Lenta y cabezona. Nunca bloquea sola: llegan en montón.', hp: 30, make: () => E.piedra(), col: '#8a8f9c' });
+  V('s', { k: 'pa', name: 'Pasajero apurado', desc: 'Va tarde y no piensa esperar. Rápido y frágil.', hp: 24, spd: 1.5, make: () => E.suit({ s: .05, casual: 1, tie: 0, jacket: '#e8a020', pants: '#2b3350', back: (b, L) => b.push([0, L + .6, -2.6, 4.4, 4.2, 1.8, '#3b6fd9'], [0, L + 3.4, -3.55, 2.6, .6, .2, '#ffd23d']), item: a => a.push([0, -8.2, .4, 1.2, 3, 3.6, '#c0392b'], [0, -5.3, .4, .4, .5, 1.4, '#2a2d36']) }), col: '#e8a020' });
+  V('g', { k: 'lz', name: 'Llama', desc: 'Se escapó de la feria con todo y aguayo. Rápida y escurridiza.', hp: 44, spd: 1.6, make: () => E.llama(), col: '#f1e8d8' });
+  V('g', { k: 'tm', name: 'Tramitador', desc: 'Si llega a la terminal, además de la vida te cobra 15 de oro «por agilizar el trámite».', steal: 15, hp: 44, make: () => E.suit({ jacket: '#6b5a44', pants: '#3a3026', tie: '#1f8a4c', glasses: 1, item: a => a.push([0, -7.8, .8, .5, 3, 3.8, '#e8c24a'], [.3, -7.4, .8, .1, 2.4, 3.2, '#ffffff'], [.38, -6.2, .8, .1, .5, 1.4, '#c0392b']) }), col: '#6b5a44' });
+  V('w', { k: 'tq', name: 'Trufi', desc: 'Se mete por donde sea y jamás frena. Muy rápido, pero el hielo sí lo para.', hp: 66, spd: 2.5, make: () => E.trufi(), col: '#2f9a5a' });
+  V('w', { k: 'mn', name: 'Minibús', desc: 'Con el voceador colgado de la puerta. Rápido y más duro que un trufi.', hp: 84, spd: 2.15, make: () => E.minibus(), col: '#3b6fd9' });
+  V('o', { k: 'mo', name: 'Micro', desc: 'Viejito pero de puro fierro: para la mitad del daño de flechas y cañones. La magia y la ballesta sí le hacen daño.', make: () => E.micro(), col: '#2f6fd9' });
+  V('b', { k: 'pm', name: 'Paloma', desc: 'De las que llenan la plaza. Vuela directo a la terminal y el cañón no la alcanza.', hp: 46, spd: 2, make: () => E.bird('#8a8f9c', '#6b7280', '#55575f', '#e8a94a', .062, [[0, .6, 2.2, 2.4, 1.6, 1.2, '#3fae8a'], [0, 1, -3.9, 2.3, .5, 1.4, '#2a2d36']]), col: '#8a8f9c' });
+  V('b', { k: 'cd', name: 'Cóndor', desc: 'Baja planeando de la cordillera: más lento que la paloma, pero aguanta mucho más.', hp: 76, spd: 1.5, make: () => E.bird('#1a1a20', '#2a2a33', '#e2a6a0', '#efe6cf', .1, [[0, 1.2, 2.2, 3, 1, 1.3, '#ffffff'], [0, 4, 3, 1.2, .6, 1.6, '#b8706a']]), col: '#1a1a20' });
+  V('h', { k: 'dg', name: 'Dirigente', desc: 'Con su megáfono les da ánimo a los enemigos cercanos y los cura. Elimínalo primero.', make: () => E.suit({ casual: 1, tie: 0, jacket: '#c0392b', pants: '#2b3350', back: (b, L, y) => b.push([0, y + 5.6, .4, 7.5, 1.3, 6.8, '#1f8a4c'], [0, y + 5.6, 3.9, 6, .4, 1.6, '#17693a'], [0, L + 1.2, 1.76, 6.1, .5, .1, '#ffd23d']), item: a => a.push([0, -6.6, 1.2, 1.4, 1.4, 2, '#f4f4ee'], [0, -7.1, 3.1, 2.6, 2.6, 2, '#e23d3d'], [0, -6.9, 4.15, 2, 2, .2, '#f4f4ee'], [0, -8.2, 1, .7, 1.8, .7, '#2a2d36']) }), col: '#c0392b' });
+  V('h', { k: 'vc', name: 'Voceador', desc: 'No cura, pero cada tanto grita la ruta y llegan dos pasajeros apurados.', heal: false, summon: [7, 'pa', 2], make: () => E.suit({ casual: 1, short: 1, tie: 0, jacket: '#3b6fd9', pants: '#3a3026', smile: 1, back: (b, L, y) => b.push([0, y + 5.6, .4, 7.5, 1.3, 6.8, '#e8a020'], [0, y + 5.6, 3.9, 6, .4, 1.6, '#b9781a']), item: a => a.push([0, -6.2, .8, .3, 2.4, 3.4, '#ffffff'], [.2, -5.4, .8, .1, .6, 2.6, '#e23d3d'], [.2, -4.6, .8, .1, .4, 2.6, '#2a2d36']) }), col: '#3b6fd9' });
+  V('S', { k: 'fl', name: 'Flota', desc: 'El bus de viaje entre La Paz y Cochabamba. Al pararlo se bajan cuatro pasajeros apurados.', split: 4, child: 'pa', make: () => E.flota(), col: '#c0392b' });
+  V('t', { k: 'vq', name: 'Volqueta', desc: 'Descarga piedras sobre tus torres y las deja bloqueadas un rato.', make: () => E.truck(true), col: '#e8a020' });
+  V('B', { k: 'JK', name: 'Oso Jukumari', art: 'el ', desc: 'Jefe. El oso de anteojos de los Andes, con su chulo bien puesto. Su rugido aturde las torres cercanas.', make: P({ '#8a5a34': '#262022', '#6c4526': '#151113', '#d2a070': '#e8d4a8' }, () => E.bear(false), juk(false)), col: '#262022' });
+  V('T', { k: 'WW', name: 'Toro Waca Waca', art: 'el ', desc: 'Jefe. Baila, toma vuelo y embiste tres veces más rápido. Mientras embiste, nada lo frena.', make: P({}, () => E.bull(false), waca(false)), col: AGU });
+  V('K', { k: 'JG', name: 'El Gran Jukumari', desc: 'Jefe final. Si entra a la terminal, se acabó el viaje.', make: P({ '#3f2c25': '#1c1719', '#2b1d18': '#0f0c0d', '#8a6f5c': '#e8d4a8' }, () => E.bear(true), juk(true)), col: '#1c1719' });
+  V('R', { k: 'WG', name: 'El Gran Waca Waca', desc: 'Jefe final, igual de fuerte que El Gran Jukumari. Embiste sin descanso.', make: P({ [C.red]: AGU, [C.redD]: '#b82a7a' }, () => E.bull(true), waca(true)), col: AGU });
+  EN.cm = { name: 'Camión de alto tonelaje', desc: 'Llega con el bloqueo nacional. Aguanta muchísimo y nada lo frena.', hp: 420, spd: 1.05, gold: 60, lives: 3, armor: .2, noslow: 1, melee: 20, big: 1, make: () => E.truck(false), col: '#3b6fd9' };
   // How the market behaves on Wall Street. It is announced before each wave and lasts until that wave ends.
   const MARKET = G.MARKET = {
     flat: { key: 'flat', name: 'Lateral', desc: 'Sin cambios.', gold: 1, spd: 1, hp: 1, cost: 1, quiet: 1, tone: '' },
@@ -142,6 +190,26 @@
     home: { key: 'home', day: 1, name: 'Home office', desc: 'Torres y mejoras 25% más baratas, pero disparan 10% más lento.', gold: 1, spd: 1, hp: 1, cost: .75, fire: .9, tone: 'down' },
     cierre: { key: 'cierre', day: 1, name: 'Cierre de mes', desc: '+50% de oro por enemigo. Dicen que esta vez sí cierran a tiempo…', gold: 1.5, spd: 1.1, hp: 1, cost: 1, rush: 'auditoria', tone: 'hot' },
     auditoria: { key: 'auditoria', day: 1, alarm: 1, name: '¡Auditoría!', desc: 'Llegó la auditoría sorpresa: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1, tone: 'alarm' },
+    // El Olimpo: the mood of the gods on each wave
+    calma: { key: 'calma', day: 1, proper: 1, quiet: 1, name: 'Los dioses duermen', desc: 'Nadie se mete. Un día normal en el Olimpo.', gold: 1, spd: 1, hp: 1, cost: 1, tone: '' },
+    atenea: { key: 'atenea', day: 1, proper: 1, name: 'Favor de Atenea', desc: 'La diosa de la estrategia está de su lado: tus torres disparan 25% más rápido.', gold: 1, spd: 1, hp: 1, cost: 1, fire: 1.25, tone: 'up' },
+    hermes: { key: 'hermes', day: 1, proper: 1, name: 'Prisa de Hermes', desc: 'Sandalias con alas para todos: enemigos 15% más rápidos y +25% de oro.', gold: 1.25, spd: 1.15, hp: 1, cost: 1, tone: 'up' },
+    hefesto: { key: 'hefesto', day: 1, proper: 1, name: 'Fragua de Hefesto', desc: 'Torres y mejoras 25% más baratas, pero disparan 10% más lento.', gold: 1, spd: 1, hp: 1, cost: .75, fire: .9, tone: 'down' },
+    dionisio: { key: 'dionisio', day: 1, proper: 1, name: 'Fiesta de Dionisio', desc: 'Todos vienen de la fiesta: enemigos 15% más lentos, pero aguantan 20% más.', gold: 1, spd: .85, hp: 1.2, cost: 1, tone: 'down' },
+    midas: { key: 'midas', day: 1, proper: 1, name: 'Toque de Midas', desc: 'Todo lo que cae se vuelve oro: +40% de oro por enemigo.', gold: 1.4, spd: 1, hp: 1, cost: 1, tone: 'up' },
+    hades: { key: 'hades', day: 1, proper: 1, name: 'Sombra de Hades', desc: 'Tus torres disparan 20% más lento. Hasta el sol se escondió.', gold: 1, spd: 1, hp: 1, cost: 1, fire: .8, tone: 'down' },
+    pandora: { key: 'pandora', day: 1, proper: 1, name: 'La caja de Pandora', desc: '+50% de oro por enemigo. Alguien la dejó mal cerrada…', gold: 1.5, spd: 1.1, hp: 1, cost: 1, rush: 'caja', tone: 'hot' },
+    caja: { key: 'caja', day: 1, proper: 1, alarm: 1, name: '¡Se abrió la caja!', desc: 'Se escaparon todos los males: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1, tone: 'alarm' },
+    // Bolivia: what the day is like in La Paz and Cochabamba
+    tranqui: { key: 'tranqui', day: 1, quiet: 1, name: 'Día tranquilo', desc: 'Ni marchas ni desvíos. Un día normal (raro, pero pasa).', gold: 1, spd: 1, hp: 1, cost: 1, tone: '' },
+    feria: { key: 'feria', day: 1, name: 'Día de feria', desc: 'Todo el mundo salió a comprar: +40% de oro por enemigo.', gold: 1.4, spd: 1, hp: 1, cost: 1, tone: 'up' },
+    api: { key: 'api', day: 1, name: 'Api con pastel', desc: 'Desayuno de campeones: tus torres disparan 25% más rápido.', gold: 1, spd: 1, hp: 1, cost: 1, fire: 1.25, tone: 'up' },
+    almuerzo: { key: 'almuerzo', day: 1, name: 'Almuerzo completo', desc: 'Sopa, segundo y postre: tus torres disparan 20% más lento. Da sueñito.', gold: 1, spd: 1, hp: 1, cost: 1, fire: .8, tone: 'down' },
+    surazo: { key: 'surazo', day: 1, name: 'Surazo', desc: 'Llegó el frío: enemigos 15% más lentos, pero bien abrigados aguantan 20% más.', gold: 1, spd: .85, hp: 1.2, cost: 1, tone: 'down' },
+    rebaja: { key: 'rebaja', day: 1, name: '¿Rebajita, caserita?', desc: 'Torres y mejoras 25% más baratas, pero disparan 10% más lento.', gold: 1, spd: 1, hp: 1, cost: .75, fire: .9, tone: 'down' },
+    horapico: { key: 'horapico', day: 1, name: 'Hora pico', desc: 'Todos apurados: enemigos 15% más rápidos y +25% de oro.', gold: 1.25, spd: 1.15, hp: 1, cost: 1, tone: 'up' },
+    rumor: { key: 'rumor', day: 1, name: 'Rumor de paro', desc: '+50% de oro por enemigo. Dicen que los choferes van a bloquear…', gold: 1.5, spd: 1.1, hp: 1, cost: 1, rush: 'paro', tone: 'hot' },
+    paro: { key: 'paro', day: 1, alarm: 1, name: '¡Bloqueo nacional!', desc: 'Nadie pasa… menos ellos: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1, tone: 'alarm' },
     // Los Cabos: the beach day of each wave
     sol: { key: 'sol', day: 1, quiet: 1, name: 'Día de sol', desc: 'Ni una nube. Un día normal en la playa.', gold: 1, spd: 1, hp: 1, cost: 1, tone: '' },
     brisa: { key: 'brisa', day: 1, name: 'Brisa del mar', desc: 'Fresquecito: tus torres disparan 25% más rápido.', gold: 1, spd: 1, hp: 1, cost: 1, fire: 1.25, tone: 'up' },
@@ -157,13 +225,17 @@
   const RUSH = {
     crash: { title: ['¡CRASH!', 'La burbuja reventó'], fast: 'oz', mid: 'be', big: 'cn' },
     auditoria: { title: ['¡AUDITORÍA!', 'Nadie cerró a tiempo'], fast: 'ml', mid: 'dl', big: 'jf' },
-    marejada: { title: ['¡MAREJADA!', 'Llegó la ola grande'], fast: 'cg', mid: 'mz', big: 'ol' }
+    marejada: { title: ['¡MAREJADA!', 'Llegó la ola grande'], fast: 'cg', mid: 'mz', big: 'ol' },
+    caja: { title: ['¡SE ABRIÓ LA CAJA!', 'Pandora no aguantó la curiosidad'], fast: 'ep', mid: 'cb', big: 'qm' },
+    paro: { title: ['¡BLOQUEO NACIONAL!', 'Nadie pasa… menos ellos'], fast: 'pb', mid: 'tq', big: 'cm' }
   };
   // How each kind of map picks the mood of a wave: the first one, the risky one, two fixed ones and the odds of the rest.
   const MOODS = {
     stock: { first: 'flat', hot: 'bubble', w10: 'bear', w20: 'bear', pick: [[.36, 'bull'], [.72, 'bear'], [1, 'flat']] },
     office: { first: 'dia', hot: 'cierre', w10: 'lunes', w20: 'home', pick: [[.2, 'viernes'], [.35, 'quincena'], [.5, 'cafe'], [.62, 'sincafe'], [.74, 'lunes'], [.86, 'home'], [1, 'dia']] },
-    beach: { first: 'sol', hot: 'olas', w10: 'happy', w20: 'baja', pick: [[.2, 'finde'], [.35, 'crucero'], [.5, 'brisa'], [.62, 'calor'], [.74, 'happy'], [.86, 'baja'], [1, 'sol']] }
+    beach: { first: 'sol', hot: 'olas', w10: 'happy', w20: 'baja', pick: [[.2, 'finde'], [.35, 'crucero'], [.5, 'brisa'], [.62, 'calor'], [.74, 'happy'], [.86, 'baja'], [1, 'sol']] },
+    gods: { first: 'calma', hot: 'pandora', w10: 'dionisio', w20: 'hefesto', pick: [[.2, 'hermes'], [.35, 'midas'], [.5, 'atenea'], [.62, 'hades'], [.74, 'dionisio'], [.86, 'hefesto'], [1, 'calma']] },
+    bolivia: { first: 'tranqui', hot: 'rumor', w10: 'surazo', w20: 'rebaja', pick: [[.2, 'horapico'], [.35, 'feria'], [.5, 'api'], [.62, 'almuerzo'], [.74, 'surazo'], [.86, 'rebaja'], [1, 'tranqui']] }
   };
   G.marketAt = n => {
     const p = S.plan; if (!p) return MARKET.flat;
@@ -228,8 +300,8 @@
 
   /* ---------- shared meshes ---------- */
   const unit = new T.BoxGeometry(1, 1, 1);
-  const PM = { arrow: new T.MeshLambertMaterial({ color: 0xf2e6c9 }), ball: new T.MeshLambertMaterial({ color: 0x24262e }), bolt: new T.MeshLambertMaterial({ color: 0x8a623a }), coin: new T.MeshLambertMaterial({ color: 0xffc83d, emissive: 0x7a5200 }), star: new T.MeshLambertMaterial({ color: 0xe2b6ff, emissive: 0x7a3fb0 }), rock: new T.MeshLambertMaterial({ color: 0x9da1ad }), lava: new T.MeshBasicMaterial({ color: 0xff8a2a }), paper: new T.MeshLambertMaterial({ color: 0xffffff }), coco: new T.MeshLambertMaterial({ color: 0x6b4a2b }) };
-  const PS = { arrow: [.05, .05, .5], ball: [.2, .2, .2], bolt: [.08, .08, .95], coin: [.2, .2, .06], star: [.15, .15, .15], rock: [.36, .32, .36], lava: [.42, .42, .42], paper: [.34, .04, .26], coco: [.3, .3, .3] };
+  const PM = { arrow: new T.MeshLambertMaterial({ color: 0xf2e6c9 }), ball: new T.MeshLambertMaterial({ color: 0x24262e }), bolt: new T.MeshLambertMaterial({ color: 0x8a623a }), coin: new T.MeshLambertMaterial({ color: 0xffc83d, emissive: 0x7a5200 }), star: new T.MeshLambertMaterial({ color: 0xe2b6ff, emissive: 0x7a3fb0 }), rock: new T.MeshLambertMaterial({ color: 0x9da1ad }), lava: new T.MeshBasicMaterial({ color: 0xff8a2a }), paper: new T.MeshLambertMaterial({ color: 0xffffff }), coco: new T.MeshLambertMaterial({ color: 0x6b4a2b }), gaze: new T.MeshBasicMaterial({ color: 0xb6ff8a }) };
+  const PS = { arrow: [.05, .05, .5], ball: [.2, .2, .2], bolt: [.08, .08, .95], coin: [.2, .2, .06], star: [.15, .15, .15], rock: [.36, .32, .36], lava: [.42, .42, .42], paper: [.34, .04, .26], coco: [.3, .3, .3], gaze: [.2, .2, .2] };
   const barGeo = new T.PlaneGeometry(1, 1), barFgGeo = new T.PlaneGeometry(1, 1); barFgGeo.translate(.5, 0, 0);
   const barBg = new T.MeshBasicMaterial({ color: 0x15151c, depthTest: false, transparent: true, opacity: .8 }), barFg = new T.MeshBasicMaterial({ color: 0x6fe04a, depthTest: false, transparent: true }), barBoss = new T.MeshBasicMaterial({ color: 0xff5a4a, depthTest: false, transparent: true });
   const boltMat = new T.MeshBasicMaterial({ color: 0xfff27a }), starMat = new T.MeshBasicMaterial({ color: 0xffe14a });
@@ -451,7 +523,7 @@
         if (k >= 1) {
           done = true;
           if (p.kind === 'ball') { for (const e of G.enemies) if (e.alive && !e.fly && d2(e.x, e.z, p.ex, p.ez) <= p.splash * p.splash) hurt(e, p.dmg, 'phys', p.src); burst(p.ex, .2, p.ez, '#ff9d2e', 12, 3, .13); burst(p.ex, .2, p.ez, '#55575f', 8, 2, .12); flashFx(p.ex, .3, p.ez, p.splash * 1.3, 0xffb84a); ringFx(p.ex, p.ez, p.splash, 0xffd27a, .3); sfx('boom'); }
-          else if (p.kind === 'rock' || p.kind === 'paper' || p.kind === 'coco') { if (G.towers.includes(p.tower)) { p.tower.stun = 3.5; p.tower.meet = 0; burst(p.ex, p.ey, p.ez, p.kind === 'paper' ? '#ffffff' : p.kind === 'coco' ? '#f4f0dc' : '#9da1ad', 12, 2.5, .12); sfx('stun'); } }
+          else if (p.kind === 'rock' || p.kind === 'paper' || p.kind === 'coco' || p.kind === 'gaze') { if (G.towers.includes(p.tower)) { p.tower.stun = 3.5; p.tower.meet = 0; burst(p.ex, p.ey, p.ez, p.kind === 'paper' ? '#ffffff' : p.kind === 'coco' ? '#f4f0dc' : '#9da1ad', 12, 2.5, .12); if (p.kind === 'gaze') ringFx(p.ex, p.ez, .8, 0xb6ff8a, .5); sfx('stun'); } }
           else if (p.kind === 'lava') { burst(p.ex, p.ey, p.ez, '#ff7a1a', 18, 3.2, .14); flashFx(p.ex, p.ey, p.ez, 1.4, 0xff8a2a); sfx('boom'); if (G.towers.includes(p.tower)) { p.tower.stun = Math.max(p.tower.stun, 4.5); p.tower.meet = 0; } }
           else if (p.kind === 'coin') { const r = p.splash; for (const e of G.enemies) if (e.alive && d2(e.x, e.z, p.ex, p.ez) <= r * r) hurt(e, p.dmg, 'magic', p.src); burst(p.ex, .2, p.ez, '#ffc83d', 6, 2.4, .1); }
         }
@@ -632,7 +704,7 @@
     S.wave++; S.queue = []; for (const [type, n, gap, delay, lane] of waveGroups(S.wave)) for (let i = 0; i < n; i++) S.queue.push({ t: delay + i * gap, type, lane });
     S.queue.sort((a, b) => a.t - b.t); S.waveT = 0; S.waveActive = true; S.timer = 0; S.crashed = false; S.waveLost = 0; sfx('wave');
     const lanes = new Set(S.queue.map(q => q.lane)), boss = S.queue.find(q => EN[q.type].boss);
-    ui('banner', 'Oleada ' + S.wave, boss ? '¡Viene ' + EN[boss.type].name + '!' : !S.mk.quiet ? (S.mk.day ? 'Hoy: ' : 'Mercado: ') + S.mk.name.toLowerCase() : !S.map.paths.S ? 'Todos por el mismo camino' : lanes.size > 1 ? 'Atacan por ' + S.map.laneNames.N + ' y por ' + S.map.laneNames.S : 'Vienen por ' + S.map.laneNames[lanes.has('N') ? 'N' : 'S']);
+    ui('banner', 'Oleada ' + S.wave, boss ? '¡Viene ' + (EN[boss.type].art || '') + EN[boss.type].name + '!' : !S.mk.quiet ? (S.mk.day ? 'Hoy: ' : 'Mercado: ') + (S.mk.proper ? S.mk.name : S.mk.name.toLowerCase()) : !S.map.paths.S ? 'Todos por el mismo camino' : lanes.size > 1 ? 'Atacan por ' + S.map.laneNames.N + ' y por ' + S.map.laneNames.S : 'Vienen por ' + S.map.laneNames[lanes.has('N') ? 'N' : 'S']);
     for (const q of S.queue) if (!S.seen[q.type]) { S.seen[q.type] = 1; ui('newEnemy', q.type); }
   };
   function endWave() {
@@ -813,7 +885,7 @@
   }
 
   /* ---------- online mirror ---------- */
-  const PK = ['arrow', 'ball', 'bolt', 'coin', 'star', 'rock', 'lava', 'paper', 'coco'];
+  const PK = ['arrow', 'ball', 'bolt', 'coin', 'star', 'rock', 'lava', 'paper', 'coco', 'gaze'];
   // Host: everything the guest needs to draw this moment.
   G.snapshot = function () {
     return {

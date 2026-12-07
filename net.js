@@ -9,7 +9,7 @@
    sees a higher one and follows instead of fighting. */
 (() => {
   const NET = G.NET, q = new URLSearchParams(location.search);
-  const PROTO = 4, PREFIX = 'torosyosos-v1-', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const PROTO = 5, PREFIX = 'torosyosos-v1-', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   // The room server (the server/ folder of the project). While it's empty, rooms go through PeerJS.
   // ?srv=<address> tries another server (ws://localhost:8787 for a local test) and ?srv=off skips it.
   const SERVER_URL = '';
