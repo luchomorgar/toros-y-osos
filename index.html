@@ -106,7 +106,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 </style>
 <div id="hud" class="hidden">
   <div id="top">
-    <div class="pill" id="pLives" title="Vidas del castillo"><svg viewBox="0 0 20 20"><path fill="#ff5a4a" d="M10 18 2.6 10.4a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.5z"/></svg><span id="lives">20</span></div>
+    <div class="pill" id="pLives" title="Vidas"><svg viewBox="0 0 20 20"><path fill="#ff5a4a" d="M10 18 2.6 10.4a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.5z"/></svg><span id="lives">20</span></div>
     <div class="pill" id="pGold" title="Oro"><i class="coin"></i><span id="gold">0</span></div>
     <div class="pill" title="Oleada"><small>Oleada</small><span id="wave">0</span><small id="waveMax">/ 20</small></div>
     <div class="sp"></div>
@@ -230,6 +230,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .btn.big small{display:block;font-size:13.5px;font-weight:700;opacity:.78;margin-top:2px}
 .btn.big:active{box-shadow:0 2px 0 #b9831a}
 .btn.blue{background:#4f8dff;color:#fff;box-shadow:0 5px 0 #2a5bb8}.btn.blue:active{box-shadow:0 2px 0 #2a5bb8}
+.btn.green{background:#34b86a;color:#fff;box-shadow:0 5px 0 #1f7f45}.btn.green:active{box-shadow:0 2px 0 #1f7f45}
 .btn.alt.big{box-shadow:0 5px 0 #1d2647}
 .btn.sm{padding:8px 14px;font-size:15px;border-radius:11px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -239,6 +240,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .news{display:flex;align-items:center;gap:8px;background:rgba(255,95,162,.16);border:1px solid rgba(255,95,162,.6);border-radius:14px;padding:9px 12px;font-weight:700;font-size:15px;text-align:left;color:#ffe0ee}
 .news b{background:#ff5fa2;color:#fff;border-radius:99px;padding:1px 9px;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 .news span{margin-left:auto;font-size:22px;line-height:1}
+.news.cont{width:100%;margin-bottom:10px;background:rgba(52,184,106,.16);border-color:rgba(52,184,106,.7);color:#dcffe9}.news.cont b{background:#34b86a}
 .ver{color:#8b97c4;font-size:13px;margin:14px 0 0;text-align:center}
 
 .panel{position:absolute;left:calc(18px + env(safe-area-inset-left,0px));top:18px;bottom:18px;width:clamp(360px,33vw,470px);display:flex;flex-direction:column;overflow:hidden;border-radius:24px}
@@ -285,7 +287,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .rrow button{background:#26305a;border-radius:10px;padding:6px 2px;font-weight:700;font-size:14px;min-height:42px}.rrow button.on{background:var(--gold);color:#3a2500}
 .online{margin-top:14px;padding:14px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
 .online .hint{margin:0 0 12px;color:var(--mute);font-size:15px;line-height:1.35}
-#btnHost{width:100%;font-size:20px;min-height:54px}
+#btnHost,#btnOurs{width:100%;font-size:20px;min-height:54px}
 .or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13.5px;margin:14px 0 9px}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
 .join{display:flex;gap:8px}
 .join input{flex:1;min-width:0;font:800 24px var(--font);letter-spacing:.32em;text-align:center;text-transform:uppercase;color:#fff;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;padding:6px 8px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
@@ -301,12 +303,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .tabs2{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 18px 6px;background:rgba(0,0,0,.25);border-radius:14px;padding:4px;flex:none}
 .tabs2 button{border-radius:10px;padding:8px;font-weight:800;font-size:17px;color:var(--mute);background:none;min-height:46px}
 .tabs2 button.on{background:var(--hc);color:#fff}
+.tabs2.sm button{min-height:38px;padding:5px;font-size:15px}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .opt{background:#26305a;border-radius:12px;padding:8px 13px;font-weight:700;font-size:15px;min-height:44px;border:2px solid transparent}
 .opt.on{background:#3a4680;border-color:var(--gold);color:#fff}
 .sw{width:44px;height:44px;border-radius:50%;background:var(--c);border:3px solid rgba(255,255,255,.28);box-shadow:inset 0 -5px 0 rgba(0,0,0,.2);padding:0}
 .sw.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,200,61,.45),inset 0 -5px 0 rgba(0,0,0,.2)}
 .statg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.vs{display:flex;align-items:stretch;gap:10px;margin:2px 0 4px}.vs>div{flex:1;text-align:center;padding:10px 6px 9px;border-radius:16px;background:rgba(255,255,255,.07);border:2px solid transparent}
+.vs b{display:block;font-size:38px;line-height:1.05;font-variant-numeric:tabular-nums}.vs span{font-weight:800;font-size:16px}.vs>div.lead{background:rgba(255,200,61,.13);border-color:rgba(255,200,61,.65)}.vs>div.lead span::after{content:' ★';color:var(--gold)}
+.games{list-style:none;margin:0;padding:0}.games li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 2px;border-top:1px solid var(--line);font-size:14.5px}.games li small{color:var(--mute);font-weight:700}.games li em{font-style:normal;font-weight:800;white-space:nowrap}
+.rec td small{font-size:10.5px;color:var(--mute);margin-left:2px}.rec td.top{color:var(--gold)}
 .stat{background:rgba(255,255,255,.07);border-radius:14px;padding:10px 4px 8px;text-align:center}
 .stat b{display:block;font-size:25px;line-height:1.1;color:var(--gold);font-variant-numeric:tabular-nums}
 .stat span{font-size:12.5px;color:var(--mute);font-weight:700}
@@ -365,6 +372,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
     <div class="logo" data-cover><h1>Toros <span>y Osos</span></h1><p>Defiendan la isla. Mejor en pareja.</p></div>
     <div class="hbox glass" data-cover>
       <button class="news hidden" id="hNews"></button>
+      <button class="btn big green hidden" id="hCont">Continuar partida<small></small></button>
       <button class="btn big" id="hPlay">Jugar<small>Solo o juntos en la misma pantalla</small></button>
       <button class="btn big blue" id="hOnline">Jugar en línea<small>Cada quien desde su celular</small></button>
       <div class="tiles">
@@ -379,13 +387,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   <section id="scrSetup" class="panel glass scr hidden" data-cover aria-labelledby="setupT">
     <header class="ph"><button class="back" data-back aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="setupT">Nueva partida</h2></header>
     <div class="pb">
+      <button class="news cont hidden" id="sCont"></button>
       <div class="modes" role="group" aria-label="Modo de juego"><button id="mSolo">Un jugador<small>solo tú</small></button><button id="mCoop">Juntos<small>misma pantalla</small></button><button id="mOnline">En línea<small>cada quien</small></button></div>
       <div id="online" class="online hidden">
         <div id="onStart">
-          <p class="hint">Uno crea la sala y le manda el código (o el enlace) al otro. Cada quien juega desde su celular o compu.</p>
+          <div id="ours" class="hidden">
+            <button class="btn green" id="btnOurs">Entrar a nuestra sala</button>
+            <p class="hint">Su sala de siempre: entren los dos y listo, sin pasarse códigos.</p>
+            <div class="or">o una sala nueva</div>
+          </div>
+          <p class="hint" id="hostHint">Uno crea la sala y le manda el código (o el enlace) al otro. Cada quien juega desde su celular o compu.</p>
           <button class="btn" id="btnHost">Crear sala</button>
           <div class="or">o entra con un código</div>
-          <div class="join"><label for="inCode" class="sr">Código de la sala</label><input id="inCode" maxlength="4" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn alt" id="btnJoin">Unirme</button></div>
+          <div class="join"><label for="inCode" class="sr">Código de la sala</label><input id="inCode" maxlength="6" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn alt" id="btnJoin">Unirme</button></div>
         </div>
         <div id="onRoom" class="hidden">
           <small id="lblHost">Tu sala</small>
@@ -412,13 +426,16 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   <section id="scrLooks" class="panel glass scr hidden" data-cover aria-label="Personajes">
     <header class="ph"><button class="back" data-back aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Personajes</h2></header>
     <div class="tabs2" id="lkWho"><button data-k="lucho">Lucho</button><button data-k="yorka">Yorka</button></div>
+    <div class="tabs2 sm" id="lkSet" role="group" aria-label="Ropa"><button data-s="0">Diario</button><button data-s="1">Playa</button></div>
     <div class="pb" id="lkBody"></div>
     <footer class="pf"><button class="btn alt" id="lkRand">Al azar</button><button class="btn alt" id="lkReset">Original</button><button class="btn" data-back>Listo</button></footer>
   </section>
 
   <section id="scrRecords" class="panel glass scr hidden" data-cover aria-label="Récords">
     <header class="ph"><button class="back" data-back aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Récords</h2></header>
-    <div class="pb">
+    <div class="tabs" id="recTabs"><button data-t="mios">En este celular</button><button data-t="pareja">Entre nosotros</button></div>
+    <div class="pb hidden" id="recUs"></div>
+    <div class="pb" id="recMine">
       <div class="statg" id="recStats"></div>
       <h3 class="lbl">Mejor oleada por mapa</h3>
       <div class="seg2" id="recMode"><button data-m="solo">Un jugador</button><button data-m="coop">En pareja</button></div>

@@ -1,2 +1,6 @@
 # Contexto privado del proyecto: se queda solo en esta computadora
 CLAUDE.md
+
+# Herramientas locales del servidor de salas
+.wrangler/
+node_modules/

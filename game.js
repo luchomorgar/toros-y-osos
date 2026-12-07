@@ -38,16 +38,32 @@
   const C = VOX.C, P = (pal, f, extra) => () => { const g = VOX.withPal(pal, f); if (extra) g.body.add(VOX.mesh(extra[0], extra[1])); return g; };
   const V = (base, o) => { EN[o.k] = Object.assign({}, EN[base], o); };
   const horns = [[[2.2, 13.6, 0, .9, 1.8, .9, '#2a1a1c'], [-2.2, 13.6, 0, .9, 1.8, .9, '#2a1a1c']], .05];
-  // El Desfiladero
-  V('s', { k: 'is', name: 'Slime de hielo', desc: 'Ya está congelado: las torres de hielo no lo frenan.', hp: 32, noslow: 1, make: () => E.slime('#bfe8fb', '#ffffff'), col: '#bfe8fb' });
-  V('w', { k: 'sw', name: 'Lobo de nieve', desc: 'Tan rápido como un lobo y más resistente.', hp: 82, make: P({ '#7d8597': '#e6edf5', '#a9b0c0': '#ffffff', '#5b6274': '#b9c6d6' }, E.wolf), col: '#e6edf5' });
-  V('w', { k: 'ca', name: 'Cabra montés', desc: 'Camina tranquila… hasta que embiste y sale disparada.', hp: 72, spd: 1.8, charge: [4.5, 2.4], make: P({ '#7d8597': '#b08a5a', '#a9b0c0': '#e9dcc4', '#5b6274': '#7a5c38', '#ffd23d': '#1a1a1a' }, E.wolf, [[[1.2, 9.2, 4.6, .8, 2.2, .8, '#efe6cf'], [-1.2, 9.2, 4.6, .8, 2.2, .8, '#efe6cf'], [1.2, 11, 3.8, .8, .8, 1.5, '#efe6cf'], [-1.2, 11, 3.8, .8, .8, 1.5, '#efe6cf'], [0, 2.4, 7.7, .8, 1.6, .6, '#e9dcc4']], .06]), col: '#b08a5a' });
-  V('b', { k: 'ea', name: 'Águila', desc: 'Vuela directo al castillo, más rápida que un murciélago.', hp: 54, spd: 2.05, make: () => E.bird('#6b4a2b', '#4f3620', '#f4f4ee', '#f5c518'), col: '#6b4a2b' });
-  V('t', { k: 'ye', name: 'Yeti', desc: 'Lanza bolas de nieve que dejan tus torres sin disparar.', make: P({ '#7f9bb5': '#f1f5fa', '#64809b': '#cfd9e6', '#9fb6cc': '#ffffff', '#6b4a2b': '#cfd9e6', '#5a3d22': '#b9c6d6', '#3a2b20': '#ffffff', [C.st]: '#ffffff', [C.stL]: '#e6f1fa' }, E.troll), col: '#f1f5fa' });
-  V('B', { k: 'PB', name: 'Oso polar', make: P({ '#8a5a34': '#f1f4f8', '#6c4526': '#cfd6e0', '#d2a070': '#ffffff' }, () => E.bear(false)), col: '#f1f4f8' });
-  V('T', { k: 'YK', name: 'Yak salvaje', make: P({ '#7a3f24': '#5a4636', '#5a2c18': '#3d2f24', '#c99a78': '#b9a48a' }, () => E.bull(false)), col: '#5a4636' });
-  V('K', { k: 'PK', name: 'Rey Polar', make: P({ '#3f2c25': '#e3eaf2', '#2b1d18': '#b9c6d6', '#8a6f5c': '#ffffff' }, () => E.bear(true)), col: '#e3eaf2' });
-  V('R', { k: 'YR', name: 'Rey Yak', desc: 'Jefe final, igual de fuerte que el Rey Polar. Embiste sin descanso.', make: P({ '#2a2326': '#4a3a2e', '#18141a': '#2e241c', '#6b5a55': '#b9a48a' }, () => E.bull(true)), col: '#4a3a2e' });
+  // Los Cabos: beach troubles; the bosses are a bear and a bull on vacation
+  const FLR = ['#ff5fa2', '#ffd23d', '#ffffff', '#ff8a3d', '#ff5fa2'];
+  const beachBear = (king, ring) => { const b = [[0, 10, 10.2, 5.6, 1.4, .3, '#111111'], [0, 10.5, 10.4, 1, .4, .2, '#3a3d46'], [3.35, 10.6, 8.6, .3, .3, 3, '#111111'], [-3.35, 10.6, 8.6, .3, .3, 3, '#111111'], [4.15, 5.6, 4.6, .5, 1.2, 1.2, '#ffd23d'], [-4.15, 5.6, 4.6, .5, 1.2, 1.2, '#ff5fa2']];
+    FLR.forEach((c, k) => b.push([(k - 2) * 1.2, 5.4, 6.4, 1.2, 1.2, .8, c]));
+    if (ring) b.push([0, 11.7, -1.5, 8.6, 1.2, 3.4, '#ffd23d'], [4.6, 2.9, -1.5, 1.4, 10, 3.4, '#ffd23d'], [-4.6, 2.9, -1.5, 1.4, 10, 3.4, '#ffd23d'], [4.65, 6, -1.5, 1.4, 1.6, 3.5, '#ff5a4a'], [-4.65, 6, -1.5, 1.4, 1.6, 3.5, '#ff5a4a'], [0, 11.75, -1.5, 2, 1.2, 3.5, '#ff5a4a']);
+    return [b, king ? .125 : .1]; };
+  const beachBull = (king, board) => { const b = [[0, 8.8, 10.05, 5.2, 1.2, .3, '#111111'], [0, 9.2, 10.22, 1, .4, .2, '#3a3d46'], [2.65, 9.2, 8.4, .25, .3, 3, '#111111'], [-2.65, 9.2, 8.4, .25, .3, 3, '#111111']];
+    FLR.forEach((c, k) => b.push([(k - 2) * 1.2, 4.8, 6.2, 1.2, 1.2, .8, c]));
+    if (board) b.push([0, 11, -1, 4, .6, 13, '#ffd23d'], [0, 11.6, -1, .8, .06, 13, '#e0433a'], [0, 11, 5.6, 2.6, .6, 1, '#ffd23d']);
+    return [b, king ? .125 : .1]; };
+  V('s', { k: 'cg', name: 'Cangrejo', desc: 'Pequeño y débil, pero llegan en montón.', hp: 30, make: () => E.crab(), col: '#e0533a' });
+  V('g', { k: 'ig', name: 'Iguana', desc: 'Rápida y escurridiza: sale de entre las rocas.', hp: 42, spd: 1.65, make: () => E.iguana(), col: '#6f9a4a' });
+  V('g', { k: 'tc', name: 'Vendedor de tiempo compartido', desc: 'Si llega al hotel, además de la vida se lleva 15 de oro.', steal: 15, hp: 44, make: () => E.suit({ casual: 1, short: 1, tie: 0, jacket: '#20a39e', pants: '#d8c49a', smile: 1, lanyard: '#ffd23d', item: a => a.push([0, -7.6, 1.2, .3, 3, 2.4, '#8a5a32'], [.18, -7.3, 1.2, .1, 2.4, 2, '#ffffff'], [.25, -6.4, 1.2, .1, .3, 1.6, '#3b6fd9']) }), col: '#20a39e' });
+  V('w', { k: 'gc', name: 'Carrito de golf', desc: 'Se lo llevaron del campo de golf. Muy rápido, pero el hielo lo frena.', hp: 70, spd: 2.6, make: () => E.golfcart(), col: '#2f9a5a' });
+  V('w', { k: 'mz', name: 'Medusa', desc: 'Flota rápido por la orilla. Es medio transparente: flechas y cañones le hacen menos daño.', hp: 58, spd: 2.1, armor: .4, make: () => E.jelly(), col: '#ff8fd0' });
+  V('o', { k: 'lm', name: 'Lobo marino', desc: 'Su grasa para la mitad del daño de flechas y cañones. La magia y la ballesta sí le hacen daño.', make: () => E.sealion(), col: '#6b5444' });
+  V('b', { k: 'gv', name: 'Gaviota', desc: 'Vuela directo al hotel. El cañón no la alcanza.', hp: 46, spd: 2, make: () => E.bird('#ffffff', '#c9ced6', '#ffffff', '#f5c518', .065), col: '#e9edf2' });
+  V('b', { k: 'pl', name: 'Pelícano', desc: 'Vuela directo al hotel: más lento que la gaviota, pero aguanta mucho más.', hp: 74, spd: 1.55, make: () => E.bird('#e9e2d6', '#8a8f9c', '#f4f0e6', '#e8a94a', .085, [[0, 1.4, 6.6, .9, .6, 3.4, '#e8a94a'], [0, .8, 6.2, .8, .9, 2.6, '#d98a3a']]), col: '#d9cfc0' });
+  V('h', { k: 'dj', name: 'DJ de la alberca', desc: 'Su música cura a los enemigos cercanos. Elimínalo primero.', make: () => E.suit({ casual: 1, short: 1, tie: 0, jacket: '#ff5fa2', pants: '#2b3350', headset: 1, shades: 1, smile: 1, back: (b, L) => b.push([0, L + .4, -2.6, 4.6, 5, 2, '#20242c'], [0, L + 2.9, -3.65, 2.6, 2.6, .2, '#55575f'], [0, L + 2.9, -3.75, 1.2, 1.2, .1, '#ff5fa2']), item: a => a.push([0, -7.6, 1.2, 1.6, 2.6, 4.4, '#20242c'], [.85, -6.9, .1, .1, 1.2, 1.2, '#55575f'], [.85, -6.9, 2.3, .1, 1.2, 1.2, '#55575f'], [0, -5, 1.2, .4, .6, 2.6, '#55575f']) }), col: '#ff5fa2' });
+  V('S', { k: 'sc', name: 'Castillo de arena', desc: 'Al derrumbarse salen tres cangrejos.', child: 'cg', make: () => E.sandcastle(), col: '#ead39c' });
+  V('t', { k: 'tu', name: 'Turista asoleado', desc: 'Lanza cocos que dejan tus torres sin disparar.', rockKind: 'coco', make: () => E.tourist(), col: '#f08a6a' });
+  V('B', { k: 'OP', name: 'Oso Playero', make: P({}, () => E.bear(false), beachBear(false)) });
+  V('T', { k: 'TS', name: 'Toro Surfista', make: P({}, () => E.bull(false), beachBull(false, true)) });
+  V('K', { k: 'OX', name: 'El Oso Todo Incluido', desc: 'Jefe final. Si entra al hotel, se acaba el buffet.', make: P({}, () => E.bear(true), beachBear(true, true)) });
+  V('R', { k: 'TX', name: 'Toro Fiestero', desc: 'Jefe final, igual de fuerte que El Oso Todo Incluido. Embiste sin descanso.', make: P({}, () => E.bull(true), beachBull(true)) });
+  EN.ol = { name: 'Ola gigante', desc: 'Llega con la marejada. Aguanta muchísimo y nada la frena.', hp: 420, spd: 1.05, gold: 60, lives: 3, armor: .2, noslow: 1, melee: 20, big: 1, make: () => E.wave(), col: '#2fa8d8' };
   // El Volcán
   V('s', { k: 'ls', name: 'Slime de lava', desc: 'Se regenera solo. Hay que matarlo de un jalón.', hp: 30, regen: .06, make: () => E.slime('#ff7a1a', '#ffd24a'), col: '#ff7a1a' });
   V('g', { k: 'im', name: 'Diablillo', desc: 'Un duende con cuernos y más prisa.', spd: 1.8, hp: 40, make: P({ '#6fbf4b': '#d9483b', '#5aa63c': '#b3352b', '#7a5230': '#3a2226', '#5a3d22': '#2a1a1c' }, E.goblin, horns), col: '#d9483b' });
@@ -117,27 +133,43 @@
     bubble: { key: 'bubble', name: 'Euforia', desc: '+50% de oro por enemigo. Dicen que esta vez es diferente…', gold: 1.5, spd: 1.1, hp: 1, cost: 1, rush: 'crash', tone: 'hot' },
     crash: { key: 'crash', name: 'Crash', desc: 'La burbuja reventó: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1, alarm: 1, tone: 'alarm' },
     // El Corporativo: the office mood of each wave (fire = how fast the towers shoot)
-    dia: { key: 'dia', office: 1, quiet: 1, name: 'Día normal', desc: 'Nada fuera de lo común. Por ahora.', gold: 1, spd: 1, hp: 1, cost: 1, tone: '' },
-    lunes: { key: 'lunes', office: 1, name: 'Lunes', desc: 'Todos llegan de malas: enemigos 15% más lentos, pero aguantan 20% más.', gold: 1, spd: .85, hp: 1.2, cost: 1, tone: 'down' },
-    viernes: { key: 'viernes', office: 1, name: 'Viernes', desc: 'Todos se quieren ir temprano: enemigos 15% más rápidos y +25% de oro.', gold: 1.25, spd: 1.15, hp: 1, cost: 1, tone: 'up' },
-    quincena: { key: 'quincena', office: 1, name: 'Quincena', desc: '¡Cayó el pago! +40% de oro por enemigo.', gold: 1.4, spd: 1, hp: 1, cost: 1, tone: 'up' },
-    cafe: { key: 'cafe', office: 1, name: 'Café recién hecho', desc: 'Tus torres disparan 25% más rápido.', gold: 1, spd: 1, hp: 1, cost: 1, fire: 1.25, tone: 'up' },
-    sincafe: { key: 'sincafe', office: 1, name: 'Se acabó el café', desc: 'Tus torres disparan 20% más lento. Nadie está de humor.', gold: 1, spd: 1, hp: 1, cost: 1, fire: .8, tone: 'down' },
-    home: { key: 'home', office: 1, name: 'Home office', desc: 'Torres y mejoras 25% más baratas, pero disparan 10% más lento.', gold: 1, spd: 1, hp: 1, cost: .75, fire: .9, tone: 'down' },
-    cierre: { key: 'cierre', office: 1, name: 'Cierre de mes', desc: '+50% de oro por enemigo. Dicen que esta vez sí cierran a tiempo…', gold: 1.5, spd: 1.1, hp: 1, cost: 1, rush: 'auditoria', tone: 'hot' },
-    auditoria: { key: 'auditoria', office: 1, alarm: 1, name: '¡Auditoría!', desc: 'Llegó la auditoría sorpresa: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1, tone: 'alarm' }
+    dia: { key: 'dia', day: 1, quiet: 1, name: 'Día normal', desc: 'Nada fuera de lo común. Por ahora.', gold: 1, spd: 1, hp: 1, cost: 1, tone: '' },
+    lunes: { key: 'lunes', day: 1, name: 'Lunes', desc: 'Todos llegan de malas: enemigos 15% más lentos, pero aguantan 20% más.', gold: 1, spd: .85, hp: 1.2, cost: 1, tone: 'down' },
+    viernes: { key: 'viernes', day: 1, name: 'Viernes', desc: 'Todos se quieren ir temprano: enemigos 15% más rápidos y +25% de oro.', gold: 1.25, spd: 1.15, hp: 1, cost: 1, tone: 'up' },
+    quincena: { key: 'quincena', day: 1, name: 'Quincena', desc: '¡Cayó el pago! +40% de oro por enemigo.', gold: 1.4, spd: 1, hp: 1, cost: 1, tone: 'up' },
+    cafe: { key: 'cafe', day: 1, name: 'Café recién hecho', desc: 'Tus torres disparan 25% más rápido.', gold: 1, spd: 1, hp: 1, cost: 1, fire: 1.25, tone: 'up' },
+    sincafe: { key: 'sincafe', day: 1, name: 'Se acabó el café', desc: 'Tus torres disparan 20% más lento. Nadie está de humor.', gold: 1, spd: 1, hp: 1, cost: 1, fire: .8, tone: 'down' },
+    home: { key: 'home', day: 1, name: 'Home office', desc: 'Torres y mejoras 25% más baratas, pero disparan 10% más lento.', gold: 1, spd: 1, hp: 1, cost: .75, fire: .9, tone: 'down' },
+    cierre: { key: 'cierre', day: 1, name: 'Cierre de mes', desc: '+50% de oro por enemigo. Dicen que esta vez sí cierran a tiempo…', gold: 1.5, spd: 1.1, hp: 1, cost: 1, rush: 'auditoria', tone: 'hot' },
+    auditoria: { key: 'auditoria', day: 1, alarm: 1, name: '¡Auditoría!', desc: 'Llegó la auditoría sorpresa: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1, tone: 'alarm' },
+    // Los Cabos: the beach day of each wave
+    sol: { key: 'sol', day: 1, quiet: 1, name: 'Día de sol', desc: 'Ni una nube. Un día normal en la playa.', gold: 1, spd: 1, hp: 1, cost: 1, tone: '' },
+    brisa: { key: 'brisa', day: 1, name: 'Brisa del mar', desc: 'Fresquecito: tus torres disparan 25% más rápido.', gold: 1, spd: 1, hp: 1, cost: 1, fire: 1.25, tone: 'up' },
+    calor: { key: 'calor', day: 1, name: 'Calor de 40 °C', desc: 'Tus torres disparan 20% más lento. Nadie se quiere mover de la sombra.', gold: 1, spd: 1, hp: 1, cost: 1, fire: .8, tone: 'down' },
+    happy: { key: 'happy', day: 1, name: 'Happy hour', desc: 'Dos por uno: enemigos 15% más lentos, pero aguantan 20% más.', gold: 1, spd: .85, hp: 1.2, cost: 1, tone: 'down' },
+    crucero: { key: 'crucero', day: 1, name: 'Llegó un crucero', desc: 'Miles de turistas con dólares: +40% de oro por enemigo.', gold: 1.4, spd: 1, hp: 1, cost: 1, tone: 'up' },
+    baja: { key: 'baja', day: 1, name: 'Temporada baja', desc: 'Torres y mejoras 25% más baratas, pero disparan 10% más lento.', gold: 1, spd: 1, hp: 1, cost: .75, fire: .9, tone: 'down' },
+    finde: { key: 'finde', day: 1, name: 'Fin de semana largo', desc: 'Se llenó la playa: enemigos 15% más rápidos y +25% de oro.', gold: 1.25, spd: 1.15, hp: 1, cost: 1, tone: 'up' },
+    olas: { key: 'olas', day: 1, name: 'Olas perfectas', desc: '+50% de oro por enemigo. Los surfistas dicen que hoy viene la buena…', gold: 1.5, spd: 1.1, hp: 1, cost: 1, rush: 'marejada', tone: 'hot' },
+    marejada: { key: 'marejada', day: 1, alarm: 1, name: '¡Marejada!', desc: 'Llegó la ola grande: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1, tone: 'alarm' }
   };
-  // What pours out when a bubble bursts (Wall Street) or the month does not close in time (El Corporativo).
+  // What pours out when a bubble bursts (Wall Street), the month does not close in time (El Corporativo) or the perfect waves bring the swell (Los Cabos).
   const RUSH = {
     crash: { title: ['¡CRASH!', 'La burbuja reventó'], fast: 'oz', mid: 'be', big: 'cn' },
-    auditoria: { title: ['¡AUDITORÍA!', 'Nadie cerró a tiempo'], fast: 'ml', mid: 'dl', big: 'jf' }
+    auditoria: { title: ['¡AUDITORÍA!', 'Nadie cerró a tiempo'], fast: 'ml', mid: 'dl', big: 'jf' },
+    marejada: { title: ['¡MAREJADA!', 'Llegó la ola grande'], fast: 'cg', mid: 'mz', big: 'ol' }
+  };
+  // How each kind of map picks the mood of a wave: the first one, the risky one, two fixed ones and the odds of the rest.
+  const MOODS = {
+    stock: { first: 'flat', hot: 'bubble', w10: 'bear', w20: 'bear', pick: [[.36, 'bull'], [.72, 'bear'], [1, 'flat']] },
+    office: { first: 'dia', hot: 'cierre', w10: 'lunes', w20: 'home', pick: [[.2, 'viernes'], [.35, 'quincena'], [.5, 'cafe'], [.62, 'sincafe'], [.74, 'lunes'], [.86, 'home'], [1, 'dia']] },
+    beach: { first: 'sol', hot: 'olas', w10: 'happy', w20: 'baja', pick: [[.2, 'finde'], [.35, 'crucero'], [.5, 'brisa'], [.62, 'calor'], [.74, 'happy'], [.86, 'baja'], [1, 'sol']] }
   };
   G.marketAt = n => {
     const p = S.plan; if (!p) return MARKET.flat;
     if (!p[n]) {
-      let seed = S.seed + n * 7919; seed = (seed * 16807) % 2147483647; const r = seed / 2147483647, late = n % 6 === 1 && n > 20;
-      p[n] = S.map.market === 'office' ? (late ? 'cierre' : r < .2 ? 'viernes' : r < .35 ? 'quincena' : r < .5 ? 'cafe' : r < .62 ? 'sincafe' : r < .74 ? 'lunes' : r < .86 ? 'home' : 'dia')
-        : late ? 'bubble' : r < .36 ? 'bull' : r < .72 ? 'bear' : 'flat';
+      let seed = S.seed + n * 7919; seed = (seed * 16807) % 2147483647; const r = seed / 2147483647, late = n % 6 === 1 && n > 20, md = MOODS[S.map.market] || MOODS.stock;
+      p[n] = late ? md.hot : md.pick.find(q => r < q[0])[1];
     }
     return MARKET[p[n]];
   };
@@ -196,8 +228,8 @@
 
   /* ---------- shared meshes ---------- */
   const unit = new T.BoxGeometry(1, 1, 1);
-  const PM = { arrow: new T.MeshLambertMaterial({ color: 0xf2e6c9 }), ball: new T.MeshLambertMaterial({ color: 0x24262e }), bolt: new T.MeshLambertMaterial({ color: 0x8a623a }), coin: new T.MeshLambertMaterial({ color: 0xffc83d, emissive: 0x7a5200 }), star: new T.MeshLambertMaterial({ color: 0xe2b6ff, emissive: 0x7a3fb0 }), rock: new T.MeshLambertMaterial({ color: 0x9da1ad }), lava: new T.MeshBasicMaterial({ color: 0xff8a2a }), paper: new T.MeshLambertMaterial({ color: 0xffffff }) };
-  const PS = { arrow: [.05, .05, .5], ball: [.2, .2, .2], bolt: [.08, .08, .95], coin: [.2, .2, .06], star: [.15, .15, .15], rock: [.36, .32, .36], lava: [.42, .42, .42], paper: [.34, .04, .26] };
+  const PM = { arrow: new T.MeshLambertMaterial({ color: 0xf2e6c9 }), ball: new T.MeshLambertMaterial({ color: 0x24262e }), bolt: new T.MeshLambertMaterial({ color: 0x8a623a }), coin: new T.MeshLambertMaterial({ color: 0xffc83d, emissive: 0x7a5200 }), star: new T.MeshLambertMaterial({ color: 0xe2b6ff, emissive: 0x7a3fb0 }), rock: new T.MeshLambertMaterial({ color: 0x9da1ad }), lava: new T.MeshBasicMaterial({ color: 0xff8a2a }), paper: new T.MeshLambertMaterial({ color: 0xffffff }), coco: new T.MeshLambertMaterial({ color: 0x6b4a2b }) };
+  const PS = { arrow: [.05, .05, .5], ball: [.2, .2, .2], bolt: [.08, .08, .95], coin: [.2, .2, .06], star: [.15, .15, .15], rock: [.36, .32, .36], lava: [.42, .42, .42], paper: [.34, .04, .26], coco: [.3, .3, .3] };
   const barGeo = new T.PlaneGeometry(1, 1), barFgGeo = new T.PlaneGeometry(1, 1); barFgGeo.translate(.5, 0, 0);
   const barBg = new T.MeshBasicMaterial({ color: 0x15151c, depthTest: false, transparent: true, opacity: .8 }), barFg = new T.MeshBasicMaterial({ color: 0x6fe04a, depthTest: false, transparent: true }), barBoss = new T.MeshBasicMaterial({ color: 0xff5a4a, depthTest: false, transparent: true });
   const boltMat = new T.MeshBasicMaterial({ color: 0xfff27a }), starMat = new T.MeshBasicMaterial({ color: 0xffe14a });
@@ -289,7 +321,7 @@
     const pe = e.path.pts[e.path.pts.length - 1]; S.waveLost = (S.waveLost || 0) + e.def.lives;
     ui('float', '−' + Math.min(e.def.lives, 20), pe.x, 1.6, pe.z, 'life'); burst(pe.x + .1, .6, pe.z, '#ff5a4a', 14, 3);
     if (e.def.steal && S.gold > 0) { const g = Math.min(S.gold, e.def.steal); S.gold -= g; ui('float', '−' + g + ' de oro', pe.x, 2.3, pe.z, 'life'); }
-    if (S.lives <= 0 && S.mode === 'play') { S.mode = 'over'; sfx('lose'); save(); tally(false); ui('end', false); }
+    if (S.lives <= 0 && S.mode === 'play') { S.mode = 'over'; sfx('lose'); save(); tally(false); G.dropSave(S.gid); ui('end', false); }
   }
   // Ice block around a frozen enemy (shared by host and guest).
   function iceFx(e, on) {
@@ -419,7 +451,7 @@
         if (k >= 1) {
           done = true;
           if (p.kind === 'ball') { for (const e of G.enemies) if (e.alive && !e.fly && d2(e.x, e.z, p.ex, p.ez) <= p.splash * p.splash) hurt(e, p.dmg, 'phys', p.src); burst(p.ex, .2, p.ez, '#ff9d2e', 12, 3, .13); burst(p.ex, .2, p.ez, '#55575f', 8, 2, .12); flashFx(p.ex, .3, p.ez, p.splash * 1.3, 0xffb84a); ringFx(p.ex, p.ez, p.splash, 0xffd27a, .3); sfx('boom'); }
-          else if (p.kind === 'rock' || p.kind === 'paper') { if (G.towers.includes(p.tower)) { p.tower.stun = 3.5; p.tower.meet = 0; burst(p.ex, p.ey, p.ez, p.kind === 'paper' ? '#ffffff' : '#9da1ad', 12, 2.5, .12); sfx('stun'); } }
+          else if (p.kind === 'rock' || p.kind === 'paper' || p.kind === 'coco') { if (G.towers.includes(p.tower)) { p.tower.stun = 3.5; p.tower.meet = 0; burst(p.ex, p.ey, p.ez, p.kind === 'paper' ? '#ffffff' : p.kind === 'coco' ? '#f4f0dc' : '#9da1ad', 12, 2.5, .12); sfx('stun'); } }
           else if (p.kind === 'lava') { burst(p.ex, p.ey, p.ez, '#ff7a1a', 18, 3.2, .14); flashFx(p.ex, p.ey, p.ez, 1.4, 0xff8a2a); sfx('boom'); if (G.towers.includes(p.tower)) { p.tower.stun = Math.max(p.tower.stun, 4.5); p.tower.meet = 0; } }
           else if (p.kind === 'coin') { const r = p.splash; for (const e of G.enemies) if (e.alive && d2(e.x, e.z, p.ex, p.ez) <= r * r) hurt(e, p.dmg, 'magic', p.src); burst(p.ex, .2, p.ez, '#ffc83d', 6, 2.4, .1); }
         }
@@ -535,7 +567,7 @@
       for (const t of G.towers) if (t.type !== 'mine' && d2(t.x, t.z, h.x, h.z) < 36) { if (t.meet && t.stun > 0) met++; t.buff = 8; t.stun = 0; t.meet = 0; t.stars.visible = false; meetFx(t, false); n++; }
       for (const o of G.heroes) if (o.ko <= 0) { o.hp = Math.min(o.max, o.hp + o.max * .3); burst(o.x, 1, o.z, '#ff8fc4', 12, 2, .09, -1); }
       h.buff = 8; ringFx(h.x, h.z, 6, 0xff8fc4, .8); burst(h.x, 1, h.z, '#ffc83d', 20, 3.2, .1); sfx('rally');
-      ui('toast', met ? '¡' + h.name + ' canceló la junta! ' + n + ' torres vuelven a trabajar, y más rápido.' : n ? '¡' + n + ' torres disparan más rápido!' : 'Héroes curados. No había torres cerca.', 'good');
+      ui('toast', met ? '¡' + h.name + ' ' + (S.map.meeting && S.map.meeting.cancel || 'canceló la junta') + '! ' + n + ' torres vuelven a trabajar, y más rápido.' : n ? '¡' + n + ' torres disparan más rápido!' : 'Héroes curados. No había torres cerca.', 'good');
     }
     h.cds[i] = ab.cd; return true;
   };
@@ -600,20 +632,21 @@
     S.wave++; S.queue = []; for (const [type, n, gap, delay, lane] of waveGroups(S.wave)) for (let i = 0; i < n; i++) S.queue.push({ t: delay + i * gap, type, lane });
     S.queue.sort((a, b) => a.t - b.t); S.waveT = 0; S.waveActive = true; S.timer = 0; S.crashed = false; S.waveLost = 0; sfx('wave');
     const lanes = new Set(S.queue.map(q => q.lane)), boss = S.queue.find(q => EN[q.type].boss);
-    ui('banner', 'Oleada ' + S.wave, boss ? '¡Viene ' + EN[boss.type].name + '!' : !S.mk.quiet ? (S.mk.office ? 'Hoy: ' : 'Mercado: ') + S.mk.name.toLowerCase() : !S.map.paths.S ? 'Todos por el mismo camino' : lanes.size > 1 ? 'Atacan por ' + S.map.laneNames.N + ' y por ' + S.map.laneNames.S : 'Vienen por ' + S.map.laneNames[lanes.has('N') ? 'N' : 'S']);
+    ui('banner', 'Oleada ' + S.wave, boss ? '¡Viene ' + EN[boss.type].name + '!' : !S.mk.quiet ? (S.mk.day ? 'Hoy: ' : 'Mercado: ') + S.mk.name.toLowerCase() : !S.map.paths.S ? 'Todos por el mismo camino' : lanes.size > 1 ? 'Atacan por ' + S.map.laneNames.N + ' y por ' + S.map.laneNames.S : 'Vienen por ' + S.map.laneNames[lanes.has('N') ? 'N' : 'S']);
     for (const q of S.queue) if (!S.seen[q.type]) { S.seen[q.type] = 1; ui('newEnemy', q.type); }
   };
   function endWave() {
     S.waveActive = false; const bonus = 25 + S.wave * 5; S.gold += bonus; S.earned += bonus; let inc = 0;
     for (const t of G.towers) if (t.type === 'mine') { const g = t.def.income[t.lv]; inc += g; t.earned += g; ui('float', '+' + g, t.x, 1.2, t.z, 'gold'); burst(t.x, .8, t.z, '#ffc83d', 8, 2, .09); }
     let int = 0; if (S.map.market === 'stock') { int = Math.min(120, Math.floor(S.gold * .05)); if (int) ui('float', '+' + int + ' de interés', S.map.goal.x - 3, 2.6, S.map.goal.z, 'gold'); }
-    // the office hands out a performance review after every wave
-    let rev = 0, revT = '';
-    if (S.map.market === 'office') { const lost = S.waveLost || 0; if (!lost) { rev = 15 + 2 * S.wave; revT = 'Excelente'; } else if (lost <= 2) { rev = 5 + S.wave; revT = 'Cumple expectativas'; } else revT = 'Área de oportunidad'; ui('float', revT + (rev ? ' +' + rev : ''), S.map.goal.x, 3, S.map.goal.z, rev ? 'gold' : 'life'); }
+    // the office hands out a performance review after every wave; on the beach the guests leave one
+    let rev = 0, revT = ''; const rv = S.map.review;
+    if (rv) { const lost = S.waveLost || 0; if (!lost) { rev = 15 + 2 * S.wave; revT = rv.lv[0]; } else if (lost <= 2) { rev = 5 + S.wave; revT = rv.lv[1]; } else revT = rv.lv[2]; ui('float', revT + (rev ? ' +' + rev : ''), S.map.goal.x, 3, S.map.goal.z, rev ? 'gold' : 'life'); }
     S.gold += inc + int + rev; S.earned += inc + int + rev; sfx('clear'); save();
-    if (S.maxW && S.wave === S.maxW && !S.endless) { S.mode = 'win'; sfx('win'); tally(true); ui('end', true); return; }
-    ui('toast', 'Oleada superada: +' + (bonus + inc + int + rev) + ' de oro' + (int ? ' (' + int + ' de interés)' : '') + (revT ? '. Evaluación de desempeño: ' + revT.toLowerCase() : ''), 'good'); S.timer = 20;
+    if (S.maxW && S.wave === S.maxW && !S.endless) { S.mode = 'win'; sfx('win'); tally(true); G.dropSave(S.gid); ui('end', true); return; }
+    ui('toast', 'Oleada superada: +' + (bonus + inc + int + rev) + ' de oro' + (int ? ' (' + int + ' de interés)' : '') + (revT ? '. ' + rv.name + ': ' + revT.toLowerCase() : ''), 'good'); S.timer = 20;
     if (S.map.market) setMarket(G.marketAt(S.wave + 1));
+    G.autosave();
   }
   function updWave(dt) {
     if (S.waveActive) { S.waveT += dt; while (S.queue.length && S.queue[0].t <= S.waveT) { const q = S.queue.shift(); spawn(q.type, q.lane); } if (!S.queue.length && !G.enemies.length) endWave(); else if (S.mk.rush && !S.crashed && S.waveT > 9) crash(); }
@@ -628,12 +661,12 @@
     for (let i = 0; i < n; i++) S.queue.push({ t: t0 + 2 + i * 2.5, type: r.big, lane: i & 1 && two ? 'S' : 'N' });
     S.queue.sort((a, b) => a.t - b.t); for (const k of [r.big, r.fast, r.mid]) if (!S.seen[k]) { S.seen[k] = 1; if (k === r.big) ui('newEnemy', k); }
   }
-  // Office: a last-minute meeting pulls a few towers away from work for a while. Yorka's Inspirar cancels it.
+  // Office: a last-minute meeting pulls a few towers away from work for a while (on the beach, a timeshare talk). Yorka's Inspirar cancels it.
   function meeting() {
     const m = S.map.meeting, pool = G.towers.filter(t => t.type !== 'mine' && t.stun <= 0); if (!pool.length) return;
     const n = Math.min(pool.length, m.n + (S.wave >= 12 ? 1 : 0));
     for (let i = 0; i < n; i++) { const t = pool.splice((Math.random() * pool.length) | 0, 1)[0]; t.stun = m.t; t.meet = 1; t.stars.visible = false; ringFx(t.x, t.z, 1, 0xff6a6a, .8, .12); burst(t.x, t.g.top + .3, t.z, '#ffffff', 8, 1.6, .08, 2); }
-    sfx('meeting'); ui('meeting'); ui('toast', '¡Junta de última hora! ' + (n === 1 ? 'Una torre dejó' : n + ' torres dejaron') + ' de trabajar. (Pudo ser un correo.)', 'bad');
+    sfx('meeting'); ui('meeting'); ui('toast', m.msg ? m.msg(n) : '¡Junta de última hora! ' + (n === 1 ? 'Una torre dejó' : n + ' torres dejaron') + ' de trabajar. (Pudo ser un correo.)', 'bad');
   }
   // The volcano throws lava bombs at a few towers; a red ring warns where they will land.
   function erupt() {
@@ -641,6 +674,7 @@
     G.cam.shake = .45; sfx('roar'); ui('toast', '¡Erupción! Lava sobre tus torres', 'bad'); burst(e.x, e.y, e.z, '#ff7a1a', 40, 6, .2);
     for (let i = 0; i < e.n && pool.length; i++) { const t = pool.splice((Math.random() * pool.length) | 0, 1)[0]; ringFx(t.x, t.z, 1.1, 0xff3b1a, 1.7, .12); shoot('lava', e.x, e.y, e.z, null, 0, null, { tower: t, ex: t.x, ey: t.g.top, ez: t.z, T: 1.7 + i * .15, arc: 6 }); }
   }
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('toros-osos-best-desfiladero-')) { const n = k.replace('-desfiladero-', '-cabos-'); if (!localStorage.getItem(n)) localStorage.setItem(n, localStorage.getItem(k)); localStorage.removeItem(k); } } catch (e) { }
   const bestKey = (map, coop, d) => 'toros-osos-best-' + (map === 'valle' ? '' : map + '-') + (coop ? 'coop-' : '') + d;
   function save(mirror) { if (S.mirror && !mirror) return; try { const k = bestKey(G.map.key, S.coop, S.diffKey), b = +localStorage.getItem(k) || 0, w = S.mode === 'over' ? S.wave - 1 : S.wave; if (w > b) localStorage.setItem(k, w); } catch (e) { } }
   G.bestFor = (map, coop, k) => { try { return +localStorage.getItem(bestKey(map, coop, k)) || 0; } catch (e) { return 0; } };
@@ -649,10 +683,42 @@
   const STATS = 'toros-osos-stats';
   G.stats = () => { try { return JSON.parse(localStorage.getItem(STATS) || '{}') || {}; } catch (e) { return {}; } };
   function tally(win) {
+    logGame(); if (S.online) G.dropOnline(S.gid);
     if (S.tallied) return; S.tallied = 1;
     try { const s = G.stats(); s.games = (s.games || 0) + 1; if (win) s.wins = (s.wins || 0) + 1; s.kills = (s.kills || 0) + (S.kills || 0); s.gold = (s.gold || 0) + (S.earned || 0); s.towers = (s.towers || 0) + (S.built || 0); s.wave = Math.max(s.wave || 0, S.wave || 0); localStorage.setItem(STATS, JSON.stringify(s)); } catch (e) { }
   }
   G.resetRecords = () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('toros-osos-best') || k === STATS) localStorage.removeItem(k); } catch (e) { } };
+
+  /* ---------- every finished game, for the ranking between the two ----------
+     One entry per game (its gid): map, difficulty, how it was played, how far it went, and each hero's
+     enemies, level and combos. Online, both phones write it down; the two lists are shared when they meet. */
+  const LOG = 'toros-osos-games', LOGMAX = 1500;
+  G.gameLog = () => { try { const a = JSON.parse(localStorage.getItem(LOG) || '[]'); return Array.isArray(a) ? a.filter(g => g && typeof g.id === 'string' && G.MAPS[g.map] && Array.isArray(g.h)) : []; } catch (e) { return []; } };
+  // Adds games (from this phone or from the other one). A game already there stays, unless the new copy went further.
+  G.addGames = function (list) {
+    if (!Array.isArray(list) || !list.length) return 0;
+    const by = new Map(G.gameLog().map(g => [g.id, g])); let n = 0;
+    for (const g of list) {
+      if (!g || typeof g.id !== 'string' || !/^[a-z0-9-]{4,40}$/.test(g.id) || !G.MAPS[g.map] || !DIFF[g.diff] || !Array.isArray(g.h) || !(+g.at > 0)) continue;
+      const old = by.get(g.id);
+      if (!old) { by.set(g.id, g); n++; }
+      else if ((g.wave || 0) > (old.wave || 0) || (g.win && !old.win) || (old.m && !g.m && (g.wave || 0) >= (old.wave || 0))) {
+        const v = Object.assign({}, old, g, { at: Math.min(old.at, g.at), win: old.win || g.win ? 1 : 0 }); if (!g.m) delete v.m; by.set(g.id, v); n++;
+      }
+    }
+    if (n) try { localStorage.setItem(LOG, JSON.stringify([...by.values()].sort((a, b) => a.at - b.at).slice(-LOGMAX))); } catch (e) { }
+    return n;
+  };
+  // A short fingerprint of the list: when the two phones' fingerprints match, they have the same games.
+  G.logSig = () => { const a = G.gameLog(); let h = 0; for (const g of a) { const k = g.id + ':' + (g.wave || 0) + (g.win ? 'w' : '') + (g.m ? 'm' : ''); let x = 0; for (let i = 0; i < k.length; i++) x = (x * 31 + k.charCodeAt(i)) | 0; h = (h + x) | 0; } return [a.length, h]; };
+  function logGame() {
+    if (!S.gid || !S.map || !G.heroes.length) return;
+    if (S.mode === 'win') S.won = 1;
+    const g = { id: S.gid, at: Date.now(), map: S.map.key, diff: S.diffKey, mode: S.online ? 'linea' : S.coop ? 'juntos' : 'solo', win: S.won ? 1 : 0, wave: S.mode === 'over' ? Math.max(0, S.wave - 1) : S.wave, maxW: S.maxW || 0, h: G.heroes.map(h => [h.key, h.kills || 0, h.lv || 1, h.combos || 0]) };
+    const r = S.rules || {}; if (r.gold || (r.lives && r.lives !== 'normal')) g.r = [r.gold || 0, r.lives || 'normal'];
+    if (S.mirror) g.m = 1;                       // this phone only watched it: the other phone's copy is the good one
+    G.addGames([g]); if (G.onLogged) G.onLogged(g);
+  }
 
   /* ---------- game flow ---------- */
   function clear() {
@@ -669,12 +735,66 @@
     placeHeroes(coop ? [['lucho', 'N'], ['yorka', 'S']] : [[heroKey || 'lucho', 'ALL']]);
     for (const h of G.heroes) h.remote = NET.role === 'host' && h.idx !== NET.me;
     for (const mk of G.markers) mk.visible = false;
-    if (m.market) { const a = 7 + ((Math.random() * 3) | 0), b = 13 + ((Math.random() * 4) | 0); S.plan = m.market === 'office' ? { 1: 'dia', [a]: 'cierre', [b]: 'cierre', 19: 'cierre', 10: 'lunes', 20: 'home' } : { 1: 'flat', [a]: 'bubble', [b]: 'bubble', 19: 'bubble', 10: 'bear', 20: 'bear' }; }
-    S.meet = 14;
+    if (m.market) { const a = 7 + ((Math.random() * 3) | 0), b = 13 + ((Math.random() * 4) | 0), md = MOODS[m.market] || MOODS.stock; S.plan = { 1: md.first, [a]: md.hot, [b]: md.hot, 19: md.hot, 10: md.w10, 20: md.w20 }; }
+    S.meet = 14; S.gid = Date.now().toString(36) + ((Math.random() * 1296) | 0).toString(36);
     setMarket(G.marketAt(1));
   };
-  G.toMenu = function () { if (S.mode === 'play' && S.wave > 0) tally(false); clear(); S = G.S = { mode: 'menu', map: G.map, mk: MARKET.flat, speed: 1, paused: false, wave: 0, gold: 0, lives: 0, t: 0, diff: DIFF.normal }; if (G.mapFx && G.mapFx.market) G.mapFx.market('flat'); placeHeroes([['lucho', 'N'], ['yorka', 'S']]); G.heroes[0].ang = G.heroes[0].g.rotation.y = -1.9; G.heroes[1].ang = G.heroes[1].g.rotation.y = -1.2; for (const m of G.markers) m.visible = false; };
+  G.toMenu = function () { if (S.mode === 'play' && S.wave > 0 && !S.suspended && !S.online) tally(false); /* online, a game left halfway waits in the room */ clear(); S = G.S = { mode: 'menu', map: G.map, mk: MARKET.flat, speed: 1, paused: false, wave: 0, gold: 0, lives: 0, t: 0, diff: DIFF.normal }; if (G.mapFx && G.mapFx.market) G.mapFx.market('flat'); placeHeroes([['lucho', 'N'], ['yorka', 'S']]); G.heroes[0].ang = G.heroes[0].g.rotation.y = -1.9; G.heroes[1].ang = G.heroes[1].g.rotation.y = -1.2; for (const m of G.markers) m.visible = false; };
   G.continueEndless = function () { S.endless = true; S.mode = 'play'; S.timer = 15; };
+
+  /* ---------- saved games: everything needed to pick a game up again later ---------- */
+  // Shots in the air are left out; the rest comes back as it was.
+  const SAVE = 'toros-osos-save', r3 = v => Math.round((v || 0) * 1000) / 1000;
+  G.saveState = function () {
+    if ((S.mode !== 'play' && S.mode !== 'win') || S.mirror || S.husk) return null;   // 'win': online, to go on with endless waves
+    return {
+      v: 1, map: G.map.key, at: Date.now(), gid: S.gid, eid, pid,
+      S: { gold: S.gold, lives: S.lives, wave: S.wave, waveActive: S.waveActive, waveT: r3(S.waveT), queue: (S.queue || []).map(q => [r3(q.t), q.type, q.lane]), timer: r3(S.timer), mk: S.mk.key, plan: S.plan, seed: S.seed, erupt: r3(S.erupt), meet: r3(S.meet), crashed: !!S.crashed, coop: S.coop, diffKey: S.diffKey, endless: !!S.endless, maxW: S.maxW, rules: S.rules || {}, kills: S.kills, earned: S.earned, built: S.built || 0, seen: S.seen, t: r3(S.t), waveLost: S.waveLost || 0, mode: S.mode, speed: S.speed || 1, paused: S.paused ? 1 : 0 },
+      towers: G.towers.map(t => [t.cx, t.cz, t.type, t.lv, r3(t.cd), r3(t.stun), t.meet ? 1 : 0, r3(t.buff), t.spent, t.kills, t.earned, t.owner]),
+      enemies: G.enemies.filter(e => e.alive).map(e => [e.id, e.type, e.lane, r3(e.d), r3(e.hp), r3(e.max), r3(e.off), r3(e.frozen), r3(e.slowT), r3(e.slowF), r3(e.dash), r3(e.cd), r3(e.atk), r3(e.sc)]),
+      heroes: G.heroes.map(h => [h.key, h.half, r3(h.x), r3(h.z), r3(h.ang), r3(h.hp), h.max, h.lv, h.xp, r3(h.cd), r3(h.ko), r3(h.cds[0]), r3(h.cds[1]), r3(h.buff), r3(h.last), h.kills, h.combos, h.tp])
+    };
+  };
+  G.loadState = function (st) {
+    if (!st || st.v !== 1 || !G.MAPS[st.map] || !st.S || !DIFF[st.S.diffKey] || !st.heroes || !st.heroes.length) return false;
+    const s = st.S;
+    if (G.map.key !== st.map) G.loadMap(st.map);
+    G.newGame(s.diffKey, s.coop, st.heroes[0][0], s.rules || {});
+    Object.assign(S, { gold: s.gold, lives: s.lives, wave: s.wave, waveActive: !!s.waveActive, waveT: s.waveT, queue: (s.queue || []).filter(q => EN[q[1]]).map(([t, type, lane]) => ({ t, type, lane })), timer: s.timer, plan: s.plan || S.plan, seed: s.seed, erupt: s.erupt, meet: s.meet || 14, crashed: !!s.crashed, endless: !!s.endless, maxW: s.maxW, kills: s.kills, earned: s.earned, built: s.built, seen: s.seen || {}, t: s.t, waveLost: s.waveLost || 0, gid: st.gid || S.gid });
+    if (s.mode === 'win') S.mode = 'win';
+    setMarket(MARKET[s.mk] || G.marketAt(Math.max(1, S.wave + (S.waveActive ? 0 : 1))));
+    for (const [cx, cz, type, lv, cd, stun, meet, buff, spent, kills, earned, owner] of st.towers || []) {
+      if (!TW[type] || !Wd.inb(cx, cz) || Wd.tower[I(cx, cz)]) continue;
+      const t = { type, def: TW[type], lv: Math.max(0, Math.min(2, lv)), cx, cz, x: cx + .5, z: cz + .5, cd, stun, meet, buff, spent, kills, earned, owner, g: null };
+      setModel(t); t.pop = 0; Wd.tower[I(cx, cz)] = t; G.towers.push(t);
+    }
+    for (const [id, type, lane, d, hp, max, off, frozen, slowT, slowF, dash, cd, atk, sc] of st.enemies || []) {
+      if (!EN[type] || !Wd.paths[(EN[type].fly ? 'F' : '') + lane]) continue;
+      const e = spawn(type, lane, d); Object.assign(e, { id, hp, max, off, frozen, slowT, slowF, dash, cd, atk, sc: sc || 1 }); place(e, 0); e.g.position.set(e.x, e.y, e.z); e.g.scale.setScalar(e.sc);
+    }
+    eid = Math.max(st.eid || 0, ...G.enemies.map(e => e.id)); pid = Math.max(pid, st.pid || 0);
+    for (const a of st.heroes) {
+      const h = G.heroes.find(o => o.key === a[0]); if (!h) continue;
+      const [, , x, z, ang, hp, max, lv, xp, cd, ko, cd0, cd1, buff, last, kills, combos, tp] = a;
+      Object.assign(h, { x, z, rx: x, rz: z, ang, tAng: ang, rang: ang, hp, max, lv, xp, cd, ko, cds: [cd0, cd1], buff, last, kills, combos, tp, path: [], dest: { x, z } });
+      h.g.position.set(x, ko > 0 ? .25 : 0, z); h.g.rotation.y = ang; if (ko > 0) h.g.rotation.z = Math.PI / 2;
+    }
+    return true;
+  };
+  // One slot on this device: written after every wave, every few seconds and when the game is left; gone when the game ends.
+  G.autosave = function () {
+    if (S.mode !== 'play' || S.mirror || S.online || !S.wave) return false;
+    try { localStorage.setItem(SAVE, JSON.stringify(G.saveState())); return true; } catch (e) { return false; }
+  };
+  G.savedGame = () => { try { const st = JSON.parse(localStorage.getItem(SAVE) || 'null'); return st && st.v === 1 && G.MAPS[st.map] && st.S && DIFF[st.S.diffKey] ? st : null; } catch (e) { return null; } };
+  G.dropSave = gid => { try { const st = G.savedGame(); if (!gid || !st || st.gid === gid) localStorage.removeItem(SAVE); } catch (e) { } };
+  // Online games get their own slot (both phones keep it), so the two can pick the game up again from their room.
+  const SAVE_ON = 'toros-osos-save-online'; let keptAt = 0;
+  G.okSave = st => !!(st && st.v === 1 && G.MAPS[st.map] && st.S && DIFF[st.S.diffKey] && Array.isArray(st.heroes) && st.heroes.length);
+  G.keepOnline = (st, now) => { if (!G.okSave(st) || !st.S.coop || (!now && Date.now() - keptAt < 10000)) return; keptAt = Date.now(); try { localStorage.setItem(SAVE_ON, JSON.stringify(st)); } catch (e) { } };
+  G.onlineSaved = () => { try { const st = JSON.parse(localStorage.getItem(SAVE_ON) || 'null'); return G.okSave(st) ? st : null; } catch (e) { return null; } };
+  G.dropOnline = gid => { try { const st = G.onlineSaved(); if (!gid || !st || st.gid === gid) localStorage.removeItem(SAVE_ON); } catch (e) { } };
+  G.suspend = () => { if (G.autosave()) S.suspended = true; return !!S.suspended; };
   G.step = function (dt) {
     if (S.mode !== 'play') return; S.t += dt;
     if (S.map.eruption && S.waveActive && (S.erupt -= dt) <= 0) { S.erupt = S.map.eruption.every; erupt(); }
@@ -690,7 +810,7 @@
   }
 
   /* ---------- online mirror ---------- */
-  const PK = ['arrow', 'ball', 'bolt', 'coin', 'star', 'rock', 'lava', 'paper'];
+  const PK = ['arrow', 'ball', 'bolt', 'coin', 'star', 'rock', 'lava', 'paper', 'coco'];
   // Host: everything the guest needs to draw this moment.
   G.snapshot = function () {
     return {
@@ -719,7 +839,7 @@
     Object.assign(S, { gold: s[0], lives: s[1], wave: s[2], waveActive: !!s[3], timer: s[5], mk: MARKET[s[6]] || MARKET.flat, endless: !!s[7], mode: s[8], speed: s[9], paused: !!s[10], kills: s[11], earned: s[12], maxW: s[13] });
     S.queue = { length: s[4] }; if (s[14] > G.cam.shake) G.cam.shake = s[14];
     if (S.mode === 'play' && !S.waveActive && S.wave > (S.savedW || 0)) { S.savedW = S.wave; save(1); }
-    if ((S.mode === 'over' || S.mode === 'win') && !S.tallied) { save(1); tally(S.mode === 'win'); }
+    const ended = (S.mode === 'over' || S.mode === 'win') && S.ended !== S.mode;   // written down below, once the heroes are up to date
     if (S.mk.key !== prevMk && G.mapFx && G.mapFx.market) G.mapFx.market(S.mk.key);
     // towers
     const seenT = new Set();
@@ -758,6 +878,7 @@
       m.userData.t = [a[2], a[3], a[4]];
     }
     for (const id in projMesh) if (!live.has(+id)) { scene.remove(projMesh[id]); delete projMesh[id]; }
+    if (ended) { S.ended = S.mode; save(1); tally(S.mode === 'win'); }
   };
   function mirrorEnemy(type) {
     const def = EN[type] || EN.s, g = model(EN[type] ? type : 's');

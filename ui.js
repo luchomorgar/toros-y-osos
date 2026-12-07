@@ -84,7 +84,8 @@
     p1: { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], ab: ['KeyK', 'KeyL'], act: ['Period', 'Enter', 'NumpadEnter'], cycle: ['Comma'], pick: ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5', 'Numpad6'], label: { ab: ['K', 'L'], act: '.', cycle: ',', move: 'Flechas', pick: 'Numpad 1 a 6' } }
   };
   const ctrlOf = h => G.S.online ? (h.idx === G.NET.me ? CTRL.solo : null) : G.S.coop ? CTRL['p' + h.idx] : CTRL.solo;
-  const Net = G.Net, isGuestGame = () => Net.role === 'guest' && G.S.mirror, isHostGame = () => Net.role === 'host' && G.S.online;
+  // Online, either phone can be running the game (the leader) or mirroring the other one (a guest game).
+  const Net = G.Net, isGuestGame = () => !!G.S.mirror;
 
   /* ---------- selection state (mouse / touch) ---------- */
   const sel = { build: null, tower: null, aim: null, ghost: null, hero: 0 };
@@ -177,9 +178,9 @@
   const floats = $('#floats'), v3 = new T.Vector3();
   G.ui = {
     market(m) {
-      const box = $('#mkt'), mp = G.S.map, on = !!(mp && mp.market), office = m.office || (mp && mp.market === 'office');
+      const box = $('#mkt'), mp = G.S.map, on = !!(mp && mp.market), day = m.day || (mp && (mp.market === 'office' || mp.market === 'beach'));
       box.className = (on ? '' : 'hidden ') + (m.tone || '');
-      box.firstChild.textContent = (office ? 'Hoy: ' : 'Mercado: ') + m.name + (office ? '' : m.tone === 'up' || m.tone === 'hot' ? ' ▲' : m.tone ? ' ▼' : ''); box.lastChild.textContent = m.desc;
+      box.firstChild.textContent = (day ? 'Hoy: ' : 'Mercado: ') + m.name + (day ? '' : m.tone === 'up' || m.tone === 'hot' ? ' ▲' : m.tone ? ' ▼' : ''); box.lastChild.textContent = m.desc;
       $('#tint').classList.toggle('on', !!m.alarm); refreshCosts(); if (sel.tower) fillPanel();
       if (m.alarm) G.sfx('crash');
     },
@@ -190,38 +191,47 @@
     newEnemy(k) { const b = $('#cards'); while (b.childElementCount > 1) b.firstChild.remove(); const el = document.createElement('div'); el.className = 'ecard glass'; el.innerHTML = `<img alt="" src="${TH['e_' + k]}"><div><small>${EN[k].boss ? 'Jefe' : 'Enemigo nuevo'}</small><b>${EN[k].name}</b><p>${EN[k].desc}</p></div>`; b.appendChild(el); setTimeout(() => el.remove(), 7100); },
     end(win) {
       const S = G.S, m = G.map, w = win ? S.wave : S.wave - 1; selectBuild(null); keepAwake(false);
-      const tt = m.market === 'office' ? ['¡Sobrevivieron al año fiscal!', 'Recursos Humanos colapsó'] : m.market ? ['¡La Bolsa está a salvo!', 'Cayó la Bolsa'] : m.key === 'valdoro' ? ['¡Valdoro resiste!', 'Valdoro cayó'] : ['¡Castillo a salvo!', 'El castillo cayó'];
+      const tt = m.market === 'office' ? ['¡Sobrevivieron al año fiscal!', 'Recursos Humanos colapsó'] : m.market === 'beach' ? ['¡Salvaron las vacaciones!', 'Se acabó el todo incluido'] : m.market ? ['¡La Bolsa está a salvo!', 'Cayó la Bolsa'] : m.key === 'valdoro' ? ['¡Valdoro resiste!', 'Valdoro cayó'] : ['¡Castillo a salvo!', 'El castillo cayó'];
       $('#endT').textContent = tt[win ? 0 : 1]; $('#endRec').classList.toggle('hidden', !(w > runBest && w > 0));
       $('#endP').textContent = win ? `Superaron las ${S.maxW || 20} oleadas en ${S.diff.name.toLowerCase()} con ${S.lives} vidas.` : `Resistieron hasta la oleada ${S.wave} en ${S.diff.name.toLowerCase()}.`;
       let h = `<dt>Enemigos derrotados</dt><dd>${S.kills}</dd><dt>Oro ganado</dt><dd>${S.earned}</dd><dt>Torres en pie</dt><dd>${G.towers.length}</dd>`;
       for (const o of G.heroes) h += `<dt>${o.name}: nivel y bajas</dt><dd>${o.lv} · ${o.kills}</dd>`;
       if (S.coop) h += `<dt>Combos en pareja</dt><dd>${G.heroes.reduce((a, o) => a + o.combos, 0)}</dd>`;
+      if (G.heroes.length === 2 && G.heroes[0].kills !== G.heroes[1].kills) h += `<dt>Mejor de la partida</dt><dd>${G.heroes[0].kills > G.heroes[1].kills ? G.heroes[0].name : G.heroes[1].name} ★</dd>`;
+      setTimeout(parejaSync, 1500);
       $('#endS').innerHTML = h;
-      $('#btnEndless').classList.toggle('hidden', !win); $('#btnAgain').textContent = isGuestGame() ? 'Pedir otra partida' : 'Jugar otra vez'; $('#btnEndMenu').textContent = isGuestGame() ? 'Salir de la sala' : G.S.online ? 'Volver a la sala' : 'Salir al menú';
+      endButtons(); $('#btnEndMenu').textContent = G.S.online ? 'Volver a la sala' : 'Salir al menú';
       setTimeout(() => { if (G.S.mode !== 'play') $('#end').classList.remove('hidden'); }, win ? 900 : 600);
     }
   };
 
   /* ---------- menus: a home screen and a few big screens over the living island ---------- */
-  const PROTO = 2;                                   // online protocol; both players need the same one
-  const MAP_ORDER = ['valle', 'desfiladero', 'wallstreet', 'corporativo', 'valdoro', 'volcan'];
+  const PROTO = Net.PROTO;                           // online protocol; both players need the same one
+  // The end screen's buttons depend on who runs the game, and that can change while it's open.
+  function endButtons() { const S = G.S; $('#btnEndless').classList.toggle('hidden', !(S.mode === 'win' && !S.husk)); $('#btnAgain').textContent = isGuestGame() ? 'Pedir otra partida' : 'Jugar otra vez'; }
+  const MAP_ORDER = ['valle', 'cabos', 'wallstreet', 'corporativo', 'valdoro', 'volcan'];
   const mapList = () => MAP_ORDER.filter(k => G.MAPS[k]).concat(Object.keys(G.MAPS).filter(k => !MAP_ORDER.includes(k)));
   let diff = 'normal', coop = false, online = false, heroPick = 'lucho', mapKey = 'valle', rules = { gold: 0, lives: 'normal', waves: 20 };
   const lobby = { msg: '', err: '', hostHero: 'lucho' }, peer = { looks: null };
   let runBest = 0;                                   // the record when this game started, to celebrate a new one
-  const MY = { lucho: { o: 0 }, yorka: { o: 0 } };   // this player's own looks (saved); G.looks are the ones on screen
+  // On a beach map the heroes change into their beach looks, which are kept apart from the everyday ones.
+  const BEACH0 = { lucho: { o: 5, hat: 'gorra' }, yorka: { o: 5 } };
+  const MY = { lucho: { o: 0 }, yorka: { o: 0 }, beach: { lucho: Object.assign({}, BEACH0.lucho), yorka: Object.assign({}, BEACH0.yorka) } };   // this player's own looks (saved); G.looks are the ones on screen
+  let lkBeach = false, inLooks = false;              // the dressing room shows the beach looks / is open
   const other = k => k === 'lucho' ? 'yorka' : 'lucho';
   try {
     const m = JSON.parse(localStorage.getItem('toros-osos-menu') || '{}');
-    if (m.diff && G.DIFF[m.diff]) diff = m.diff; if (m.coop) coop = true; if (m.hero === 'lucho' || m.hero === 'yorka') heroPick = m.hero; if (m.map && G.MAPS[m.map]) mapKey = m.map; if (m.rules) Object.assign(rules, m.rules);
+    if (m.map === 'desfiladero') m.map = 'cabos'; if (m.diff && G.DIFF[m.diff]) diff = m.diff; if (m.coop) coop = true; if (m.hero === 'lucho' || m.hero === 'yorka') heroPick = m.hero; if (m.map && G.MAPS[m.map]) mapKey = m.map; if (m.rules) Object.assign(rules, m.rules);
     for (const k of ['lucho', 'yorka']) if (m.looks && m.looks[k]) MY[k] = m.looks[k]; else if (m.outfits) MY[k] = { o: m.outfits[k] || 0 };
+    for (const k of ['lucho', 'yorka']) if (m.looks && m.looks.beach && m.looks.beach[k]) MY.beach[k] = m.looks.beach[k];
   } catch (e) { }
-  // Online, each player wears their own look: mine from MY, my partner's from what they sent.
+  // Online, each player wears their own look: mine from MY, my partner's from what they sent. On the beach, the beach looks.
   function applyLooks() {
-    const mine = online && Net.role && Net.connected ? heroPick : null;
-    for (const k of ['lucho', 'yorka']) G.looks[k] = !mine || k === mine ? MY[k] : (peer.looks && peer.looks[k]) || { o: 0 };
+    const mine = online && Net.role && Net.connected ? heroPick : null, bch = inLooks ? lkBeach : !!(G.map && G.map.beach);
+    for (const k of ['lucho', 'yorka']) { const src = !mine || k === mine ? MY : peer.looks || {}; G.looks[k] = (bch ? (src.beach && src.beach[k]) || BEACH0[k] : src[k]) || { o: 0 }; }
     for (const k of ['lucho', 'yorka']) G.outfits[k] = G.looks[k].o || 0;
   }
+  const onMap0 = G.onMap; G.onMap = () => { applyLooks(); onMap0(); };   // a new map may mean a change of clothes
   const saveMenu = () => { try { localStorage.setItem('toros-osos-menu', JSON.stringify({ diff, coop, hero: heroPick, map: mapKey, looks: MY, rules })); } catch (e) { } };
   applyLooks();
   if (mapKey !== G.map.key) G.loadMap(mapKey); else G.toMenu();
@@ -235,9 +245,11 @@
   function go(s, quiet) {
     if (scr === 'setup' && s === 'home' && online && Net.role) Net.leave();      // leaving the online screen closes the room
     if (scr === 'looks' && s !== 'looks') for (const h of G.heroes) if (h.g) h.g.rotation.y = h.ang;
-    if (s === 'looks') { lkRot = -.32; lkHold = 1.2; } else if (s === 'records' && scr !== 'records') recCoop = coop;
+    if (s === 'looks') { lkRot = -.32; lkHold = 1.2; if (scr !== 'looks') lkBeach = !!(G.map && G.map.beach); } else if (s === 'records' && scr !== 'records') recCoop = coop;
+    if ((s === 'looks') !== inLooks) { inLooks = s === 'looks'; applyLooks(); G.restyleHero('lucho'); G.restyleHero('yorka'); }
     scr = s; for (const k in SCR) $(SCR[k]).classList.toggle('hidden', k !== s);
     if (!quiet) G.sfx('click');
+    if (s === 'home' || s === 'setup') drawSaved();
     if (s === 'setup') drawMenu(); else if (s === 'looks') drawLooks(); else if (s === 'records') drawRecords(); else if (s === 'how') drawHow(); else if (s === 'settings') drawSettings();
     const body = $(SCR[s] + ' .pb'); if (body && !quiet) body.scrollTop = 0;
   }
@@ -288,9 +300,14 @@
     $('#onStart').classList.toggle('hidden', inRoom); $('#onRoom').classList.toggle('hidden', !inRoom);
     $('#onErr').textContent = lobby.err; $('#onErr').classList.toggle('hidden', !lobby.err);
     $('#roomCode').textContent = Net.code || '····';
-    $('#onStatus').textContent = !inRoom ? '' : host ? (Net.connected ? '¡' + HERO[other(heroPick)].name + ' está en la sala! Elige el mapa y presiona Jugar.' : Net.code ? 'Esperando a que tu pareja entre…' : 'Creando la sala…') : (Net.connected ? 'Conectados. El anfitrión elige el mapa y empieza la partida.' : 'Entrando a la sala ' + (Net.code || '') + '…');
-    $('#lblHost').textContent = host ? 'Tu sala. Pásale este código o el enlace a tu pareja:' : 'Estás en la sala:';
-    $('#btnShare').classList.toggle('hidden', !host || !Net.code);
+    const pn = HERO[other(heroPick)].name;
+    $('#onStatus').textContent = !inRoom ? '' : host ? (Net.connected ? '¡' + pn + ' está en la sala! Elige el mapa y presiona Jugar.' : !Net.code ? 'Creando la sala…' : Net.wasUp ? pn + ' se desconectó. En cuanto vuelva, siguen.' : 'Esperando a que tu pareja entre…')
+      : (Net.connected ? 'Conectados. ' + pn + ' elige el mapa y empieza la partida.' : Net.wasUp ? 'Reconectando con la sala ' + Net.code + '…' : Net.ready() ? 'Estás en la sala. Esperando a tu pareja…' : 'Entrando a la sala ' + (Net.code || '') + '…');
+    $('#lblHost').textContent = Net.ours ? 'Su sala de siempre:' : host ? 'Tu sala. Pásale este código o el enlace a tu pareja:' : 'Estás en la sala:';
+    if (Net.ours && !Net.connected) $('#onStatus').textContent = Net.wasUp ? pn + ' salió de la sala. En cuanto vuelva, siguen.' : 'Esperando a ' + pn + ': que entre a «Nuestra sala» desde su celular.';
+    $('#btnShare').classList.toggle('hidden', !host || !Net.code || Net.ours);
+    const ours = !!parejaCode(); $('#ours').classList.toggle('hidden', !ours); $('#hostHint').classList.toggle('hidden', ours);
+    drawSaved();
     $('#setupFoot').classList.toggle('hidden', online && (!inRoom || !host));
     play.disabled = online && !(host && Net.connected);
     play.textContent = online ? (host && Net.connected ? '¡Jugar con ' + HERO[other(heroPick)].name + '!' : 'Esperando a tu pareja…') : '¡Jugar!';
@@ -301,34 +318,58 @@
   const flash = (b, t) => { const o = b.dataset.t || (b.dataset.t = b.textContent); b.textContent = t; setTimeout(() => { b.textContent = o; }, 1500); };
   $('#btnHost').onclick = () => { audioInit(); if (SET.fs && touchy) goFull(); lobby.err = ''; Net.host(); drawMenu(); };
   $('#btnJoin').onclick = () => { audioInit(); if (SET.fs && touchy) goFull(); lobby.err = ''; Net.join($('#inCode').value); drawMenu(); };
-  $('#inCode').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
+  $('#btnOurs').onclick = () => { const c = parejaCode(); if (!c) return; audioInit(); if (SET.fs && touchy) goFull(); lobby.err = ''; Net.goOurs(Net.ourCode(c)); drawMenu(); };
+  $('#inCode').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); });
   $('#inCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.stopPropagation(); $('#btnJoin').click(); } });
   $('#btnLeave').onclick = () => { Net.leave(); peer.looks = null; applyLooks(); G.toMenu(); drawMenu(); };
   $('#btnCopy').onclick = () => { const c = Net.code; if (!c) return; try { navigator.clipboard.writeText(c).then(() => flash($('#btnCopy'), '¡Copiado!'), () => { }); } catch (e) { } };
   // A link that opens the game and walks straight into the room.
   $('#btnShare').onclick = async () => {
-    const c = Net.code; if (!c) return; const u = new URL(location.href), q = new URLSearchParams(location.search); u.search = ''; u.hash = ''; for (const k of ['ps', 'net', 'relay']) if (q.get(k)) u.searchParams.set(k, q.get(k)); u.searchParams.set('sala', c); const url = u.toString();
+    const c = Net.code; if (!c) return; const u = new URL(location.href), q = new URLSearchParams(location.search); u.search = ''; u.hash = ''; for (const k of ['ps', 'net', 'relay', 'srv']) if (q.get(k)) u.searchParams.set(k, q.get(k)); u.searchParams.set('sala', c); const url = u.toString();
     try { if (navigator.share) { await navigator.share({ title: 'Toros y Osos', text: '¡Juguemos Toros y Osos! Mi sala es ' + c, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(url); flash($('#btnShare'), '¡Enlace copiado!'); } catch (e) { }
   };
   Net.on('room', () => drawMenu());
   Net.on('joining', () => drawMenu());
-  Net.on('error', msg => { lobby.err = msg; if (G.S.mode !== 'menu') toMenu(); online = true; coop = true; go('setup', true); });
+  Net.on('error', msg => { lobby.err = msg; if (G.S.mode !== 'menu') toMenu(false); online = true; coop = true; go('setup', true); });
   Net.on('left', () => { peer.looks = null; applyLooks(); if (G.S.mode === 'menu') G.toMenu(); drawMenu(); });
+  // What this phone tells the other one each time they (re)connect; the game's own part is added by net.js.
+  Net.helloExtra = () => ({ hero: heroPick, outfit: G.outfits, looks: MY, pareja: parejaCode() || undefined, lg: G.logSig(), sv: G.S.mode === 'menu' ? G.onlineSaved() || undefined : undefined });
+  const pName = () => HERO[other(heroPick)].name;
+  // The partner said hello: a first meeting, or a comeback after a drop.
   Net.on('joined', d => {
-    if (Net.role === 'guest') { Net.send({ t: 'hello', v: PROTO, hero: heroPick, outfit: G.outfits, looks: MY }); drawMenu(); return; }
-    if (d && typeof d === 'object') {
-      lobby.err = d.v === PROTO ? '' : 'Tu pareja tiene una versión vieja del juego. Pídele que recargue la página (o que cierre y abra el enlace otra vez).';
-      peer.looks = d.looks || (d.outfit ? { lucho: { o: d.outfit.lucho || 0 }, yorka: { o: d.outfit.yorka || 0 } } : null); applyLooks(); if (G.S.mode === 'menu') G.toMenu();
-    }
+    if (d.v !== PROTO) { lobby.err = 'Tu pareja tiene otra versión del juego. Recarguen la página los dos (o cierren y abran el enlace otra vez).'; if (scr === 'setup') drawMenu(); return; }
+    lobby.err = '';
+    peer.looks = d.looks || (d.outfit ? { lucho: { o: d.outfit.lucho || 0 }, yorka: { o: d.outfit.yorka || 0 } } : peer.looks); applyLooks(); if (G.S.mode === 'menu') G.toMenu();
+    pairUp(d.pareja); peer.sv = G.okSave(d.sv) ? d.sv : null;
+    const lg = G.logSig(); if (Array.isArray(d.lg) && (d.lg[0] !== lg[0] || d.lg[1] !== lg[1])) sendLog();
+    parejaSync();
     G.sfx('level'); buzz(30);
-    if (G.S.mode !== 'menu' && G.S.online) { sendStart(); G.ui.toast(HERO[other(heroPick)].name + ' volvió a la partida', 'good'); }
-    else { Net.send(lobbyMsg()); if (scr === 'setup') drawMenu(); }
+    if (d.needStart) sendStart();
+    else if (G.S.mode === 'menu' && Net.role === 'host') Net.send(lobbyMsg());
+    if (G.S.mode !== 'menu' && G.S.online && d.again) G.ui.toast(pName() + ' volvió a la partida', 'good');
+    if (scr === 'setup') drawMenu();
   });
-  Net.on('lost', () => {
-    if (Net.role === 'host') { if (G.S.mode !== 'menu' && G.S.online) { if (G.S.mode === 'play' && !G.S.paused) setPause(true); G.ui.toast(HERO[other(heroPick)].name + ' se desconectó. Puede volver a entrar con el código ' + Net.code, 'bad'); } drawMenu(); }
-    else { const code = Net.code; Net.leave(true); lobby.err = 'Se perdió la conexión con la sala ' + code + '. Puedes volver a entrar con el mismo código.'; $('#inCode').value = code || ''; toMenu(); online = true; coop = true; peer.looks = null; applyLooks(); go('setup', true); }
+  // The link has been down for a moment. It comes back by itself; the game goes on meanwhile.
+  Net.on('lost', d => {
+    if (d && d.bye && Net.role === 'guest' && !Net.ours && G.S.mode === 'menu') { roomClosed(); return; }
+    if (G.S.mode !== 'menu' && G.S.online) G.ui.toast(d && d.bye ? pName() + ' cerró el juego' : 'Se cortó la conexión con ' + pName() + '. Reconectando…', 'bad');
+    if (scr === 'setup') drawMenu();
   });
+  function roomClosed() { Net.leave(true); lobby.err = pName() + ' cerró la sala. Pueden crear otra.'; online = true; coop = true; peer.looks = null; applyLooks(); G.toMenu(); if (scr === 'setup') drawMenu(); }
+  // This phone took the game over (the partner's screen went off), or handed it back.
+  Net.on('lead', d => {
+    afterSwap(); const n = pName();
+    if (G.S.husk) G.ui.toast(n + ' no está en pantalla: tú puedes empezar la siguiente partida', '');
+    else G.ui.toast(d.why === 'away' ? n + ' apagó la pantalla: la partida sigue en tu celular' : d.why === 'gone' ? 'La partida sigue en tu celular' : 'No llega nada del celular de ' + n + ': la partida sigue en el tuyo', 'good');
+  });
+  Net.on('follow', d => { afterSwap(); note(d.why === 'merge' ? 'Se juntaron las dos partidas: siguen con la de ' + pName() : pName() + ' siguió la partida mientras no estabas. ¡Adelante!', 'good'); });
+  // A note for a screen that's off waits until it's back on.
+  let noteLater = null; const note = (t, c) => { if (document.hidden) noteLater = [t, c]; else G.ui.toast(t, c); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && noteLater) { const [t, c] = noteLater; noteLater = null; setTimeout(() => G.ui.toast(t, c), 400); } });
+  function afterSwap() { sel.hero = G.NET.me; selectTower(null); setAim(null); buildCards(); waveKey = ''; lastGold = -1; if (!$('#end').classList.contains('hidden')) endButtons(); }
+  Net.on('peer', d => { if (G.S.mode === 'menu') return; G.ui.toast(d.away ? pName() + ' apagó la pantalla. La partida sigue; puedes pausarla para esperar.' : pName() + ' volvió a la partida', d.away ? '' : 'good'); });
+  Net.on('holding', () => G.ui.toast('Buscando a ' + pName() + '…', ''));
   // Old versions send just an outfit number; new ones send the whole look.
   Net.on('outfit', d => { peer.looks = Object.assign({}, peer.looks, { [d.hero]: { o: d.o || 0 } }); applyLooks(); if (G.S.mode === 'menu') { G.toMenu(); if (scr === 'setup') drawMenu(); } });
   Net.on('look', d => { peer.looks = d.looks || peer.looks; applyLooks(); if (G.S.mode === 'menu') { G.toMenu(); if (scr === 'setup') drawMenu(); } });
@@ -336,10 +377,11 @@
     if (d.map !== mapKey) { mapKey = d.map; G.loadMap(mapKey); }
     diff = d.diff; rules = d.rules; heroPick = other(d.hostHero); lobby.hostHero = d.hostHero; online = true; coop = true;
     peer.looks = d.looks || (d.outfits ? { lucho: { o: d.outfits.lucho || 0 }, yorka: { o: d.outfits.yorka || 0 } } : peer.looks);
-    if (d.v !== PROTO) lobby.err = 'El anfitrión tiene una versión vieja del juego. Pídele que recargue la página.';
+    if (d.v !== PROTO) lobby.err = 'Tu pareja tiene otra versión del juego. Recarguen la página los dos.';
     applyLooks(); if (G.S.mode === 'menu') G.toMenu(); if (scr === 'setup') drawMenu();
   });
-  Net.on('menu', () => { if (G.S.mode !== 'menu') toMenu(); online = true; coop = true; go('setup', true); });
+  // The partner went back to the room: this phone goes too.
+  Net.on('menu', () => { if (G.S.mode !== 'menu') toMenu(false); online = true; coop = true; go('setup', true); });
   Net.on('start', d => startGuest(d));
   Net.on('endless', () => $('#btnEndless').click());
   Net.on('guestCmd', c => {
@@ -347,39 +389,86 @@
     else if (c.a === 'speed') setSpeed(c.s);
     else if (c.a === 'again' && G.S.mode !== 'play') play();
   });
-  function sendStart() { Net.send({ t: 'start', v: PROTO, map: mapKey, diff, rules, me: 1 - G.NET.me, outfits: G.outfits, looks: G.looks }); }
+  // The game's settings, and a checkpoint in case this phone has to carry the game on.
+  function sendStart() { Net.send({ t: 'start', v: PROTO, map: G.map.key, diff, rules, me: 1 - G.NET.me, outfits: G.outfits, looks: MY, ep: Net.ep(), gid: G.S.gid, ck: G.saveState() }); }
   function startGuest(d) {
-    audioInit(); online = true; coop = true;
-    if (G.map.key !== d.map) { mapKey = d.map; G.loadMap(d.map); }
+    if (d.v !== PROTO) { lobby.err = 'Tu pareja tiene otra versión del juego. Recarguen la página los dos.'; if (scr === 'setup') drawMenu(); return; }
+    audioInit(); online = true; coop = true; mapKey = d.map;
+    if (G.map.key !== d.map) G.loadMap(d.map);
     const mine = d.me === 0 ? 'lucho' : 'yorka'; heroPick = mine;
     if (d.looks) peer.looks = d.looks; else if (d.outfits) peer.looks = { lucho: { o: d.outfits.lucho || 0 }, yorka: { o: d.outfits.yorka || 0 } };
     applyLooks();
-    G.NET.me = d.me; G.startMirror(d.diff, d.rules); G.S.online = true; diff = d.diff; runBest = G.bestFor(G.map.key, true, d.diff);
+    G.NET.me = d.me; G.startMirror(d.diff, d.rules); G.S.online = true; G.S.gid = d.gid; diff = d.diff; rules = Object.assign({ gold: 0, lives: 'normal', waves: 20 }, d.rules); runBest = G.bestFor(G.map.key, true, d.diff);
     sel.hero = d.me; selectBuild(null); buildCards();
     for (const id of ['#menu', '#end', '#pause', '#coopHelp']) $(id).classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#cards').innerHTML = ''; $('#toasts').innerHTML = ''; $('#tint').classList.remove('on');
     resetCam(); waveKey = ''; lastGold = -1; keepAwake(true);
-    howPause(); G.ui.toast('¡Conectados! Tú eres ' + HERO[mine].name + ' y construyes en el ' + G.map.halfNames[d.me], 'good');
+    const back = d.ck && d.ck.S && d.ck.S.wave > 0 && d.ck.S.t > 5;   // a saved game picked up again
+    howPause(); G.ui.toast(back ? '¡Siguen con la partida guardada! Tú eres ' + HERO[mine].name + ', en el ' + G.map.halfNames[d.me] : '¡Conectados! Tú eres ' + HERO[mine].name + ' y construyes en el ' + G.map.halfNames[d.me], 'good');
   }
   const resetCam = () => { const c = G.cam; c.yaw = -0.32; c.zoom = 1; c.pitch = .84; c.ty = 0; c.tx = G.W / 2; G.fitCamera(); c.tz = c.homeZ; };
   function play() {
-    if (online && !(Net.role === 'host' && Net.connected)) return;
+    // Online, the room's owner starts from the room; after a game, whoever is running it can start the next one.
+    if (online && !(Net.connected && (G.S.mode === 'menu' ? Net.role === 'host' : !G.S.mirror))) { if (online && Net.role && !Net.connected) G.ui.toast('Espera a que ' + pName() + ' vuelva a conectarse', 'bad'); return; }
     if (!online && Net.role) Net.leave(true);
     audioInit(); saveMenu(); $('#tint').classList.remove('on'); if (SET.fs && touchy) goFull();
     if (G.map.key !== mapKey) G.loadMap(mapKey);
     G.NET.me = online ? (heroPick === 'lucho' ? 0 : 1) : 0;
     runBest = G.bestFor(mapKey, coop, diff);
+    if (G.S.gid) G.dropSave(G.S.gid);
+    if (online) Net.newGame();
     G.newGame(diff, coop, heroPick, rules); G.S.online = online; sel.hero = G.NET.me; selectBuild(null); buildCards();
     if (online) sendStart();
-    for (const id of ['#menu', '#end', '#pause']) $(id).classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#cards').innerHTML = ''; $('#toasts').innerHTML = '';
-    resetCam(); setSpeed(1); waveKey = ''; lastGold = -1; keepAwake(true);
-    howPause();
+    enterGame();
     const hn = G.map.halfNames; $('#ctlH0').textContent = 'Lucho · construye en el ' + hn[0]; $('#ctlH1').textContent = 'Yorka · construye en el ' + hn[1];
     if (online) G.ui.toast('Tú eres ' + HERO[heroPick].name + ' y construyes en el ' + G.map.halfNames[G.NET.me] + '. ¡Suerte!', 'good');
     else if (coop) { $('#ctl0').innerHTML = ctlList(CTRL.p0).map(x => '<li>' + x + '</li>').join(''); $('#ctl1').innerHTML = ctlList(CTRL.p1).map(x => '<li>' + x + '</li>').join(''); padNote(); G.S.paused = true; $('#coopHelp').classList.remove('hidden'); }
-    else G.ui.toast(G.map.market === 'office' ? 'Cada oleada trae su clima laboral: míralo arriba a la derecha. ¡Y cuidado con las juntas!' : G.map.market ? 'El mercado cambia en cada oleada: míralo arriba a la derecha' : G.map.eruption ? 'Cuidado: el volcán apaga torres con lava' : 'Elige una torre abajo y colócala junto al camino', '');
+    else G.ui.toast(G.map.market === 'office' ? 'Cada oleada trae su clima laboral: míralo arriba a la derecha. ¡Y cuidado con las juntas!' : G.map.market === 'beach' ? 'Cada oleada trae su día de playa: míralo arriba a la derecha. ¡Y cuidado con los vendedores de tiempo compartido!' : G.map.market ? 'El mercado cambia en cada oleada: míralo arriba a la derecha' : G.map.eruption ? 'Cuidado: el volcán apaga torres con lava' : 'Elige una torre abajo y colócala junto al camino', '');
     // a one-time tip for phones held upright
     if (touchy && innerHeight > innerWidth) { try { if (!localStorage.getItem('toros-osos-rot')) { localStorage.setItem('toros-osos-rot', '1'); setTimeout(() => G.ui.toast('Tip: gira el celular para ver más isla', ''), 2600); } } catch (e) { } }
   }
+
+  function enterGame() {
+    for (const id of ['#menu', '#end', '#pause', '#coopHelp']) $(id).classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#cards').innerHTML = ''; $('#toasts').innerHTML = '';
+    resetCam(); setSpeed(1); waveKey = ''; lastGold = -1; keepAwake(true); saveT = 0;
+    howPause();
+  }
+  // Pick up the game saved on this device where it was left.
+  function resume() {
+    const st = G.savedGame(); if (!st) { drawSaved(); return; }
+    if (Net.role) Net.leave(true);
+    online = false; coop = !!st.S.coop; diff = st.S.diffKey; rules = Object.assign({ gold: 0, lives: 'normal', waves: 20 }, st.S.rules); mapKey = st.map; if (!coop) heroPick = st.heroes[0][0];
+    audioInit(); saveMenu(); $('#tint').classList.remove('on'); if (SET.fs && touchy) goFull();
+    G.NET.me = 0; runBest = G.bestFor(mapKey, coop, diff);
+    if (!G.loadState(st)) { G.dropSave(); drawSaved(); G.ui.toast('No se pudo abrir la partida guardada.', 'bad'); return; }
+    G.S.online = false; sel.hero = 0; selectBuild(null); buildCards(); enterGame();
+    G.ui.toast('Partida recuperada: ' + (G.S.waveActive ? 'oleada ' + G.S.wave + ' en curso' : G.S.wave + ' oleadas superadas') + '. ¡A seguir!', 'good');
+    if (coop && touchy) G.ui.toast('Lucho construye en el ' + G.map.halfNames[0] + ', Yorka en el ' + G.map.halfNames[1], '');
+  }
+  // The "Continue" buttons on the home and setup screens.
+  const savedText = (st, on) => G.MAPS[st.map].name + ' · ' + (st.S.waveActive ? 'oleada ' + st.S.wave : st.S.wave + (st.S.wave === 1 ? ' oleada superada' : ' oleadas superadas')) + ' · ' + (on ? 'en línea' : st.S.coop ? 'juntos' : HERO[st.heroes[0][0]].name) + ' · ' + G.DIFF[st.S.diffKey].name.toLowerCase();
+  // An online game the two can pick up again from their room: the newest one kept by this phone, by the partner's or by the room.
+  function onlineSave() {
+    const done = new Set(G.gameLog().map(g => g.id));
+    return [G.onlineSaved(), peer.sv, Net.roomCk && Net.roomCk.ck].filter(st => G.okSave(st) && st.S.coop && !done.has(st.gid)).sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null;
+  }
+  function drawSaved() {
+    const st = G.savedGame(), on = online && Net.role === 'host' && Net.connected && G.S.mode === 'menu' ? onlineSave() : null, show = online ? on : st;
+    $('#hCont').classList.toggle('hidden', !st); $('#sCont').classList.toggle('hidden', !show);
+    if (st) $('#hCont').lastChild.textContent = savedText(st);
+    if (show) $('#sCont').innerHTML = `<b>Guardada</b> Continuar: ${savedText(show, online)}<span>›</span>`;
+  }
+  function resumeOnline() {
+    const st = onlineSave(); if (!st || !(Net.connected && Net.role === 'host' && G.S.mode === 'menu')) { drawSaved(); return; }
+    audioInit(); saveMenu(); $('#tint').classList.remove('on'); if (SET.fs && touchy) goFull();
+    mapKey = st.map; diff = st.S.diffKey; rules = Object.assign({ gold: 0, lives: 'normal', waves: 20 }, st.S.rules);
+    G.NET.me = heroPick === 'lucho' ? 0 : 1; runBest = G.bestFor(mapKey, true, diff);
+    Net.newGame();
+    if (!G.loadState(st)) { G.dropOnline(st.gid); drawSaved(); G.ui.toast('No se pudo abrir la partida guardada.', 'bad'); return; }
+    G.S.online = true; G.S.speed = 1; G.S.paused = false; sel.hero = G.NET.me; selectBuild(null); buildCards();
+    sendStart(); enterGame();
+    G.ui.toast('Partida recuperada: ' + (G.S.waveActive ? 'oleada ' + G.S.wave + ' en curso' : G.S.wave + ' oleadas superadas') + '. ¡A seguir!', 'good');
+  }
+  $('#hCont').onclick = resume; $('#sCont').onclick = () => online ? resumeOnline() : resume();
 
   /* ----- characters: outfits, colours, glasses, hats and capes ----- */
   const COLS = {
@@ -387,19 +476,20 @@
     bottom: ['#cdb58a', '#2b3350', '#36466e', '#16161b', '#59636f', '#f4f4ee', '#d9483b', '#2f6f4a', '#8a6a4a', '#c8283c'],
     hair: ['#17171b', '#4a2f1d', '#7a4a2a', '#c9a46a', '#e8d08a', '#9aa0aa', '#d9483b', '#ff6fae', '#4f8dff', '#7a4fd0']
   };
-  const HATS = [['none', 'Nada'], ['cap', 'Gorra'], ['hat', 'Sombrero'], ['crown', 'Corona'], ['phones', 'Audífonos'], ['bow', 'Moño'], ['santa', 'Navideño'], ['helmet', 'Casco']];
+  const HATS = [['none', 'Nada'], ['gorra', 'Gorra blanca'], ['cap', 'Gorra'], ['hat', 'Sombrero'], ['crown', 'Corona'], ['phones', 'Audífonos'], ['bow', 'Moño'], ['santa', 'Navideño'], ['helmet', 'Casco']];
   const CAPES = [['none', 'Sin capa'], ['red', 'Roja'], ['blue', 'Azul'], ['gold', 'Dorada'], ['purple', 'Morada'], ['black', 'Negra'], ['pink', 'Rosa']];
   const GLASSES = [['none', 'Sin lentes'], ['normal', 'Normales'], ['sun', 'De sol']];
   function drawLooks() {
     const lock = online && Net.role && Net.connected ? heroPick : null; if (lock) lkWho = lock;
-    const k = lkWho, L = MY[k], R = VOX.look(k, L), P = VOX.LOOKS[k];
+    const k = lkWho, L = (lkBeach ? MY.beach : MY)[k] || {}, R = VOX.look(k, L), P = VOX.LOOKS[k];
+    document.querySelectorAll('#lkSet button').forEach(b => { b.classList.toggle('on', (b.dataset.s === '1') === lkBeach); b.style.setProperty('--hc', b.dataset.s === '1' ? '#1fa3c8' : '#6b7280'); });
     document.querySelectorAll('#lkWho button').forEach((b, i) => { b.classList.toggle('on', b.dataset.k === k); b.classList.toggle('hidden', !!lock && b.dataset.k !== lock); b.style.setProperty('--hc', HCOL[i]); });
     lkH = heroHeight(k);
     const row = (t, h) => `<h3 class="lbl">${t}</h3><div class="opts">${h}</div>`;
     const opt = (f, v, t, on) => `<button class="opt${on ? ' on' : ''}" data-f="${f}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
     const sw = (f, c, on) => `<button class="sw${on ? ' on' : ''}" data-f="${f}" data-v="${c}" style="--c:${c}" aria-label="Color" aria-pressed="${on}"></button>`;
     $('#lkBody').innerHTML = row('Atuendo', P.map((p, i) => opt('o', i, p.name, (L.o || 0) === i)).join(''))
-      + row('Color de arriba', opt('top', '', 'Original', !L.top) + COLS.top.map(c => sw('top', c, L.top === c)).join(''))
+      + (R.style === 'swim' ? '' : row('Color de arriba', opt('top', '', 'Original', !L.top) + COLS.top.map(c => sw('top', c, L.top === c)).join('')))
       + row('Color de abajo', opt('bottom', '', 'Original', !L.bottom) + COLS.bottom.map(c => sw('bottom', c, L.bottom === c)).join(''))
       + row('Pelo', COLS.hair.map(c => sw('hair', c, R.hair === c)).join(''))
       + row('Lentes', GLASSES.map(([v, t]) => opt('glasses', v, t, R.glasses === v)).join(''))
@@ -411,22 +501,27 @@
     if (online && Net.connected) { if (Net.role === 'guest') Net.send({ t: 'look', looks: MY }); else sendLobby(); }
   }
   $('#lkBody').onclick = e => {
-    const b = e.target.closest('button[data-f]'); if (!b) return; const k = lkWho, f = b.dataset.f, v = b.dataset.v, L = MY[k] = Object.assign({}, MY[k]);
+    const b = e.target.closest('button[data-f]'); if (!b) return; const k = lkWho, f = b.dataset.f, v = b.dataset.v, set = lkBeach ? MY.beach : MY, L = set[k] = Object.assign({}, set[k]);
     if (f === 'o') { L.o = +v; delete L.top; delete L.bottom; } else if (v === '') delete L[f]; else L[f] = v;
     G.sfx('click'); buzz(8); lookChanged(k);
   };
   document.querySelectorAll('#lkWho button').forEach(b => b.onclick = () => { if (lkWho === b.dataset.k) return; lkWho = b.dataset.k; G.sfx('click'); for (const h of G.heroes) if (h.g) h.g.rotation.y = h.ang; lkRot = -.32; lkHold = 1.2; drawLooks(); });
+  document.querySelectorAll('#lkSet button').forEach(b => b.onclick = () => { const v = b.dataset.s === '1'; if (v === lkBeach) return; lkBeach = v; G.sfx('click'); applyLooks(); G.restyleHero('lucho'); G.restyleHero('yorka'); lkHold = 1.2; drawLooks(); });
   $('#lkRand').onclick = () => {
-    const k = lkWho, pick = a => a[(Math.random() * a.length) | 0], L = { o: (Math.random() * VOX.LOOKS[k].length) | 0 };
+    const k = lkWho, pick = a => a[(Math.random() * a.length) | 0], L = { o: lkBeach && Math.random() < .75 ? 5 : (Math.random() * VOX.LOOKS[k].length) | 0 };
     if (Math.random() < .6) L.top = pick(COLS.top); if (Math.random() < .5) L.bottom = pick(COLS.bottom); if (Math.random() < .35) L.hair = pick(COLS.hair);
     L.glasses = pick(GLASSES)[0]; if (Math.random() < .55) L.hat = pick(HATS.slice(1))[0]; if (Math.random() < .4) L.cape = pick(CAPES.slice(1))[0];
-    MY[k] = L; G.sfx('rain'); buzz(15); lookChanged(k);
+    (lkBeach ? MY.beach : MY)[k] = L; G.sfx('rain'); buzz(15); lookChanged(k);
   };
-  $('#lkReset').onclick = () => { MY[lkWho] = { o: 0 }; G.sfx('click'); lookChanged(lkWho); };
+  $('#lkReset').onclick = () => { if (lkBeach) MY.beach[lkWho] = Object.assign({}, BEACH0[lkWho]); else MY[lkWho] = { o: 0 }; G.sfx('click'); lookChanged(lkWho); };
 
   /* ----- records ----- */
   let recCoop = false;
+  let recTab = 'mios';
   function drawRecords() {
+    document.querySelectorAll('#recTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === recTab));
+    $('#recMine').classList.toggle('hidden', recTab !== 'mios'); $('#recUs').classList.toggle('hidden', recTab !== 'pareja');
+    if (recTab === 'pareja') return drawUs();
     const s = G.stats(), n = v => (v || 0).toLocaleString('es-MX');
     $('#recStats').innerHTML = [['Partidas', s.games], ['Victorias', s.wins], ['Mejor oleada', s.wave], ['Enemigos', s.kills], ['Oro ganado', s.gold], ['Torres', s.towers]].map(([t, v]) => `<div class="stat"><b>${n(v)}</b><span>${t}</span></div>`).join('');
     document.querySelectorAll('#recMode button').forEach(b => b.classList.toggle('on', (b.dataset.m === 'coop') === recCoop));
@@ -435,16 +530,79 @@
     $('#recTable').innerHTML = h;
   }
   document.querySelectorAll('#recMode button').forEach(b => b.onclick = () => { recCoop = b.dataset.m === 'coop'; G.sfx('click'); drawRecords(); });
+  document.querySelectorAll('#recTabs button').forEach(b => b.onclick = () => { recTab = b.dataset.t; G.sfx('click'); if (recTab === 'pareja') parejaSync(); drawRecords(); $('#recUs').scrollTop = 0; });
+
+  /* ----- between the two of them: who is ahead ----- */
+  // Every finished game is written down (game.js). Here: the games played together (who was the best player
+  // of each one), each one's best game alone on every map, and the latest games.
+  const DMUL = { easy: .8, normal: 1, hard: 1.3 }, dayOf = t => new Date(t).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+  function drawUs() {
+    const all = G.gameLog(), el = $('#recUs'), n = v => (v || 0).toLocaleString('es-MX'), H = ['lucho', 'yorka'], nm = k => HERO[k].name;
+    if (!all.length) { el.innerHTML = '<p class="note">Aquí van a ver quién va ganando entre ustedes. Cada partida que terminen (solos, juntos o en línea) se anota sola, y cuando juegan en línea sus celulares se pasan las partidas para que los dos vean lo mismo.</p>'; return; }
+    const kills = { lucho: 0, yorka: 0 }, mvp = { lucho: 0, yorka: 0 }; let combos = 0, together = 0, wonTog = 0;
+    const best = {}; // map -> { tog, lucho, yorka }: the best game of each kind
+    const better = (a, g) => !a || (g.win ? 1 : 0) - (a.win ? 1 : 0) > 0 || ((g.win ? 1 : 0) === (a.win ? 1 : 0) && g.wave * (DMUL[g.diff] || 1) > a.wave * (DMUL[a.diff] || 1));
+    for (const g of all) {
+      const b = best[g.map] = best[g.map] || {};
+      for (const [k, kl, , c] of g.h) if (k in kills) { kills[k] += kl || 0; combos += c || 0; }
+      if (g.h.length === 2) {
+        together++; if (g.win) wonTog++;
+        const a = g.h.find(x => x[0] === 'lucho'), y = g.h.find(x => x[0] === 'yorka');
+        if (a && y && a[1] !== y[1]) mvp[a[1] > y[1] ? 'lucho' : 'yorka']++;
+        if (better(b.tog, g)) b.tog = g;
+      } else if (g.h[0] && g.h[0][0] in kills && better(b[g.h[0][0]], g)) b[g.h[0][0]] = g;
+    }
+    const lead = mvp.lucho === mvp.yorka ? '' : mvp.lucho > mvp.yorka ? 'lucho' : 'yorka';
+    let h = '<h3 class="lbl">Juntos: mejor de la partida</h3>';
+    h += together ? `<div class="vs">${H.map(k => `<div class="${lead === k ? 'lead' : ''}"><b style="color:${HCOL[H.indexOf(k)]}">${mvp[k]}</b><span>${nm(k)}</span></div>`).join('')}</div><p class="note">Cuando juegan juntos, gana la partida quien derrota más enemigos.</p>`
+      : '<p class="note">Todavía no terminan una partida juntos. Cuando lo hagan, aquí se ve quién fue el mejor de cada una.</p>';
+    h += '<div class="statg">' + [['Juntos', together], ['Ganadas juntos', wonTog], ['Combos', combos], ['Enemigos de ' + nm('lucho'), kills.lucho], ['Enemigos de ' + nm('yorka'), kills.yorka], ['Partidas', all.length]].map(([t, v]) => `<div class="stat"><b>${n(v)}</b><span>${t}</span></div>`).join('') + '</div>';
+    const cell = (g, top) => !g ? '<td class="no">–</td>' : `<td class="${g.win ? 'win' : top ? 'top' : ''}">${g.wave}${g.win ? ' ★' : ''}<small>${(G.DIFF[g.diff] || { name: '' }).name.charAt(0)}</small></td>`;
+    h += '<h3 class="lbl">Mejor oleada por mapa</h3><table class="rec"><tr><th>Mapa</th><th>Juntos</th><th>' + nm('lucho') + '</th><th>' + nm('yorka') + '</th></tr>';
+    for (const k of mapList()) { const b = best[k] || {}, L = b.lucho, Y = b.yorka, lt = L && better(Y, L), yt = Y && better(L, Y); h += `<tr><td>${G.MAPS[k].name}</td>${cell(b.tog)}${cell(L, lt && !yt)}${cell(Y, yt && !lt)}</tr>`; }
+    h += '</table><p class="note">Lucho y Yorka: su mejor partida jugando solos. ★ = ganaron el mapa. La letra es la dificultad.</p>';
+    const how = g => g.h.length === 2 ? (g.mode === 'linea' ? 'en línea' : 'juntos') : nm(g.h[0][0]) + (g.h[0][0] === 'yorka' ? ' sola' : ' solo');
+    const res = g => g.win ? (g.h.length === 2 ? '¡Ganaron!' : '¡Ganó!') : g.wave + (g.wave === 1 ? ' oleada' : ' oleadas');
+    const star = g => { if (g.h.length !== 2) return ''; const a = g.h.find(x => x[0] === 'lucho'), y = g.h.find(x => x[0] === 'yorka'); return a && y && a[1] !== y[1] ? ' · mejor: ' + nm(a[1] > y[1] ? 'lucho' : 'yorka') : ''; };
+    h += '<h3 class="lbl">Últimas partidas</h3><ul class="games">' + all.slice(-8).reverse().map(g => `<li><span><b>${G.MAPS[g.map].name}</b> <small>${dayOf(g.at)} · ${how(g)}${star(g)}</small></span><em>${res(g)}</em></li>`).join('') + '</ul>';
+    el.innerHTML = h;
+  }
+  // The couple's code: the same on both phones once they've played online together. Their room and their games hang from it.
+  const PAREJA = 'toros-osos-pareja', okPareja = c => typeof c === 'string' && /^[a-z0-9]{10}$/.test(c);
+  const parejaCode = () => { try { const c = localStorage.getItem(PAREJA); return okPareja(c) ? c : ''; } catch (e) { return ''; } };
+  function pairUp(theirs) {
+    const mine = parejaCode();
+    if (okPareja(theirs) && (!mine || theirs < mine)) { try { localStorage.setItem(PAREJA, theirs); } catch (e) { } }
+    else if (!mine && !okPareja(theirs) && Net.role === 'host') {
+      const c = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+      try { localStorage.setItem(PAREJA, c); } catch (e) { } Net.send({ t: 'pareja', c });
+    }
+  }
+  Net.on('pareja', d => { pairUp(d.c); if (scr === 'setup') drawMenu(); });
+  // The two lists of games are shared when they differ, so both phones show the same ranking.
+  function sendLog() { const all = G.gameLog(); for (let i = 0; i < all.length; i += 60) Net.send({ t: 'log', g: all.slice(i, i + 60) }); }
+  Net.on('log', d => { if (G.addGames(d.g) && scr === 'records') drawRecords(); });
+  // A finished online game: the phone that ran it passes its copy on right away.
+  G.onLogged = g => { if (G.S.online && !G.S.mirror && Net.connected) Net.send({ t: 'log', g: [g] }); };
+  // With the room server running, the couple's games are kept there too (a phone can get lost).
+  let pSyncing = false;
+  function parejaSync() {
+    const c = parejaCode(); if (!Net.http || !c || pSyncing) return; pSyncing = true;
+    const url = Net.http + '/pareja/' + c; let last = 0; try { last = +localStorage.getItem('toros-osos-pareja-sent') || 0; } catch (e) { }
+    const mine = G.gameLog().filter(g => g.at > last).slice(-300);
+    (mine.length ? fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ games: mine }) }).then(r => { if (r.ok) try { localStorage.setItem('toros-osos-pareja-sent', String(Math.max(...mine.map(g => g.at)))); } catch (e) { } }) : Promise.resolve())
+      .catch(() => { }).then(() => fetch(url)).then(r => r.json()).then(d => { if (d && d.ok && G.addGames(d.games) && scr === 'records') drawRecords(); }).catch(() => { }).then(() => { pSyncing = false; });
+  }
 
   /* ----- how to play ----- */
   let howTab = 'basico';
-  const goalOf = m => m.market === 'office' ? 'Recursos Humanos' : m.market ? 'la Bolsa' : 'el castillo';
+  const goalOf = m => m.market === 'office' ? 'Recursos Humanos' : m.market === 'beach' ? 'el hotel' : m.market ? 'la Bolsa' : 'el castillo';
   function drawHow() {
     document.querySelectorAll('#howTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === howTab));
     const m = G.MAPS[mapKey], it = (img, tag, name, desc) => `<div class="it"><img alt="" src="${img}"><div><span class="tag">${tag}</span><b>${name}</b><p>${desc}</p></div></div>`;
     let h = '';
     if (howTab === 'basico') h = `<ol class="steps"><li>Los enemigos salen por los caminos y van hacia ${goalOf(m)}. Cada uno que llega les quita vidas.</li><li>Elige una torre en la barra de abajo y toca un espacio libre junto al camino. Las torres atacan solas.</li><li>Cada enemigo derrotado da oro. Úsalo para construir más torres o para mejorarlas (toca una torre).</li><li>Tu héroe también pelea. Toca el suelo para moverlo y usa sus dos habilidades.</li><li>Entre oleadas tienen 20 segundos. Si adelantan la oleada, ganan oro extra.</li><li>Sobrevivan a todas las oleadas para ganar. Los jefes siempre son un oso y un toro, igual de fuertes.</li></ol>`
-      + `<h3 class="lbl">Este mapa: ${m.name}</h3><p class="note">${m.market === 'office' ? 'Cada oleada trae su clima laboral (quincena, viernes, café, home office…). Las juntas de última hora dejan torres sin trabajar; Inspirar de Yorka las cancela. Si una oleada sale perfecta, Recursos Humanos les da un bono. Y en el cierre de mes… llega la auditoría.' : m.market ? 'El mercado cambia en cada oleada: alcista, bajista o lateral. Su oro guardado gana interés. Si hay euforia, cuidado: la burbuja revienta y sale una estampida.' : m.eruption ? 'El volcán lanza lava cada tanto y apaga algunas torres. Los caminos son cortos: construyan rápido.' : m.desc}</p>`;
+      + `<h3 class="lbl">Este mapa: ${m.name}</h3><p class="note">${m.market === 'office' ? 'Cada oleada trae su clima laboral (quincena, viernes, café, home office…). Las juntas de última hora dejan torres sin trabajar; Inspirar de Yorka las cancela. Si una oleada sale perfecta, Recursos Humanos les da un bono. Y en el cierre de mes… llega la auditoría.' : m.market === 'beach' ? 'Cada oleada trae su día de playa (crucero, happy hour, calor, temporada baja…). Las pláticas de tiempo compartido se llevan torres un rato; Inspirar de Yorka las saca. Si una oleada sale perfecta, los huéspedes dejan cinco estrellas y propina. Y cuando hay olas perfectas… cuidado con la marejada.' : m.market ? 'El mercado cambia en cada oleada: alcista, bajista o lateral. Su oro guardado gana interés. Si hay euforia, cuidado: la burbuja revienta y sale una estampida.' : m.eruption ? 'El volcán lanza lava cada tanto y apaga algunas torres. Los caminos son cortos: construyan rápido.' : m.desc}</p>`;
     else if (howTab === 'torres') h = '<div class="list">' + KEYS.map(k => { const d = TW[k]; return it(TH['t_' + k + '_3'], d.cost + ' de oro', d.name, d.desc); }).join('') + '</div><p class="note">Cada torre se mejora dos veces. Al venderla recuperas el 70% de lo que gastaste.</p>';
     else if (howTab === 'enemigos') {
       const sw = m.swap || {}, keys = [];
@@ -521,8 +679,8 @@
   const nk = mapList().find(k => G.MAPS[k].isNew);
   if (nk) { const b = $('#hNews'); b.innerHTML = `<b>Nuevo</b> Mapa: ${G.MAPS[nk].name}<span>›</span>`; b.classList.remove('hidden'); b.onclick = () => { online = false; if (mapKey !== nk) { mapKey = nk; G.loadMap(nk); saveMenu(); } audioInit(); go('setup'); }; }
   // A shared link (?sala=ABCD) walks straight into that room.
-  const qs = new URLSearchParams(location.search), sala = (qs.get('sala') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-  if (sala.length === 4) {
+  const qs = new URLSearchParams(location.search), sala = (qs.get('sala') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+  if (sala.length === 4 || sala.length === 6) {
     qs.delete('sala'); try { history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); } catch (e) { }
     coop = true; online = true; $('#inCode').value = sala; go('setup', true); Net.join(sala);
   } else go('home', true);
@@ -536,18 +694,22 @@
       ? '<li><b>Lucho:</b> <kbd>WASD</kbd> caminar, <kbd>1</kbd>–<kbd>6</kbd> o <kbd>R</kbd> torre, <kbd>F</kbd> construir, <kbd>Q</kbd> <kbd>E</kbd> habilidades.</li><li><b>Yorka:</b> <kbd>flechas</kbd> caminar, <kbd>,</kbd> torre, <kbd>.</kbd> construir, <kbd>K</kbd> <kbd>L</kbd> habilidades.</li><li><kbd>Espacio</kbd> oleada · <kbd>T</kbd> velocidad · <kbd>P</kbd> pausa · <kbd>M</kbd> sonido.</li>'
       : '<li><kbd>WASD</kbd> o <kbd>flechas</kbd> caminar · <kbd>1</kbd>–<kbd>6</kbd> torre · <kbd>F</kbd> construir enfrente.</li><li><kbd>Q</kbd> <kbd>E</kbd> habilidades (se lanzan donde está el mouse).</li><li><kbd>Espacio</kbd> oleada · <kbd>T</kbd> velocidad · <kbd>U</kbd>/<kbd>X</kbd> mejorar o vender · <kbd>Z</kbd>/<kbd>C</kbd> girar cámara.</li>';
   }
-  function toMenu() { if (G.S.online && Net.role === 'host' && Net.connected) Net.send({ t: 'menu' }); G.toMenu(); $('#tint').classList.remove('on'); selectBuild(null); document.querySelectorAll('.hcard').forEach(c => c.remove()); for (const id of ['#end', '#pause', '#hud', '#coopHelp']) $(id).classList.add('hidden'); $('#menu').classList.remove('hidden'); keepAwake(false); go('setup', true); }
+  // Back to the menu. Online, leaving a game takes both phones back to the room (tell=false: the partner already left).
+  function toMenu(tell = true) {
+    if (G.S.online && G.S.mode !== 'menu' && tell) { Net.quit(G.S.gid); if (Net.connected) Net.send({ t: 'menu' }); }
+    if (Net.gone && Net.role === 'guest' && !Net.ours) roomClosed();   // the room's owner closed the game meanwhile
+    G.toMenu(); $('#tint').classList.remove('on'); selectBuild(null); document.querySelectorAll('.hcard').forEach(c => c.remove()); for (const id of ['#end', '#pause', '#hud', '#coopHelp']) $(id).classList.add('hidden'); $('#menu').classList.remove('hidden'); keepAwake(false); go('setup', true); }
   function pauseLocal(p) { const S = G.S; if (S.mode !== 'play' || !$('#coopHelp').classList.contains('hidden')) return; S.paused = p; $('#pause').classList.toggle('hidden', !p); }
   function setPause(p) { if (isGuestGame()) { Net.cmd({ a: 'pause', on: p }); return; } pauseLocal(p); }
   function setSpeed(s) { if (isGuestGame()) { Net.cmd({ a: 'speed', s }); return; } G.S.speed = s; document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
   $('#btnPlay').onclick = play;
-  $('#btnAgain').onclick = () => { if (isGuestGame()) { Net.cmd({ a: 'again' }); $('#btnAgain').textContent = 'Esperando al anfitrión…'; return; } play(); };
+  $('#btnAgain').onclick = () => { if (isGuestGame()) { Net.cmd({ a: 'again' }); $('#btnAgain').textContent = 'Esperando a ' + pName() + '…'; return; } play(); };
   $('#btnRestart').onclick = () => { if (isGuestGame()) return; play(); };
   $('#btnGo').onclick = () => { $('#coopHelp').classList.add('hidden'); G.S.paused = false; audioInit(); G.ui.toast('Lucho construye en el ' + G.map.halfNames[0] + ', Yorka en el ' + G.map.halfNames[1], 'good'); };
-  const quit = () => { if (isGuestGame()) { Net.leave(); peer.looks = null; applyLooks(); toMenu(); online = true; coop = true; drawMenu(); return; } toMenu(); };
+  const quit = () => { if (G.S.mode === 'play' && !G.S.online && G.suspend()) G.ui.toast('Partida guardada. La puedes continuar cuando quieras.', 'good'); toMenu(); };
   $('#btnEndMenu').onclick = quit; $('#btnQuit').onclick = quit;
   $('#btnPause').onclick = () => setPause(true); $('#btnResume').onclick = () => setPause(false);
-  $('#btnEndless').onclick = () => { if (isGuestGame()) { G.continueEndless(); return; } G.continueEndless(); $('#end').classList.add('hidden'); waveKey = ''; };
+  $('#btnEndless').onclick = () => { if (G.S.husk) return; if (isGuestGame()) { G.continueEndless(); return; } G.continueEndless(); $('#end').classList.add('hidden'); waveKey = ''; };
   $('#btnWave').onclick = () => G.startWave();
   $('#btnSound').onclick = () => { AU.on = !AU.on; if (AU.master) AU.master.gain.value = AU.on ? .5 : 0; $('#btnSound').classList.toggle('off', !AU.on); };
   document.querySelectorAll('#speed button').forEach(b => b.onclick = () => setSpeed(+b.dataset.s));
@@ -632,7 +794,8 @@
   addEventListener('keyup', e => { held[e.code] = false; });
   addEventListener('blur', () => { for (const k in held) held[k] = false; });
   addEventListener('resize', () => G.fitCamera());
-  document.addEventListener('visibilitychange', () => { if (document.hidden && G.S.mode === 'play' && G.S.waveActive && !G.S.online) setPause(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.S.mode === 'play' && G.S.waveActive && !G.S.online) setPause(true); if (document.hidden) G.autosave(); });
+  addEventListener('pagehide', () => G.autosave());
   function pads() { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(p => p && p.connected); } catch (e) { return []; } }
   addEventListener('gamepadconnected', () => { G.ui.toast('Mando conectado', 'good'); if (!$('#coopHelp').classList.contains('hidden')) padNote(); });
   const padPrev = [{}, {}];
@@ -698,13 +861,13 @@
   }
 
   /* ---------- frame loop ---------- */
-  let lastSpeed = 1, last = performance.now(), tAll = 0, slow = 0, frames = 0;
+  let lastSpeed = 1, last = performance.now(), tAll = 0, slow = 0, frames = 0, saveT = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now; tAll += dt; const S = G.S, c = G.cam;
     readInput();
     if (S.mirror) { G.clientStep(dt); if (S.mode === 'play' && !$('#end').classList.contains('hidden')) $('#end').classList.add('hidden'); if (S.paused === $('#pause').classList.contains('hidden') && S.mode === 'play') $('#pause').classList.toggle('hidden', !S.paused); }
-    else if (S.mode === 'play' && !S.paused) for (let i = 0; i < S.speed; i++) G.step(dt);
+    else if (S.mode === 'play' && !S.paused && !Net.holding()) { for (let i = 0; i < S.speed; i++) G.step(dt); if ((saveT += dt) > 15) { saveT = 0; G.autosave(); } }
     Net.tick(dt); if (S.online && S.speed !== lastSpeed) { lastSpeed = S.speed; document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === S.speed)); }
     for (const f of G.anim) f(tAll, dt);
     if (S.mode === 'menu') { menuCam(dt, tAll); for (const h of G.heroes) { h.g.position.y = Math.abs(Math.sin(tAll * 3 + h.idx)) * .04; h.g.visible = scr !== 'looks' || h.key === lkWho; } }

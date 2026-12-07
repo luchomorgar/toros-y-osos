@@ -8,17 +8,41 @@ Juego de defensa de torres en voxel para uno o dos jugadores: Lucho y Yorka. Pen
 - **En línea**: cada quien desde su celular o compu, en la misma partida.
 
 ## Mapas
-Valle Verde, El Desfiladero, Wall Street (con mercado), El Corporativo (oficina con juntas, quincena y auditorías), El Asedio de Valdoro y El Volcán.
+Valle Verde, Los Cabos (playa, con El Arco y un hotel todo incluido que defender), Wall Street (con mercado), El Corporativo (oficina con juntas, quincena y auditorías), El Asedio de Valdoro y El Volcán.
+
+En la playa los héroes se ponen solos el traje de baño. En **Personajes → Playa** se cambia ese atuendo, con una gorra opcional.
 
 ## Jugar en línea
 1. Uno abre el juego y elige **Jugar en línea → Crear sala**.
 2. Le manda al otro el código de 4 letras, o el enlace con **Compartir enlace** (al abrirlo entra directo a la sala).
-3. El anfitrión elige mapa, dificultad y reglas, y presiona **Jugar**.
+3. Quien creó la sala elige mapa, dificultad y reglas, y presiona **Jugar**.
+
+Después de su primera partida en línea aparece **Entrar a nuestra sala**: una sala que siempre es la misma para los dos, sin pasarse códigos.
 
 Notas:
-- La partida corre en el navegador del anfitrión: si cierra la pestaña o la deja en segundo plano, la partida se detiene para los dos.
-- Si alguien se desconecta, puede volver a entrar con el mismo código.
-- Las salas usan el servidor gratuito de PeerJS. Para usar un servidor propio, abre el juego con `?ps=tu-servidor:puerto`.
+- La partida no depende de un solo celular. Si el que la lleva apaga la pantalla o se queda sin señal, la partida sigue en el otro en un par de segundos. Al volver, cada quien sigue donde estaba.
+- Si los dos se salen a la mitad, la partida queda guardada. Desde su sala, quien la abre ve **Continuar**.
+- Las salas usan el servidor gratuito de PeerJS. También puede usar un servidor de salas propio, en `server/` (ver abajo).
+
+## Partidas guardadas y ranking
+- Una partida de un jugador o "Juntos" se guarda sola. Se retoma con **Continuar** en el menú.
+- **Récords → Entre nosotros** muestra quién va ganando:
+  - en las partidas juntos, quién fue el mejor de cada partida;
+  - el mejor récord de cada quien por mapa;
+  - las últimas partidas.
+- Cuando juegan en línea, sus celulares se pasan las partidas, para que los dos vean lo mismo.
+
+## Servidor de salas propio (opcional)
+`server/` es un Worker de Cloudflare con Durable Objects (plan gratuito).
+- Cada sala vive ahí y guarda la partida.
+- Si quien creó la sala desaparece, a los 30 segundos su pareja queda a cargo.
+- También guarda la lista de partidas de la pareja, por si se pierde un celular.
+
+Para activarlo:
+1. Publicar `server/` con `npx wrangler deploy`.
+2. Poner su dirección en `SERVER_URL`, al inicio de `net.js`.
+
+Mientras `SERVER_URL` esté vacío, el juego se conecta directo entre los navegadores. Si el servidor no responde, también se conecta directo.
 
 ## En el celular
 - Se puede instalar como app: en el menú del navegador, **Agregar a pantalla de inicio**. Así abre sin barras.
@@ -26,4 +50,10 @@ Notas:
 - En **Personajes** se cambia el atuendo, los colores, los lentes, el sombrero y la capa de cada héroe.
 
 ## Archivos
-`index.html` es la entrada. `game.js` tiene las reglas, `world.js` los mapas, `vox.js` los modelos, `ui.js` el menú y la pantalla, `net.js` el modo en línea. `three.min.js` y `peerjs.min.js` son librerías. `dev/` tiene las herramientas de prueba, y `dev/icons.py` dibuja los íconos de `icons/`.
+- `index.html` es la entrada.
+- `game.js` tiene las reglas, las partidas guardadas y el registro de partidas.
+- `world.js` tiene los mapas, `vox.js` los modelos y `ui.js` el menú y la pantalla.
+- `net.js` tiene el modo en línea.
+- `three.min.js` y `peerjs.min.js` son librerías.
+- `server/` es el servidor de salas opcional.
+- `dev/` tiene las herramientas de prueba, y `dev/icons.py` dibuja los íconos de `icons/`.

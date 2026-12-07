@@ -111,7 +111,7 @@ const VOX = (() => {
     if (o.body) o.body(body, L, hy);
     g.add(g.body = mesh(body, s));
     const mk = (x, boxes, py) => { const m = mesh(boxes, s); m.position.set(x * s, py * s, 0); g.add(m); return m; };
-    const leg = () => [[0, -L, 0, TW / 2 - 0.4, L, TD - 0.6, o.pants], [0, -L, 0.4, TW / 2 - 0.2, 1, TD + 0.3, o.shoes]];
+    const leg = () => { const l = [[0, -L, 0, TW / 2 - 0.4, L, TD - 0.6, o.pants], [0, -L, 0.4, TW / 2 - 0.2, 1, TD + 0.3, o.shoes]]; if (o.shorts) l.push([0, -o.shorts[0], 0, TW / 2 - 0.2, o.shorts[0], TD - 0.3, o.shorts[1]]); return l; };
     g.legL = mk(TW / 4 + 0.15, leg(), L); g.legR = mk(-TW / 4 - 0.15, leg(), L);
     const arm = side => { const a = [[0, -2.5, 0, AW, 2.7, AW + 0.2, o.sleeve ?? o.shirt], [0, -TH, 0, AW - 0.25, TH - 2.4, AW - 0.1, o.hand ?? o.skin]]; if (o.arm) o.arm(a, side); return a; };
     const ax = TW / 2 + AW / 2;
@@ -134,14 +134,16 @@ const VOX = (() => {
       { name: 'Camisa azul', style: 'long', top: '#1f2a4a', bottom: '#2b3350', shoes: C.white },
       { name: 'Traje', style: 'suit', top: '#262b3d', bottom: '#262b3d', shoes: '#15151a' },
       { name: 'Sudadera', style: 'hoodie', top: '#59636f', bottom: '#2b3350', shoes: C.white },
-      { name: 'Deportivo', style: 'tee', top: '#d9483b', bottom: '#1d1f2b', shoes: C.white }
+      { name: 'Deportivo', style: 'tee', top: '#d9483b', bottom: '#1d1f2b', shoes: C.white },
+      { name: 'Traje de baño', style: 'swim', top: '#16161b', bottom: '#16161b', shoes: '#cf9a6c' }
     ],
     yorka: [
       { name: 'Top negro', style: 'top', top: '#16161b', bottom: '#36466e', shoes: C.white },
       { name: 'Vestido rojo', style: 'dress', top: '#c8283c', bottom: '#c8283c', shoes: '#c8283c' },
       { name: 'Chamarra de mezclilla', style: 'jacket', top: '#5b7fb5', bottom: '#22242c', shoes: C.white },
       { name: 'Suéter', style: 'sweater', top: '#e9d8c4', bottom: '#36466e', shoes: '#b07a4a' },
-      { name: 'Vestido de gala', style: 'dress', top: '#23253a', bottom: '#23253a', shoes: '#e8b84a' }
+      { name: 'Vestido de gala', style: 'dress', top: '#23253a', bottom: '#23253a', shoes: '#e8b84a' },
+      { name: 'Bikini', style: 'bikini', top: '#16161b', bottom: '#16161b', shoes: '#e9c3a6' }
     ]
   };
   const HAIR0 = { lucho: '#17171b', yorka: '#141318' };
@@ -153,7 +155,8 @@ const VOX = (() => {
   // Hats sit on the head (top = y of the head's top; w, d = how much they must cover); capes hang from the shoulders.
   function hatBoxes(kind, top, w, d) {
     const b = [], f = d / 2;
-    if (kind === 'cap') b.push([0, top - .9, 0, w + .5, 2.2, d + .5, '#2f4a8a'], [0, top - .9, f + 1.3, w - .4, .4, 2.6, '#2f4a8a'], [0, top + 1.3, 0, 1, .4, 1, '#ffc83d'], [0, top - .3, f + .27, 2.2, 1.2, .1, '#ffc83d']);
+    if (kind === 'gorra') b.push([0, top - .9, 0, w + .5, 2.35, d + .5, '#f4f4ee'], [0, top - .9, f + 1.3, w - .4, .4, 2.6, '#2f6fd9'], [0, top + 1.45, 0, 1, .4, 1, '#2f6fd9']);
+    else if (kind === 'cap') b.push([0, top - .9, 0, w + .5, 2.35, d + .5, '#2f4a8a'], [0, top - .9, f + 1.3, w - .4, .4, 2.6, '#2f4a8a'], [0, top + 1.45, 0, 1, .4, 1, '#ffc83d'], [0, top - .3, f + .27, 2.2, 1.2, .1, '#ffc83d']);
     else if (kind === 'hat') b.push([0, top - .6, 0, w + 3.6, .5, d + 3.6, '#6b4423'], [0, top - .1, 0, w - .2, 2.8, d - .4, '#7a5230'], [0, top - .1, 0, w, .7, d - .2, '#2a1d14']);
     else if (kind === 'crown') { b.push([0, top - .6, 0, w - .2, 1.4, d - .2, '#ffc83d'], [0, top - .4, f - .05, 1, 1, .2, '#e23d3d']); for (const [x, z] of [[-(w / 2 - .6), f - .6], [w / 2 - .6, f - .6], [-(w / 2 - .6), -(f - .6)], [w / 2 - .6, -(f - .6)], [0, f - .6]]) b.push([x, top + .8, z, .8, 1.4, .8, '#ffc83d']); }
     else if (kind === 'phones') b.push([0, top + .3, -.4, w + .8, .7, 1.4, '#20242c'], [w / 2 + .6, top - 4.2, -.2, 1.3, 2.8, 2.6, '#e23d3d'], [-(w / 2 + .6), top - 4.2, -.2, 1.3, 2.8, 2.6, '#e23d3d'], [w / 2 + .45, top - 1.5, -.3, .6, 1.9, .8, '#20242c'], [-(w / 2 + .45), top - 1.5, -.3, .6, 1.9, .8, '#20242c']);
@@ -164,13 +167,13 @@ const VOX = (() => {
   }
   const CAPE = { red: ['#c0392b', '#8e2a20'], blue: ['#2f6fd9', '#1f4fa8'], gold: ['#e8b84a', '#b98a1a'], purple: ['#7a4fd0', '#55349a'], black: ['#26262e', '#141418'], pink: ['#ff6fae', '#d93f84'] };
   const capeBoxes = (kind, L, TH, TW, TD) => { const c = CAPE[kind]; return c ? [[0, .8, -(TD / 2 + .35), TW + .8, L + TH - .8, .4, c[0]], [0, L + TH - .55, -(TD / 2), TW + 1.2, .7, 1.3, c[1]]] : []; };
-  const coversHair = h => h === 'cap' || h === 'hat' || h === 'crown' || h === 'santa' || h === 'helmet';
+  const coversHair = h => h === 'cap' || h === 'gorra' || h === 'hat' || h === 'crown' || h === 'santa' || h === 'helmet';
 
   // Lucho: dark swept-back hair, thin dark glasses, black tee, khaki trousers, white sneakers, steel watch (look 0).
   function hero(l) {
-    const k = look('lucho', l), SK = '#dba878', HA = k.hair, FR = '#20242c', long = k.style !== 'tee', suit = k.style === 'suit';
+    const k = look('lucho', l), SK = '#dba878', HA = k.hair, FR = '#20242c', swim = k.style === 'swim', long = k.style !== 'tee' && !swim, suit = k.style === 'suit';
     return humanoid({
-      s: 0.062, skin: SK, shirt: k.top, pants: k.bottom, shoes: k.shoes, hand: long ? k.top : undefined, HW: 7.4, HH: 6.4, HD: 6.4,
+      s: 0.062, skin: SK, shirt: swim ? SK : k.top, pants: swim ? SK : k.bottom, shoes: k.shoes, hand: long ? k.top : undefined, shorts: swim ? [1.7, k.bottom] : undefined, HW: 7.4, HH: 6.4, HD: 6.4,
       body(b, L, y) {
         b.push([0, y + 6.4, -0.3, 7.9, 1.3, 6.9, HA], [0, y + 2.2, -3.3, 7.9, 4.4, 0.9, HA], [3.8, y + 3.4, -0.9, 0.5, 3.1, 4.6, HA], [-3.8, y + 3.4, -0.9, 0.5, 3.1, 4.6, HA]);
         if (!coversHair(k.hat)) b.push([0.5, y + 7.6, 0.9, 6, 1.1, 4.8, HA], [1.2, y + 8.6, 1.7, 4, 0.8, 3, HA]);
@@ -185,7 +188,8 @@ const VOX = (() => {
             if (k.glasses === 'sun') b.push([sx * 1.75, y + 2.3, 3.42, 2.3, 1.75, .2, '#11151c'], [sx * 1.75 + .6, y + 3.45, 3.53, .5, .35, .05, '#6a7a92']);
           }
         }
-        b.push([0, L + 4.7, 1.55, 2.4, 0.35, 0.5, suit ? '#f4f4ee' : mixC(k.top, '#ffffff', .12)]);
+        if (swim) b.push([0, L, 0, 6.15, 1.1, 3.55, k.bottom], [.35, L + .1, 1.8, .2, .8, .08, '#f4f4ee'], [-.35, L + .1, 1.8, .2, .8, .08, '#f4f4ee'], [0, L + 1.7, 1.72, .35, .35, .05, '#c08a60']);
+        else b.push([0, L + 4.7, 1.55, 2.4, 0.35, 0.5, suit ? '#f4f4ee' : mixC(k.top, '#ffffff', .12)]);
         if (suit) { const lp = mixC(k.top, '#ffffff', .1); b.push([0, L + .5, 1.72, 1.9, 4.2, .12, '#f4f4ee'], [0, L + .8, 1.8, .7, 3.7, .12, '#c0392b'], [1.5, L + 2.4, 1.76, 1.1, 2.4, .1, lp], [-1.5, L + 2.4, 1.76, 1.1, 2.4, .1, lp]); }
         if (k.style === 'hoodie') b.push([0, y + .2, -3.95, 6.8, 3, 1.4, k.top], [0, L + .7, 1.76, 3.6, 1.6, .14, mixC(k.top, '#000000', .2)], [.7, L + 3.3, 1.8, .3, 1.4, .1, '#f4f4ee'], [-.7, L + 3.3, 1.8, .3, 1.4, .1, '#f4f4ee']);
         b.push(...hatBoxes(k.hat, y + 6.4, 8, 6.9), ...capeBoxes(k.cape, L, 5, 6, 3.4));
@@ -196,11 +200,12 @@ const VOX = (() => {
 
   // Yorka: long wavy black hair with a centre part, fair skin, winged liner, black sleeveless top, gold necklace with a small cross (look 0).
   function yorka(l) {
-    const k = look('yorka', l), SK = '#f3d2b8', HA = k.hair, HL = mixC(k.hair, '#ffffff', .1), GO = '#e8b84a', FR = '#20242c', long = k.style === 'jacket' || k.style === 'sweater', dress = k.style === 'dress';
+    const k = look('yorka', l), SK = '#f3d2b8', HA = k.hair, HL = mixC(k.hair, '#ffffff', .1), GO = '#e8b84a', FR = '#20242c', long = k.style === 'jacket' || k.style === 'sweater', dress = k.style === 'dress', bik = k.style === 'bikini';
     return humanoid({
-      s: 0.06, skin: SK, shirt: k.top, pants: dress ? SK : k.bottom, shoes: k.shoes, sleeve: long ? k.top : SK, hand: long ? k.top : undefined, TW: 5.6, AW: 1.8, TD: 3.2, HW: 7, HH: 6.4, HD: 6.2,
+      s: 0.06, skin: SK, shirt: bik ? SK : k.top, pants: dress || bik ? SK : k.bottom, shoes: k.shoes, shorts: bik ? [.7, k.bottom] : undefined, sleeve: long ? k.top : SK, hand: long ? k.top : undefined, TW: 5.6, AW: 1.8, TD: 3.2, HW: 7, HH: 6.4, HD: 6.2,
       body(b, L, y) {
-        b.push([0, L + 4.6, 0, 6.2, .6, 3.6, k.top]);
+        if (bik) b.push([0, L, 0, 5.7, .9, 3.3, k.bottom], [1.2, L + 2.6, 1.62, 2, 1.3, .2, k.top], [-1.2, L + 2.6, 1.62, 2, 1.3, .2, k.top], [0, L + 2.9, 0, 5.66, .45, 3.26, k.top], [1.75, L + 3.9, 1.6, .3, 1.1, .14, k.top], [-1.75, L + 3.9, 1.6, .3, 1.1, .14, k.top], [0, L + 1.7, 1.62, .3, .3, .05, '#e0b49a']);
+        else b.push([0, L + 4.6, 0, 6.2, .6, 3.6, k.top]);
         if (dress) b.push([0, L - 1.7, 0, 6.5, 2.3, 4, k.bottom], [0, L - .1, 0, 5.9, .5, 3.5, mixC(k.bottom, '#000000', .3)]);
         if (k.style === 'jacket') b.push([0, L + .3, 1.62, 2.2, 4.3, .1, '#f4f4ee']);
         if (k.style === 'sweater') { const dk = mixC(k.top, '#000000', .14); b.push([0, L, 0, 5.8, .6, 3.4, dk], [0, L + 4.9, 0, 3.4, .5, 3.7, dk]); }
@@ -422,6 +427,82 @@ const VOX = (() => {
             [0, y + 2.8, -1, 6, .3, 4, '#ffffff'], [.4, y + 3.1, -1.2, 5.2, 1.6, .2, '#ffffff'], [-.6, y + 3.4, -.9, 3.4, 1.3, .2, '#f2f2f2']);
         },
         arm(a, side) { if (side < 0) a.push([0, -5.6, .8, 2.6, 2.4, 2, '#ffffff']); } });
+    },
+
+    /* ----- beach troubles for Los Cabos ----- */
+    // a crab that scuttles along with its claws up
+    crab(col = '#e0533a', colD = '#b83a26', s = 0.06) {
+      const body = [[0, 2, 0, 7, 2.6, 5, col], [0, 4.6, -.3, 5.4, .8, 3.8, col], [0, 2.4, 2.55, 5.4, 1, .2, colD],
+        [2, 4.6, 2.1, .5, 1.8, .5, colD], [-2, 4.6, 2.1, .5, 1.8, .5, colD], [2, 6.2, 2.1, 1.1, 1.1, 1.1, '#ffffff'], [-2, 6.2, 2.1, 1.1, 1.1, 1.1, '#ffffff'], [2, 6.4, 2.66, .5, .6, .1, '#111111'], [-2, 6.4, 2.66, .5, .6, .1, '#111111'],
+        [4.3, 3, 2.8, 1, 1, 2.6, colD], [-4.3, 3, 2.8, 1, 1, 2.6, colD], [4.6, 2.6, 4.8, 2.4, 2.2, 2.4, col], [-4.6, 2.6, 4.8, 2.4, 2.2, 2.4, col], [4.6, 3, 6.3, .9, 1.2, .8, colD], [-4.6, 3, 6.3, .9, 1.2, .8, colD],
+        [3.9, .6, -.9, 1.4, 1.8, .6, colD], [-3.9, .6, -.9, 1.4, 1.8, .6, colD], [3.9, .6, 1, 1.4, 1.8, .6, colD], [-3.9, .6, 1, 1.4, 1.8, .6, colD], [0, 3.4, 2.62, 1.6, .3, .1, '#5a1a10']];
+      const g = quadruped(body, [[0, -2, 0, .7, 2.2, .7, colD]], 3.6, 2, 1.8, s);
+      g.H = 7.5 * s; return g;
+    },
+    // an iguana: low and long, with a spiky crest
+    iguana(s = 0.055) {
+      const A = '#6f9a4a', D = '#557a38', L = '#a9c878';
+      const body = [[0, 2, 0, 3.6, 2.4, 8, A], [0, 2.2, 5.4, 2.6, 2.4, 3.2, A], [0, 2.4, 7.4, 2, 1.8, 1.4, D], [0, 1.4, 4.6, 1.6, 1.4, 2, L],
+        [1.32, 3.6, 6.2, .1, .6, .6, '#111111'], [-1.32, 3.6, 6.2, .1, .6, .6, '#111111'], [1.34, 3.8, 6.35, .1, .25, .25, '#ffffff'], [-1.34, 3.8, 6.35, .1, .25, .25, '#ffffff'],
+        [0, 2.4, -5.6, 2.2, 1.8, 4, A], [0, 2.4, -9.2, 1.4, 1.3, 3.6, D], [0, 2.4, -12, .8, .9, 2.4, A]];
+      for (let k = 0; k < 6; k++) body.push([0, 4.4 - (k > 3 ? .5 : 0), 5.4 - k * 1.6, .4, 1 - k * .08, .7, L]);
+      const g = quadruped(body, [[0, -2, 0, 1, 2.2, 1, D], [0, -2, .5, 1.3, .4, 1.4, D]], 2.2, 2, 2.6, s);
+      g.H = 5.6 * s; return g;
+    },
+    // a golf cart that somebody "borrowed": a tourist at the wheel and the golf bags at the back
+    golfcart(s = 0.075) {
+      const g = new T.Group(), W = '#f4f4ee', R = '#2f9a5a';
+      g.add(g.body = mesh([[0, 1.6, 0, 6, 2.2, 10, W], [0, 3.8, -2, 5.6, 1.4, 4, R], [0, 5.2, -3.6, 5.6, 3.4, .8, R],
+        [2.6, 3.8, 3, .4, 6.6, .4, '#c9ccd4'], [-2.6, 3.8, 3, .4, 6.6, .4, '#c9ccd4'], [2.6, 3.8, -4.4, .4, 6.6, .4, '#c9ccd4'], [-2.6, 3.8, -4.4, .4, 6.6, .4, '#c9ccd4'],
+        [0, 10.4, -.6, 6.4, .6, 9.6, R], [0, 4.6, 3.1, 5, 4, .2, '#bfe6ff'], [0, 3.8, 2.4, .6, 2.4, .6, '#2a2d36'], [0, 6, 2.1, 2, .4, 1.2, '#2a2d36'],
+        [2, 2.4, 5.05, 1, .8, .1, '#ffe14a'], [-2, 2.4, 5.05, 1, .8, .1, '#ffe14a'], [0, 1.6, -5.6, 5, 2.4, 1.2, '#55575f'], [1.2, 3.8, -5.6, 1.4, 3.6, 1.4, '#3b6fd9'], [-1.2, 3.8, -5.6, 1.4, 3.2, 1.4, '#e0433a'], [1.2, 7.4, -5.6, .4, 1, .4, '#c9ccd4'], [-1.2, 7, -5.6, .4, 1, .4, '#c9ccd4'],
+        [0, 5.2, -.8, 3.2, 3, 2, '#ff8fb0'], [0, 8.2, -.6, 2.4, 2.2, 2.2, '#e0b48f'], [0, 9, .55, 2.4, .6, .1, '#111111'], [0, 9.9, -.6, 2.6, .5, 2.4, '#f4f0dc']], s));
+      g.wheels = [];
+      for (const [x, z] of [[3, 3.2], [-3, 3.2], [3, -3.2], [-3, -3.2]]) { const w = mesh([[0, -1.3, 0, 1, 2.6, 2.6, '#2a2d36'], [0, -.5, 0, 1.2, 1, 1, '#c9ccd4']], s); w.position.set(x * s, 1.4 * s, z * s); g.add(w); g.wheels.push(w); }
+      g.kind = 'ram'; g.H = 11 * s; return g;
+    },
+    // a jellyfish that floats along the shore
+    jelly(col = '#ff8fd0', s = 0.07) {
+      const mat = new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .72, emissive: 0x3a1030 }), g = new T.Group();
+      g.add(g.body = mesh([[0, 4.4, 0, 5.6, 2.6, 5.6, col], [0, 7, 0, 4, 1.2, 4, col], [0, 8.2, 0, 2.2, .6, 2.2, '#ffd6ef'], [0, 3.8, 0, 6.2, .6, 6.2, '#ffd6ef'],
+        [1.4, 5.6, 2.85, .6, .6, .1, '#3a1030'], [-1.4, 5.6, 2.85, .6, .6, .1, '#3a1030'], [0, 4.7, 2.85, 1.2, .3, .1, '#3a1030'],
+        [1.8, 0, 1.8, .5, 3.8, .5, col], [-1.8, .6, 1.8, .5, 3.2, .5, col], [1.8, .4, -1.8, .5, 3.4, .5, col], [-1.8, 0, -1.8, .5, 3.8, .5, col], [0, -.6, 0, .8, 4.4, .8, '#ffd6ef'], [0, 1, 2.4, .4, 2.8, .4, '#ffd6ef'], [0, .8, -2.4, .4, 3, .4, '#ffd6ef']], s, mat));
+      g.kind = 'ghost'; g.H = .65; return g;
+    },
+    // a sea lion that bounces along on its flippers
+    sealion(s = 0.09) {
+      const A = '#6b5444', D = '#4f3d30', L = '#8a7060', g = new T.Group();
+      g.add(g.body = mesh([[0, 0, -.6, 5.6, 3.6, 8, A], [0, 3.6, 1.6, 4.4, 3, 4, A], [0, 6.6, 2.8, 3.4, 2.8, 3.4, L], [0, 6.8, 4.6, 2.2, 1.6, 1.4, L], [0, 7.6, 5.35, .9, .6, .2, '#111111'],
+        [1.1, 8.4, 4.5, .6, .6, .2, '#111111'], [-1.1, 8.4, 4.5, .6, .6, .2, '#111111'], [1.3, 8.6, 4.62, .2, .2, .05, '#ffffff'], [-.9, 8.6, 4.62, .2, .2, .05, '#ffffff'], [1.6, 7, 5.3, 1.4, .15, .1, '#e9e2d2'], [-1.6, 7, 5.3, 1.4, .15, .1, '#e9e2d2'],
+        [3.4, 0, 2.4, 2.4, .6, 2, D], [-3.4, 0, 2.4, 2.4, .6, 2, D], [0, 0, -5.6, 4.4, .6, 2.4, D], [0, 1.4, -3.6, 4.6, 1.8, 2.4, A]], s));
+      g.kind = 'slime'; g.H = 9.4 * s; return g;
+    },
+    // a sandcastle on the move; when it crumbles the crabs inside run out
+    sandcastle(s = 0.1) {
+      const A = '#ead39c', B = '#dcc28a', b = [[0, 0, 0, 7, 3, 7, A], [0, 3, 0, 4.6, 2.6, 4.6, B], [0, 5.6, 0, 2.6, 1.6, 2.6, A], [0, 7.2, 0, .3, 2, .3, '#6b4a2b'], [.8, 8.4, 0, 1.4, .8, .1, '#ff3b30'],
+        [1.4, 1.4, 3.55, 1.1, 1.1, .2, '#2a2018'], [-1.4, 1.4, 3.55, 1.1, 1.1, .2, '#2a2018'], [1.6, 1.8, 3.62, .4, .4, .1, '#ffffff'], [-1.2, 1.8, 3.62, .4, .4, .1, '#ffffff'], [0, 0, 3.55, 1.6, 1, .2, '#8a6a48'],
+        [2.4, 3.2, 2.36, .8, .8, .3, '#ffd6e0'], [-2.6, .5, 3.6, .9, .6, .3, '#f4f4ee']];
+      for (const [x, z] of [[3, 3], [-3, 3], [3, -3], [-3, -3]]) b.push([x, 3, z, 1.6, 1.8, 1.6, B], [x, 4.8, z, .7, .5, .7, A]);
+      const g = new T.Group(); g.add(g.body = mesh(b, s)); g.kind = 'slime'; g.H = 9.2 * s; return g;
+    },
+    // a sunburnt tourist in a flowery shirt who throws coconuts
+    tourist(s = 0.09) {
+      const SK = '#f08a6a', SH = '#2fa8c8';
+      return humanoid({ s, skin: SK, shirt: SH, pants: SK, shoes: '#8a5a32', hand: SK, sleeve: SH, shorts: [2.2, '#e8d4a8'], L: 3.4, TH: 6.4, TW: 8.4, TD: 5.2, AW: 2.6, HW: 6.4, HH: 5.8, HD: 6,
+        body(b, L, y) {
+          b.push([2, L + 3.8, 2.65, 1.2, 1.2, .1, '#ffd23d'], [-1.8, L + 1.6, 2.65, 1.2, 1.2, .1, '#ff5fa2'], [1.2, L + .6, 2.65, 1, 1, .1, '#ffffff'], [-2.6, L + 4.4, 2.65, 1, 1, .1, '#ffd23d'], [2.8, L + 2.2, 2.65, 1, 1, .1, '#ff5fa2'],
+            [4.25, L + 3, .6, .1, 1.2, 1.2, '#ffffff'], [-4.25, L + 2, -.4, .1, 1.2, 1.2, '#ffd23d'],
+            [0, y + 2.8, 3.05, 5.6, 1.4, .25, '#111111'], [0, y + 3.3, 3.2, 1, .35, .1, '#55575f'], [0, y + 1.5, 3.2, 1, 1.1, .5, '#ffffff'], [0, y + .6, 3.05, 2.4, .5, .15, '#8a3030'],
+            [0, y + 5.6, 0, 8.4, .5, 8, '#f4f0dc'], [0, y + 5.8, 0, 6.6, 1.8, 6.2, '#f4f0dc'], [0, y + 5.8, 0, 6.7, .6, 6.3, SH],
+            [0, L + 3.4, 2.9, 1.6, 1.2, .8, '#2a2d36'], [0, L + 3.6, 3.32, .6, .6, .1, '#7dc4ff'], [.9, L + 4.6, 2.72, .2, 1.8, .1, '#2a2d36'], [-.9, L + 4.6, 2.72, .2, 1.8, .1, '#2a2d36']);
+        },
+        arm(a, side) { if (side < 0) a.push([0, -8.4, .6, 2.6, 2.6, 2.6, '#6b4a2b'], [.4, -6.2, .6, 1, .6, 1, '#5a3d22']); } });
+    },
+    // the big wave of the swell
+    wave(s = 0.1) {
+      const A = '#2fa8d8', L = '#7fd8f0', F = '#ffffff', b = [[0, 0, 0, 10, 3, 6, A], [0, 3, -.6, 9.4, 3, 4.6, A], [0, 6, -.2, 8.6, 2.4, 3.6, L], [0, 8.4, .8, 8, 1.6, 3.2, L], [0, 9.4, 2.4, 7.4, 1.4, 2, F], [0, 8.6, 3.6, 6.8, 1, 1.4, F], [0, 0, 3.4, 10.4, 1, 1.4, F],
+        [2.2, 5, 1.85, 1.4, 1.6, .2, '#ffffff'], [-2.2, 5, 1.85, 1.4, 1.6, .2, '#ffffff'], [2.2, 5.2, 1.95, .7, .9, .1, '#0e3a5a'], [-2.2, 5.2, 1.95, .7, .9, .1, '#0e3a5a'], [0, 3.6, 2.35, 3, .5, .2, '#0e3a5a']];
+      const g = new T.Group(); g.add(g.body = mesh(b, s)); g.kind = 'slime'; g.H = 11 * s; return g;
     }
   };
 

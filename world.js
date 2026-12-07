@@ -111,6 +111,103 @@
       [0, 7, 0, 2.6, .4, 2.6, '#ffffff'], [.4, 7.4, .2, 1.8, .3, 1.6, '#f4f4ee'], [-.5, 7.4, -.4, 1.4, .6, .2, '#ffffff'], [.2, 6.1, 1.62, 1.2, .9, .05, '#ffffff'], [2, 0, 1.5, 1.8, .05, 2.4, '#ffffff'], [-1.6, 0, 2.4, 2, .05, 1.6, '#f4f4ee'], [.6, 0, 3, 1.6, .05, 1.8, '#ffffff']]
   };
 
+  /* ----- beach things for Los Cabos: voxel units of 1/10 tile, the front looks to +z ----- */
+  const BCH = {
+    // a coconut palm; its trunk bends toward +x (turn it with rot)
+    palm(n = 7) {
+      const b = [], L = '#3fae4a', LD = '#2f8f3c', LL = '#5cc85a';
+      for (let k = 0; k < n; k++) b.push([k * k * .045, k * 1.15, 0, 1.2 - k * .04, 1.2, 1.2 - k * .04, k & 1 ? '#8a6a48' : '#9c7c56']);
+      const tx = (n - 1) * (n - 1) * .045, ty = n * 1.15;
+      b.push([tx, ty - .4, 0, 1.8, 1, 1.8, LD], [tx, ty + .5, 0, 1.1, .5, 1.1, LL]);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) b.push([tx + dx * 2.4, ty + .1, dz * 2.4, dx ? 3.6 : 1.3, .5, dz ? 3.6 : 1.3, L], [tx + dx * 4.8, ty - .6, dz * 4.8, dx ? 2.2 : 1.1, .5, dz ? 2.2 : 1.1, LD], [tx + dx * 6, ty - 1.5, dz * 6, dx ? 1 : .9, .6, dz ? 1 : .9, LD]);
+      for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) b.push([tx + dx * 1.8, ty + .3, dz * 1.8, 2, .5, 2, LL], [tx + dx * 3.3, ty - .5, dz * 3.3, 1.6, .5, 1.6, L]);
+      b.push([tx + .7, ty - 1, .6, .9, .9, .9, '#6b4a2b'], [tx - .6, ty - 1.1, -.3, .9, .9, .9, '#5a3d22'], [tx + .1, ty - 1.2, -.8, .8, .8, .8, '#6b4a2b']);
+      return b;
+    },
+    // the tall columnar cactus of Baja California
+    cardon(h = 0) {
+      const G = '#4f8a4a', L = '#64a05a';
+      return [[0, 0, 0, 1.6, 8 + h, 1.6, G], [0, 0, .82, .35, 8 + h, .1, L], [0, 0, -.82, .35, 8 + h, .1, L], [0, 8 + h, 0, 1.2, .5, 1.2, L],
+        [1.6, 3, 0, 1.8, 1.1, 1.1, G], [2.2, 3, 0, 1.1, 4.4 + h * .5, 1.1, G], [2.2, 7.4 + h * .5, 0, .8, .4, .8, L], [-1.6, 4.4, 0, 1.8, 1.1, 1.1, G], [-2.2, 4.4, 0, 1.1, 3.2, 1.1, G], [-2.2, 7.6, 0, .8, .4, .8, L]];
+    },
+    agave: () => { const A = '#6aa89a', D = '#4f8a7a'; return [[0, 0, 0, 1.4, 1.4, 1.4, D], [1.3, 0, 0, 1.6, .9, .6, A], [-1.3, 0, 0, 1.6, .9, .6, A], [0, 0, 1.3, .6, .9, 1.6, A], [0, 0, -1.3, .6, .9, 1.6, A], [1.6, .8, 0, .5, 1, .5, A], [-1.6, .8, 0, .5, 1, .5, A], [0, .8, 1.6, .5, 1, .5, A], [0, .8, -1.6, .5, 1, .5, A], [0, 1.4, 0, .6, 1.6, .6, A]]; },
+    bougain: () => [[0, 0, 0, 3.6, 2.4, 3.6, '#3f8f3a'], [.5, 1.4, .3, 2.8, 1.6, 2.8, '#e0389a'], [-.9, 2, -.5, 1.8, 1.2, 1.8, '#ff5fb0'], [.9, 2.6, -.8, 1.2, .8, 1.2, '#c92a86']],
+    mangrove: () => [[0, 0, 0, .5, 1.4, .5, '#6b5a3a'], [1, 0, .6, .4, 1.2, .4, '#6b5a3a'], [-.8, 0, -.6, .4, 1.2, .4, '#6b5a3a'], [0, 1.2, 0, 3.4, 1.6, 3.2, '#2f7a3a'], [.4, 2.6, -.2, 2.2, 1, 2.2, '#3f8f45']],
+    grass: () => [[0, 0, 0, .3, 1.4, .3, '#9ab85a'], [.5, 0, .3, .3, 1, .3, '#b9c86a'], [-.4, 0, -.2, .3, 1.2, .3, '#8aa84a']],
+    granite: () => [[0, 0, 0, 5, 3, 4, '#c8bca4'], [1, 3, .2, 3, 1.4, 2.2, '#d8cdb6'], [-2.4, 0, 2, 2.2, 1.6, 2, '#a89c84']],
+    umbrella: (c1, c2) => [[0, 0, 0, .3, 4.6, .3, '#f4f4ee'], [0, 4.4, 0, 5.4, .5, 5.4, c1], [0, 4.4, 0, 5.5, .5, 1.4, c2], [0, 4.4, 0, 1.4, .5, 5.5, c2], [0, 4.9, 0, 3.6, .5, 3.6, c1], [0, 5.4, 0, 1.6, .5, 1.6, c2], [0, 5.9, 0, .4, .4, .4, '#f4f4ee']],
+    // a sun lounger: the back rest is on -z, so whoever lies on it looks to +z
+    lounger: col => [[-.8, 0, -1.8, .3, .8, .3, '#c9ccd4'], [.8, 0, -1.8, .3, .8, .3, '#c9ccd4'], [-.8, 0, 1.8, .3, .8, .3, '#c9ccd4'], [.8, 0, 1.8, .3, .8, .3, '#c9ccd4'], [0, .8, .4, 2.2, .3, 4.4, col], [0, 1.1, -2.1, 2.2, .9, .9, col], [0, 1.8, -2.6, 2.2, .9, .6, col], [0, 1.1, 1.2, 1.6, .2, 1.6, '#ffffff']],
+    towel: (a, b) => [[0, 0, 0, 2.4, .1, 4.2, a], [0, 0, -1, 2.45, .12, .7, b], [0, 0, 1, 2.45, .12, .7, b]],
+    palapa: () => [[0, 0, 0, .7, 5.2, .7, '#8a6a48'], [0, 4.6, 0, 7.4, .5, 7.4, '#d9b06a'], [0, 5.1, 0, 6.2, .7, 6.2, '#c9a05a'], [0, 5.8, 0, 4.6, .7, 4.6, '#b88a45'], [0, 6.5, 0, 3, .7, 3, '#c9a05a'], [0, 7.2, 0, 1.4, .6, 1.4, '#a87a3a']],
+    sandcastle: () => { const A = '#ead39c', B = '#dcc28a', b = [[0, 0, 0, 5, 1.6, 5, A], [0, 1.6, 0, 3, 1.8, 3, B], [0, 3.4, 0, .25, 1.6, .25, '#6b4a2b'], [.7, 4.3, 0, 1.2, .7, .1, '#ff3b30'], [0, 0, 2.55, 1, 1.1, .1, '#8a6a48'], [3.4, 0, 1.6, 1.4, 1.4, 1.4, '#3b6fd9'], [3.4, 1.4, 1.6, 1.5, .2, .2, '#3b6fd9'], [-3.1, 0, 2.2, 1.4, .2, .5, '#ffd23d']]; for (const [x, z] of [[2, 2], [-2, 2], [2, -2], [-2, -2]]) b.push([x, 1.6, z, 1.2, 1.3, 1.2, B], [x, 2.9, z, .5, .4, .5, A]); return b; },
+    volley: () => [[-5.2, 0, 0, .35, 5.6, .35, '#f4f4ee'], [5.2, 0, 0, .35, 5.6, .35, '#f4f4ee'], [0, 3.8, 0, 10.4, 1.6, .08, '#f4f4ee'], [0, 5.3, 0, 10.4, .25, .12, '#2a2d36'], [2.6, .5, 2.4, 1.1, 1.1, 1.1, '#ffd23d'], [2.6, .8, 2.95, .5, .5, .1, '#3b6fd9']],
+    surf: col => [[0, 0, 0, 1.6, 6.4, .4, col], [0, 6.4, 0, 1, .8, .4, col], [0, 0, .22, .3, 6.6, .05, '#ffffff']],
+    lifeguard: () => [[-1.5, 0, -1.5, .4, 4.2, .4, '#f4f4ee'], [1.5, 0, -1.5, .4, 4.2, .4, '#f4f4ee'], [-1.5, 0, 1.5, .4, 4.2, .4, '#f4f4ee'], [1.5, 0, 1.5, .4, 4.2, .4, '#f4f4ee'], [0, 4.2, .4, 4.4, .4, 5.2, '#f4f4ee'], [0, 4.6, -.6, 3.6, 2.8, 3.2, '#e0433a'],
+      [0, 7.4, -.6, 4.4, .5, 4.2, '#f4f4ee'], [0, 5.4, 1.01, 2.4, 1.2, .1, '#7dc4ff'], [.6, 0, 3.2, .3, 4.4, .3, '#f4f4ee'], [-.6, 0, 3.2, .3, 4.4, .3, '#f4f4ee'], [0, 7.9, -.6, .2, 2.4, .2, '#f4f4ee'], [.7, 9.6, -.6, 1.2, .8, .1, '#e0433a'], [-1.9, 4.8, 1.2, .3, 1.6, 1.6, '#ff8a3d']],
+    kayak: col => [[0, 0, 0, 1.4, .6, 6.4, col], [0, 0, 3.4, .9, .5, .8, col], [0, 0, -3.4, .9, .5, .8, col], [0, .6, .3, .9, .1, 1.6, '#2a2d36'], [1.2, .4, 0, .2, .2, 4.8, '#c9ccd4']],
+    // boats float on the water: the bow looks to +z
+    lancha: (col = '#3b6fd9') => [[0, 0, 0, 3.6, 1.2, 8, '#f4f4ee'], [0, 0, 4.5, 2.2, 1.2, 1.2, '#f4f4ee'], [0, .8, 0, 3.7, .4, 8.1, col], [0, 1.2, -.6, 3, .2, 6.4, '#c9a46a'], [0, 1.4, .6, 2.8, 1.4, .2, '#9fdcff'], [0, 1.2, -1.6, 2.6, .9, 1.4, col], [0, .2, -4.4, 1, 1.8, .8, '#2a2d36']],
+    yacht: () => [[0, 0, 0, 4.4, 1.6, 12, '#f4f4ee'], [0, 0, 6.8, 2.6, 1.6, 1.8, '#f4f4ee'], [0, 1.2, 0, 4.5, .3, 12.1, '#1f2a52'], [0, 1.6, -1, 3.6, 1.8, 6, '#f4f4ee'], [0, 2.1, .2, 3.7, .7, 4, '#2a3a55'], [0, 3.4, -1.6, 2.6, 1.4, 3.4, '#f4f4ee'], [0, 3.8, -.8, 2.7, .5, 1.8, '#2a3a55'], [0, 4.8, -2, .2, 2.4, .2, '#c9ccd4']],
+    sealion: () => [[0, 0, -.5, 3, 1.4, 5, '#5a4636'], [0, 1.4, 1.2, 2.2, 1.6, 2.2, '#5a4636'], [0, 3, 2, 1.6, 1.3, 1.8, '#6e5846'], [.5, 3.5, 2.95, .3, .3, .1, '#111111'], [-.5, 3.5, 2.95, .3, .3, .1, '#111111'], [0, 3.1, 2.95, .6, .4, .1, '#2a2018'], [1.7, 0, 1.6, 1.2, .3, 1.1, '#3f3026'], [-1.7, 0, 1.6, 1.2, .3, 1.1, '#3f3026'], [0, 0, -3.4, 2.2, .3, 1.4, '#3f3026']],
+    heron: () => [[-.4, 0, 0, .25, 3, .25, '#e8b84a'], [.4, 0, 0, .25, 3, .25, '#e8b84a'], [0, 3, 0, 1.8, 1.8, 3.4, '#ffffff'], [0, 3.4, -2, 1.2, .8, 1.6, '#e9edf2'], [0, 4.6, 1.5, .6, 2.8, .6, '#ffffff'], [0, 7.2, 1.9, 1, 1, 1.6, '#ffffff'], [0, 7.4, 3.3, .3, .3, 1.8, '#f5c518'], [.45, 7.7, 2.3, .1, .3, .3, '#111111'], [-.45, 7.7, 2.3, .1, .3, .3, '#111111']],
+    // a little shop of the marina street with a flat roof and an awning
+    shop: (wall, trim, awn) => [[0, 0, 0, 9, 7, 8, wall], [0, 7, 0, 9.4, .7, 8.4, trim], [0, 0, 4.05, 2.2, 4.4, .1, '#6b4a2b'], [-2.9, 3, 4.05, 1.8, 1.8, .1, '#2a3a4a'], [2.9, 3, 4.05, 1.8, 1.8, .1, '#2a3a4a'], [0, 4.8, 4.7, 8.6, .4, 1.6, awn], [0, 4.4, 5.45, 8.6, .5, .2, trim], [0, 5.8, 4.1, 5, 1, .1, '#f4f4ee'],
+      [-3.4, 7.7, 4.25, .9, .7, .05, '#ff5fa2'], [-1.7, 7.7, 4.25, .9, .7, .05, '#ffd23d'], [0, 7.7, 4.25, .9, .7, .05, '#4f8dff'], [1.7, 7.7, 4.25, .9, .7, .05, '#5fd24a'], [3.4, 7.7, 4.25, .9, .7, .05, '#ff8a3d']],
+    // the fish taco stand
+    stand: col => [[0, 0, 0, 6, 3, 3.4, '#f4f4ee'], [0, .4, 1.72, 6, 1, .1, col], [-2.4, 3, -.8, .3, 3.6, .3, '#c9ccd4'], [2.4, 3, -.8, .3, 3.6, .3, '#c9ccd4'], [0, 6.6, -.4, 7, .4, 4.4, col], [0, 7, -.4, 6, .3, 3.6, '#f4f4ee'], [-1.6, 3, 0, 1.4, .8, 1.4, '#c0392b'], [.6, 3, .2, 1, 1, 1, '#ffd23d'], [1.8, 3, -.3, 1.2, .6, 1, '#5fd24a'], [-2.6, 0, 2.2, 1.4, 1.4, 1.4, '#3b6fd9']],
+    // the timeshare booth: brochures, a free breakfast and a very big smile
+    kiosk: () => [[0, 0, 0, 5, 3.6, 3.6, '#3b6fd9'], [0, 3.6, 0, 5.2, .3, 3.8, '#f4f4ee'], [-2.2, 3.9, -1, .3, 3, .3, '#f4f4ee'], [2.2, 3.9, -1, .3, 3, .3, '#f4f4ee'], [0, 6.9, -.4, 6, .5, 4.6, '#ffd23d'], [0, 1, 1.85, 4, 1.6, .1, '#ffffff'], [-1.4, 3.9, .6, 1, 1.4, .8, '#f4f4ee'], [1.2, 3.9, .8, 1.6, .2, 1.1, '#ffffff'], [1.2, 4.1, .8, .5, .3, .5, '#8a5a32']],
+    coco: () => [[0, 1.2, 0, 5, 2.4, 3, '#2f9a5a'], [2, 0, 1.2, .6, 1.6, 1.6, '#2a2d36'], [-2, 0, 1.2, .6, 1.6, 1.6, '#2a2d36'], [-1.4, 3.6, .6, 1.1, 1.1, 1.1, '#5f8a3a'], [0, 3.6, .6, 1.1, 1.1, 1.1, '#6aa84a'], [1.4, 3.6, .6, 1.1, 1.1, 1.1, '#5f8a3a'], [-.7, 3.6, -.6, 1.1, 1.1, 1.1, '#6aa84a'], [.7, 3.6, -.6, 1.1, 1.1, 1.1, '#5f8a3a'], [0, 4.7, 0, 1, 1, 1, '#6aa84a'], [0, 3.6, -1.3, .3, 3.6, .3, '#c9ccd4'], [0, 7.2, -.6, 6, .4, 4.4, '#ff8a3d'], [0, 7.6, -.6, 4.4, .3, 3, '#ffffff']],
+    lighthouse: () => [[0, 0, 0, 3.4, 1, 3.4, '#e9e2d2'], [0, 1, 0, 2.4, 10, 2.4, '#f4f4ee'], [0, 3, 0, 2.55, 1.5, 2.55, '#d9483b'], [0, 7, 0, 2.55, 1.5, 2.55, '#d9483b'], [0, 11, 0, 3.2, .6, 3.2, '#2a2d36'], [0, 11.6, 0, 2.2, 2, 2.2, '#fff3b0'], [0, 13.6, 0, 2.8, .6, 2.8, '#d9483b'], [0, 14.2, 0, 1.4, 1, 1.4, '#d9483b'], [0, 1, 1.25, .9, 1.8, .1, '#6b4a2b'], [0, 5.4, 1.25, .7, .9, .1, '#2a3a4a'], [1.25, 8.6, 0, .1, .9, .7, '#2a3a4a']],
+    // El Arco, the granite arch at Land's End: the sea passes under it (put it at the water line)
+    arch: () => {
+      const A = '#cbbfa8', B = '#b9ab92', D = '#a1937a', E = '#8c7f68';
+      return [
+        // the big rock on the right, with the arch leaning on it
+        [3.6, 0, 0, 4, 12, 5.6, A], [3.4, 12, .2, 3.2, 3, 4.8, B], [3.8, 15, .4, 2, 2.2, 3.2, A], [4, 17.2, .6, 1, 1, 1.6, B],
+        // the thin leg on the left
+        [-3.8, 0, .2, 2.6, 9, 4.2, B], [-3.6, 9, .2, 2.2, 1.4, 3.8, A],
+        // the bridge over the opening, rounded inside
+        [-.5, 8, .1, 5.2, 2.6, 4.2, A], [-.8, 10.6, .1, 3.6, 1.2, 3.6, B], [-2.1, 7, .1, .8, 1, 4.2, A], [1.2, 7, .1, .8, 1, 4.2, A],
+        // cracks and ledges
+        [5.65, 1, 0, .1, 8, 3, E], [-5.15, .5, .2, .1, 6, 2.6, E], [3.4, 4, 2.85, 2.4, .3, .1, E], [-3.8, 5, 2.35, 1.4, .3, .1, E], [2.6, 13, 2.65, 1.2, .3, .1, E],
+        // rocks at the waterline and the spire beside it
+        [6.6, 0, 1.6, 2.4, 2, 2.6, D], [-5.8, 0, 1.8, 2, 1.4, 2, D], [8.6, 0, -.6, 1.8, 8, 1.8, A], [8.6, 8, -.6, 1.2, 2, 1.2, B],
+        // what the seabirds leave on the ledges
+        [4, 18.2, .8, .6, .3, .6, '#ffffff'], [3.2, 15, 2.3, .5, .3, .5, '#ffffff'], [-3.6, 10.4, 1.4, .5, .3, .5, '#ffffff']];
+    },
+    // the all-inclusive hotel: terraces that step back from the sea (+z) and a palapa over the lobby on -x, where the boardwalk ends
+    hotel() {
+      const CR = '#f4ead8', CD = '#e3d4b8', TC = '#c96a3e', GL = '#5f8fbf', GD = '#3f6f9f', WH = '#ffffff', b = [];
+      const lv = [[-20, 24, -22, 18, 0, 11], [-18, 22, -22, 12, 11, 19], [-16, 20, -22, 6, 19, 27], [-13, 17, -22, 0, 27, 35]];
+      lv.forEach(([x0, x1, z0, z1, y0, y1], k) => {
+        const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        b.push([cx, y0, cz, x1 - x0, y1 - y0 - 1, z1 - z0, CR], [cx, y1 - 1, cz, x1 - x0 + .6, 1, z1 - z0 + .6, TC]);
+        if (!k) for (const x of [-14, -4, 6, 16]) b.push([x, 0, z1 + .05, 5, 6, .1, GD], [x, 6, z1 + .1, 5.6, .5, .2, WH], [x - 2.6, 0, z1 + .1, .5, 6, .2, WH], [x + 2.6, 0, z1 + .1, .5, 6, .2, WH]);
+        else {
+          for (let x = x0 + 4; x <= x1 - 3; x += 5) b.push([x, y0 + 1.8, z1 + .05, 3.6, 4.4, .1, GL], [x, y0 + .9, z1 + 1, 4.4, .4, 2, CD], [x, y0 + 1.3, z1 + 1.9, 4.4, 1.4, .2, WH], [x + 2.15, y0 + 1.3, z1 + 1, .15, 1.4, 1.8, WH]);
+          const pz = lv[k - 1][3] - 1.2;     // flower boxes along the front of the terrace below
+          for (let x = x0 + 3; x <= x1 - 3; x += 7) b.push([x, y0, pz, 2.4, 1, 1.4, '#3fae4a'], [x + .5, y0 + 1, pz, 1, .6, .9, k & 1 ? '#ff5fa2' : '#ffd23d']);
+        }
+        for (let z = z0 + 4; z <= z1 - 3; z += 5) if (k || Math.abs(z) > 7) b.push([x0 - .05, y0 + 2, z, .1, 4.2, 3.4, GL]);
+      });
+      // the roof, with a little palapa and the posts of the big sign
+      b.push([2, 35, -12, 22, 1.6, 14, CD], [2, 36.6, -12, 22.6, .6, 14.6, TC], [10, 37.2, -16, 2.6, 2.4, 2.6, '#c9ccd4'], [-12, 35, -2.6, .6, 6, .6, '#2a2d36'], [16, 35, -2.6, .6, 6, .6, '#2a2d36'],
+        [-6, 37.2, -14, .5, 3.6, .5, '#8a6a48'], [-6, 40.8, -14, 5.6, .6, 5.6, '#d9b06a'], [-6, 41.4, -14, 3.6, .6, 3.6, '#c9a05a'], [-6, 42, -14, 1.6, .5, 1.6, '#a87a3a']);
+      // the lobby door and the palapa over it; the potted plant next to the door is where the Wi-Fi works
+      b.push([-20.1, 0, 0, .3, 7.6, 7.2, GD], [-20.2, 7.6, 0, .5, .8, 8.4, TC], [-20.2, 0, -3.9, .5, 7.6, .6, WH], [-20.2, 0, 3.9, .5, 7.6, .6, WH],
+        [-25.5, 0, -5.2, .7, 12.5, .7, '#8a6a48'], [-25.5, 0, 5.2, .7, 12.5, .7, '#8a6a48'],
+        [-23, 12.5, 0, 9.4, 1, 14, '#d9b06a'], [-23, 13.5, 0, 7.6, 1, 11.6, '#c9a05a'], [-23, 14.5, 0, 5.8, 1, 9.2, '#b88a45'], [-23, 15.5, 0, 3.8, 1, 6.4, '#c9a05a'], [-23, 16.5, 0, 1.6, .8, 3, '#a87a3a'],
+        [-21.6, 0, -6.4, 1.6, 2.2, 1.6, CD], [-21.6, 2.2, -6.4, 2.4, 3, 2.4, '#3fae4a'], [-21.6, 5.2, -6.4, 1.4, 1, 1.4, '#5cc85a'], [-21.6, 0, 6.4, 1.6, 2.2, 1.6, CD], [-21.6, 2.2, 6.4, 2.4, 2.4, 2.4, '#3fae4a']);
+      return b;
+    }
+  };
+  // Los Cabos: the first and the last row of sea in each column, and the cells of the hotel pool
+  const SHORE = x => x <= 4 ? 19 : x === 5 ? 20 : noise(x * .37 + 5, 3.3) > .55 ? 22 : 21;
+  const SEA = x => x <= 0 ? 20 : x === 1 ? 21 : x <= 3 ? 22 : x <= 31 ? 23 : x <= 33 ? 22 : 21;
+  const POOL = (x, z) => (z === 16 && x >= 30 && x <= 33) || (z === 17 && x >= 29 && x <= 33) || (z === 18 && x >= 29 && x <= 32);
+
   const MAPS = G.MAPS = {
     /* ================= Valle Verde ================= */
     valle: {
@@ -177,49 +274,217 @@
       }
     },
 
-    /* ================= El Desfiladero: one long mountain road ================= */
-    desfiladero: {
-      name: 'El Desfiladero', tag: 'Camino largo', stars: 2, desc: 'Un solo camino entre montañas nevadas. Todos los enemigos llegan juntos.',
-      sky: ['#8db9e6', '#f2f8fd'], sun: [0xf4f8ff, 2.4], hemi: [0xf2f8ff, 0x8a93a6, 1.7], cloud: 0xffffff, seed: 23,
-      goal: { x: 31, z: 12.5 }, homes: { N: [26.5, 10.6], S: [26.5, 14.5] }, halfNames: ['oeste', 'este'], laneNames: {},
-      half: cx => cx < 18 ? 'N' : 'S', force: [[0, 0, 4, 5], [28, 0, 33, 8]], fit: [[10, 4.5, 0], [11.5, 4, 12.5], [10, 3.6, 22]],
+    /* ================= Los Cabos: one long boardwalk from the marina to the all-inclusive hotel ================= */
+    cabos: {
+      name: 'Los Cabos', tag: 'Camino largo', stars: 2, isNew: 1,
+      desc: 'Un solo camino por la playa de Cabo San Lucas, del muelle hasta el hotel todo incluido. Cada oleada trae su propio día de playa.',
+      sky: ['#3fa9f5', '#c8f0ff'], sun: [0xfff1d6, 2.6], hemi: [0xeaf6ff, 0xc9a774, 1.6], cloud: 0xffffff, seed: 23, land: { pow: 5, noise: .1 },
+      goal: { x: 31, z: 12.5 }, goalH: 4.4, homes: { N: [26.5, 10.6], S: [26.5, 14.5] }, halfNames: ['oeste', 'este'], laneNames: {},
+      half: cx => cx < 18 ? 'N' : 'S', force: [[28, 0, 33, 8]], fit: [[10, 3.6, 0], [11.5, 4.2, 12.5], [2.4, 2.8, 21.3], [34.5, 3.6, 7.5]],
       paths: { N: [[1.2, 2.5], [31.5, 2.5], [31.5, 7.5], [4.5, 7.5], [4.5, 17.5], [22.5, 17.5], [22.5, 12.5], [28.9, 12.5]] },
-      liquid: { type: 'water', opacity: .92, col: ['#a8dcf5', '#bfe8fb'], cells() { const o = []; for (let z = 10; z <= 14; z++) for (let x = 17; x <= 20; x++) if (!((z === 10 || z === 14) && (x === 17 || x === 20))) o.push([x, z]); for (let z = 15; z < H; z++) o.push([17, z], [18, z]); return o; } },
-      falls: [{ x: 18, w: 2 }],
-      swap: { s: 'is', w: ['sw', 'ca'], b: 'ea', t: 'ye', B: 'PB', T: 'YK', K: 'PK', R: 'YR' }, tune: { hp: 1.15, fly: .65 },
-      col: {
-        path: ['#beb7a8', '#c9c2b4'], bed: '#9fb4c4', dirt: ['#72624f', '#7a6a5c'], dirtRock: '#7e8492', stone: STONE, plaza: '#b9b3a8',
-        rock: (h, a, x, z) => h >= 5 || (h >= 3 && hash(x, z) > .5) ? (a ? '#f6f9fc' : '#e9f0f7') : a ? '#9aa0ad' : '#8e94a2',
-        grass(x, z, i, a) { if (noise(x * .3 + 4, z * .3 + 8) > .52) return a ? '#f4f8fc' : '#e8eff7'; const v = ((noise(x * .5 + 9, z * .5 + 3) - .5) * 20) | 0; return `rgb(${(a ? 106 : 98) + v},${(a ? 170 : 160) + v},${(a ? 96 : 88) + v})`; }
-      },
-      build() {
-        cave(2, '#8e94a2', '#9aa0ad');
-        for (let x = 0; x < W; x++) for (const z of [0, 1]) { const i = I(x, z); if (kind[i] !== K.GRASS || (z === 1 && [8, 9, 16, 17, 24, 25].includes(x))) continue; hgt[i] = Math.max(hgt[i], z ? 2 + ((hash(x, 3) * 3) | 0) : 5 + ((hash(x, 7) * 4) | 0)); rocky[i] = 1; }
-        for (let z = 5; z < H; z++) for (let x = 0; x <= 2; x++) { const i = I(x, z); if (kind[i] === K.GRASS && !P1(x, z)) { hgt[i] = 5 - x + ((hash(x, z) * 3) | 0); rocky[i] = 1; } }
-        bumps([[3.5, 22.3, 3.2, 6], [10, 22.6, 3.6, 7], [20.5, 22.8, 2.8, 6], [14.5, 22, 2, 4], [34, 19.5, 2.2, 5], [34.2, 8.5, 1.8, 4]], (x, z) => !P1(x, z) && !L1(x, z), 1);
-        bumps([[11.5, 12.5, 5.4, 7]], (x, z) => x <= 16 && !P1(x, z) && !L1(x, z), 1);
-        bumps([[10, 5, 1.7, 3], [19, 5, 1.9, 3], [23.5, 5, 1.6, 3]], (x, z) => !L1(x, z), 1);
-        const PAL = { [C.stL]: '#cfc8bb', [C.st]: '#aba294', [C.stD]: '#877e72', [C.blue]: '#8f3030', [C.blueD]: '#6e2222', [C.navy]: '#3a2a1c' };
-        VOX.put(S, re(M.castle(), PAL), 31, 0, 12.5, 0.25, 0);
-        const chalet = () => re(M.house('#f4f8fc', '#dfe8f0'), { [C.wall]: '#9a6a3c', [C.wallD]: '#74491f' });
-        [[26.5, 16.5, 0], [29.5, 17.4, 3], [32.4, 16.6, 0], [28.4, 20.3, 2], [31.5, 20.4, 0], [27.5, 5.2, 0], [7.5, 4.6, 3]].forEach(([x, z, r]) => deco(chalet(), x, z, .12, r, 2));
-        const snowman = [[0, 0, 0, 3, 2.6, 3, '#ffffff'], [0, 2.6, 0, 2.4, 2, 2.4, '#ffffff'], [0, 4.6, 0, 1.8, 1.6, 1.8, '#ffffff'], [0, 5.2, .95, .4, .4, .7, '#ff8a3d'], [.4, 5.7, .92, .3, .3, .1, '#111111'], [-.4, 5.7, .92, .3, .3, .1, '#111111'], [0, 6.2, 0, 1.4, 1.2, 1.4, '#222222'], [0, 4.4, 0, 2, .4, 2, C.red]];
-        deco(snowman, 30.5, 18.9, .1, 0, 1); deco(snowman, 29.5, 5.5, .1, 3, 1);
-        for (const [x, z] of [[18.4, 11.3], [19.3, 12.8], [17.8, 13.2], [19.6, 11.2]]) S.push([x, -.17, z, .5, .04, .4, '#ffffff']);
-        const snowPine = h => re(M.pine(h), { [C.pineL]: '#f2f6fa', [C.pine]: '#2a6a4a' });
-        for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
-          const i = I(x, z); if (kind[i] !== K.GRASS || block[i] || hgt[i]) continue;
-          const np = P1(x, z), r = R(), jx = x + .5 + (R() - .5) * .3, jz = z + .5 + (R() - .5) * .3, p = np ? .04 : noise(x * .24 + 3, z * .24 + 7) > .5 ? .42 : .1;
-          if (r < p) deco(R() < .6 ? snowPine((R() * 3) | 0) : M.pine((R() * 3) | 0), jx, jz, .105 + R() * .035, 0, 2);
-          else if (r < p + .03 && !np) deco(M.rock(), jx, jz, .09 + R() * .04, (R() * 4) | 0, 2);
-          else if (r < p + .09) S.push([jx, 0, jz, .34, .1, .3, '#ffffff'], [jx + .05, .1, jz, .2, .07, .18, '#f1f6fb']);
-          else if (r < p + .14) deco(M.flower('#ffffff'), x + .2 + R() * .6, z + .2 + R() * .6, .055, 0, 0);
+      liquid: {
+        type: 'water', opacity: .86,
+        cells() {
+          const o = [];
+          for (let z = 0; z <= 5; z++) for (let x = 0; x <= 3; x++) if (!(x === 3 && (z === 0 || z === 5))) o.push([x, z]);   // the marina
+          for (let z = 10; z <= 14; z++) for (let x = 17; x <= 20; x++) if (!((z === 10 || z === 14) && (x === 17 || x === 20))) o.push([x, z]);   // the estuary
+          for (let z = 15; z < H; z++) o.push([17, z], [18, z]);   // and its creek down to the sea
+          for (let z = 16; z <= 18; z++) for (let x = 29; x <= 33; x++) if (POOL(x, z)) o.push([x, z]);
+          for (let x = 0; x < W; x++) for (let z = SHORE(x); z <= SEA(x); z++) o.push([x, z]);
+          return o;
+        },
+        col(x, z, a) {
+          if (POOL(x, z)) return a ? '#5fd8f2' : '#6fe0f6';
+          if (x <= 3 && z <= 5) return a ? '#2f9fc4' : '#36a8cc';
+          if (x >= 17 && x <= 20 && z < SHORE(x)) return a ? '#4fb8a0' : '#59c0a8';
+          const d = z - SHORE(x);
+          return d <= 0 ? (a ? '#6fe3e6' : '#7aeaea') : d === 1 ? (a ? '#3cc8e0' : '#46d0e6') : (a ? '#1fa4d6' : '#28acdc');
         }
       },
-      extras(grp, anim) { // gentle snowfall
-        const n = 220, pos = new Float32Array(n * 3), sp = []; for (let i = 0; i < n; i++) { pos[i * 3] = hash(i, 1) * 44 - 4; pos[i * 3 + 1] = hash(i, 2) * 12; pos[i * 3 + 2] = hash(i, 3) * 30 - 3; sp.push(.8 + hash(i, 4) * 1.2); }
-        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); const pts = new T.Points(geo, new T.PointsMaterial({ color: 0xffffff, size: .16, transparent: true, opacity: .9 })); pts.frustumCulled = false; grp.add(pts);
-        anim.push((t, dt) => { for (let i = 0; i < n; i++) { pos[i * 3 + 1] -= sp[i] * dt; pos[i * 3] += Math.sin(t + i) * dt * .3; if (pos[i * 3 + 1] < -1) pos[i * 3 + 1] = 12; } geo.attributes.position.needsUpdate = true; });
+      // each wave brings its own beach day; the timeshare talks steal towers for a while and the guests leave a review
+      market: 'beach', beach: 1,                         // beach: the heroes wear their beach looks here
+      meeting: { every: 26, n: 2, t: 6, msg: n => '¡Plática de tiempo compartido! ' + (n === 1 ? 'Una torre se fue' : n + ' torres se fueron') + ' por el desayuno gratis. (Solo son 90 minutos…)', cancel: 'las sacó de la plática' },
+      review: { name: 'Reseña de los huéspedes', lv: ['★★★★★', '★★★★', '★★'] },
+      swap: { s: 'cg', g: ['ig', 'tc'], w: ['gc', 'mz'], o: 'lm', b: ['gv', 'pl'], h: 'dj', S: 'sc', t: 'tu', B: 'OP', T: 'TS', K: 'OX', R: 'TX' }, tune: { hp: 1.15, fly: .65 },
+      col: {
+        path: ['#b98a55', '#c49a62'], bed: (x, z) => POOL(x, z) ? '#e4f3f8' : z >= SHORE(x) ? '#e6cf94' : '#b5a06a',
+        dirt: ['#e0c28a', '#d8b981'], dirtRock: '#b9a98c', stone: ['#c4b69c', '#b8aa90', '#9c8e76'], plaza: '#efe6d6',
+        rock: (h, a, x, z) => z <= 1 || (x >= 6 && x <= 16 && z >= 8 && z <= 16) ? (h >= 4 ? (a ? '#b8764c' : '#ab6b43') : a ? '#cd9264' : '#c3885a') : a ? '#cdc2ab' : '#c1b59d',
+        grass(x, z, i, a) {
+          const m = mark[i], v = ((noise(x * .5 + 9, z * .5 + 3) - .5) * 14) | 0;
+          if (m === 1) return a ? '#f2ede3' : '#e8e1d4';                                                  // pool deck
+          if (m === 2) return `rgb(${(a ? 104 : 96) + v},${(a ? 186 : 176) + v},${(a ? 86 : 78) + v})`;   // the hotel lawn
+          if (m === 3) return a ? '#ecd2b0' : '#e4c8a4';                                                  // the marina street
+          if (z === SHORE(x) - 1 && x > 4) return `rgb(${218 + v},${192 + v},${140 + v})`;                 // wet sand at the water line
+          return `rgb(${(a ? 243 : 237) + v},${(a ? 222 : 215) + v},${(a ? 168 : 160) + v})`;
+        }
+      },
+      build() {
+        const g = this.goal;
+        // the front corners end where the sea ends
+        for (let x = 0; x < W; x++) for (let z = SEA(x) + 1; z < H; z++) if (x <= 3 || x >= 32) kind[I(x, z)] = K.VOID;
+        // ---- ground marks: 1 pool deck, 2 hotel lawn, 3 the marina street ----
+        for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+          const i = I(x, z); if (kind[i] !== K.GRASS) continue;
+          if (x >= 28 && x <= 34 && z >= 15 && z <= 19) mark[i] = 1; else if (x >= 27 && z >= 8 && z <= 14) mark[i] = 2; else if (x >= 4 && x <= 30 && z >= 3 && z <= 6) mark[i] = 3;
+        }
+        // ---- the desert sierra at the back, the granite cliffs of Land's End on the left, a cactus hill and two rocks ----
+        for (let x = 0; x < W; x++) for (const z of [0, 1]) { const i = I(x, z); if (kind[i] !== K.GRASS || (x >= 4 && x <= 6) || (z === 1 && [8, 9, 16, 17, 24, 25].includes(x))) continue; hgt[i] = Math.max(hgt[i], z ? 2 + ((hash(x, 3) * 3) | 0) : 4 + ((hash(x, 7) * 4) | 0)); rocky[i] = 1; }
+        for (let z = 6; z <= 18; z++) for (let x = 0; x <= 2; x++) { const i = I(x, z); if (kind[i] === K.GRASS && !P1(x, z)) { hgt[i] = 5 - x + ((hash(x, z) * 3) | 0); rocky[i] = 1; } }
+        bumps([[11.5, 12.5, 5.2, 6]], (x, z) => x <= 16 && !P1(x, z) && !L1(x, z), 1);
+        bumps([[34.6, 7.6, 2, 3]], (x, z) => !P1(x, z) && !L1(x, z), 1);
+        bumps([[34.8, 19.8, 1.6, 3]], (x, z) => z >= 19, 1);
+        // ---- the all-inclusive hotel, its pool and the swim-up bar ----
+        VOX.put(S, BCH.hotel(), g.x, 0, g.z, .1, 0);
+        for (let z = 16; z <= 18; z++) for (let x = 29; x <= 33; x++) if (POOL(x, z)) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!POOL(x + dx, z + dz)) S.push([x + .5 + dx * .47, -.04, z + .5 + dz * .47, dx ? .12 : 1.06, .08, dz ? .12 : 1.06, '#f4f4ee']);
+        S.push([28.58, 0, 17.6, .46, .52, 1.9, '#8a6a48'], [28.58, .52, 17.6, .62, .07, 2.04, '#e8d4a8'], [28.5, .59, 17.05, .07, .17, .07, '#5fd24a'], [28.56, .59, 17.25, .07, .2, .07, '#c0392b'], [28.52, .59, 18.15, .12, .18, .12, '#e9ebef'], [28.62, .59, 17.75, .1, .1, .1, '#ffd23d']);
+        for (const z of [16.9, 17.6, 18.3]) S.push([29.12, -.5, z, .07, .46, .07, '#c9ccd4'], [29.12, -.04, z, .24, .06, .24, '#e0433a']);
+        deco(BCH.palapa(), 28.15, 17.6, .15, 0, 2); shut(28, 16, 28, 18);
+        const ring = (x, z, c) => S.push([x, -.2, z - .14, .36, .09, .08, c], [x, -.2, z + .14, .36, .09, .08, c], [x - .14, -.2, z, .08, .09, .36, c], [x + .14, -.2, z, .08, .09, .36, c]);
+        ring(30.7, 16.6, '#ff7eb6'); ring(32.5, 17.9, '#ffd23d');
+        VOX.put(S, [[0, 0, 0, 2.4, .9, 3.4, '#ff7eb6'], [0, .9, 1.4, .7, 3.4, .7, '#ff7eb6'], [0, 4.1, 1.9, .9, .9, 1.6, '#ff7eb6'], [0, 4.2, 3, .5, .5, .8, '#2a2d36'], [0, .9, -1.6, 1.6, .8, .8, '#ff9fc8']], 31.6, -.22, 17.3, .1, 1);   // an inflatable flamingo
+        ['#ffffff', '#3b6fd9', '#ffffff', '#ff8a3d', '#ffffff'].forEach((c, k) => deco(BCH.lounger(c), 29.5 + k, 15.5, .15, 0, 1));
+        [[30, '#ff5fa2', '#ffffff'], [32, '#ffd23d', '#ff8a3d'], [34, '#3b6fd9', '#ffffff']].forEach(([x, a, b]) => deco(BCH.umbrella(a, b), x, 15.5, .15, 0, 1));
+        deco(BCH.palapa(), 34.6, 17.3, .16, 0, 2); deco(BCH.lounger('#ff8a3d'), 34.5, 16.55, .15, 3, 1); deco(BCH.lounger('#ffffff'), 34.5, 18.1, .15, 3, 1);
+        S.push([28.1, 0, 14.72, .06, 1.2, .06, '#6b4a2e'], [29.4, 0, 14.72, .06, 1.2, .06, '#6b4a2e']);   // the easel of the mood board (the board itself is a panel)
+        // ---- the marina: a pier where the visitors arrive, boats and a stone breakwater ----
+        VOX.put(S, BCH.yacht(), 1.3, -.42, .75, .13, 1);
+        VOX.put(S, BCH.lancha('#e0433a'), .5, -.4, 3.95, .12, 0); VOX.put(S, BCH.lancha('#3b6fd9'), 1.6, -.4, 4.2, .12, 0); VOX.put(S, BCH.lancha('#ffc83d'), 2.7, -.4, 4, .12, 0);
+        VOX.put(S, BCH.lancha('#2fa8a0'), .52, -.4, 2.5, .1, 1);   // the water taxi waiting at the end of the pier
+        for (let z = 0; z <= 5; z++) S.push([.08, -.55, z + .5, .16, .74, .96, z & 1 ? '#a59d90' : '#968e80']);
+        for (let x = 1; x <= 2; x++) S.push([x + .5, -.55, .08, .96, .74, .16, x & 1 ? '#a59d90' : '#968e80']);
+        S.push([.2, -.2, .2, .3, .5, .3, '#f4f4ee'], [.2, .3, .2, .34, .3, .34, '#e0433a']);
+        for (let z = 0; z <= 1; z++) for (let x = 4; x <= 6; x++) block[I(x, z)] = 1;
+        S.push([4.3, 0, 1.15, .1, 1.3, .1, '#8a6a48'], [6.7, 0, 1.15, .1, 1.3, .1, '#8a6a48']);
+        deco(BCH.palm(6), 4.3, .5, .13, 1, 0); deco(BCH.palm(7), 6.7, .45, .13, 0, 0); deco(BCH.agave(), 5.5, .5, .1, 0, 0);
+        // ---- the marina street: shops, a fish taco stand, the timeshare booth and a coconut cart ----
+        const SHOP = [['#ff8fb0', '#f4f4ee', '#3b6fd9'], ['#ffd27a', '#c96a3e', '#e0433a'], ['#8fd4ff', '#f4f4ee', '#ff8a3d'], ['#b5e38a', '#f4f4ee', '#ff5fa2'], ['#f4f4ee', '#3b6fd9', '#ffd23d'], ['#ffb07a', '#f4f4ee', '#2fa8a0']];
+        [8.5, 9.5, 10.5, 11.5, 27.5, 28.5].forEach((x, k) => deco(BCH.shop(...SHOP[k]), x, 4.5, .11, 0, 2));
+        deco(BCH.stand('#e0433a'), 19.5, 4.5, .13, 0, 2); deco(OFF.table('#ff8a3d'), 18.5, 5.5, .1, 0, 1); deco(OFF.table('#3b6fd9'), 20.5, 5.5, .1, 0, 1);
+        deco(BCH.kiosk(), 23.5, 4.5, .13, 0, 2); deco(BCH.coco(), 14.5, 5.4, .12, 0, 2);
+        // ---- the beach: a lifeguard tower, a volleyball net, surfboards, kayaks and a sandcastle ----
+        deco(BCH.lifeguard(), 14.5, 20.35, .14, 0, 2);
+        deco(BCH.volley(), 9.5, 19.6, .15, 0, 1); block[I(8, 19)] = block[I(10, 19)] = 1;
+        deco(BCH.sandcastle(), 6.6, 19.7, .11, 0, 1);
+        [['#ff5fa2', 20.2], ['#3b6fd9', 20.5], ['#ffd23d', 20.8]].forEach(([c, x], k) => deco(BCH.surf(c), x, 19.35 + (k & 1) * .1, .13, 0, 1));
+        deco(BCH.kayak('#ff8a3d'), 24.5, 20.4, .13, 1, 1); deco(BCH.kayak('#3b6fd9'), 25.5, 20.55, .13, 1, 1);
+        // ---- El Arco, rocks with sea lions, the old lighthouse and the estuary ----
+        deco(BCH.arch(), 2.1, 21.3, .2, 0, 0, -.5);
+        S.push([4.3, -.5, 20.35, .9, .62, .8, '#b9ab92'], [4.25, .12, 20.35, .6, .08, .5, '#cbbfa8']);
+        deco(BCH.sealion(), 4.1, 20.35, .07, 1, 0, .12); deco(BCH.sealion(), 4.5, 20.3, .07, 3, 0, .12);
+        deco(BCH.lighthouse(), 34.5, 7.5, .13, 0, 2, hgt[I(34, 7)] * .5);
+        VOX.put(S, BCH.heron(), 19.4, -.45, 12.1, .1, 3);
+        for (const [x, z] of [[17.6, 11.3], [19.8, 13.4], [18.3, 13.6]]) S.push([x, -.17, z, .4, .03, .34, '#3f8f45'], [x + .07, -.14, z - .05, .1, .05, .1, '#ffffff']);
+        const cy = hgt[I(1, 18)] * .5; S.push([.7, cy, 18.92, .07, .5, .07, '#8a6a48'], [2.5, cy, 18.92, .07, .5, .07, '#8a6a48']);   // posts of the Playa del Amor sign
+        // ---- palms, umbrellas and towels, cacti on the hills, mangroves by the estuary ----
+        const UMB = [['#ff5fa2', '#ffffff'], ['#3b6fd9', '#ffffff'], ['#ffd23d', '#ff8a3d'], ['#5fd24a', '#ffffff'], ['#e0433a', '#ffffff']];
+        const TOW = [['#ff5fa2', '#ffffff'], ['#3b6fd9', '#ffd23d'], ['#5fd24a', '#ffffff'], ['#ff8a3d', '#3b6fd9'], ['#ffd23d', '#e0433a']];
+        const FLW = ['#e0389a', '#ff8a3d', '#ffd23d', '#ff5fa2'], pick = a => a[(R() * a.length) | 0];
+        for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+          const i = I(x, z); if (kind[i] !== K.GRASS || block[i]) continue;
+          const h = hgt[i], y = h * .5, np = P1(x, z), r = R(), jx = x + .5 + (R() - .5) * .3, jz = z + .5 + (R() - .5) * .3, sh = SHORE(x);
+          if (h) {
+            if (!rocky[i]) continue;
+            const desert = z <= 1 || (x >= 6 && x <= 16 && z >= 8 && z <= 16);
+            if (!desert) { if (r < .14) deco(BCH.granite(), jx, jz, .08 + R() * .03, (R() * 4) | 0, 0, y); }
+            else if (r < .3) deco(BCH.cardon((R() * 3) | 0), jx, jz, .12 + R() * .03, (R() * 4) | 0, 0, y);
+            else if (r < .42) deco(BCH.agave(), jx, jz, .1, 0, 0, y);
+            continue;
+          }
+          if (mark[i] === 1) continue;
+          if (mark[i] === 2) { if (!np && r < .3) deco(r < .16 ? BCH.palm(6 + ((R() * 3) | 0)) : BCH.bougain(), jx, jz, r < .16 ? .13 : .12, (R() * 4) | 0, 2); continue; }
+          if (mark[i] === 3) { if (!np && r < .22) deco(BCH.palm(6 + ((R() * 3) | 0)), jx, jz, .13 + R() * .02, (R() * 4) | 0, 2); continue; }
+          if (L1(x, z) && x >= 15 && x <= 22 && z < sh - 1) { if (!np && r < .4) deco(BCH.mangrove(), jx, jz, .14, (R() * 4) | 0, 1); else if (r < .6) deco(BCH.grass(), jx, jz, .1, 0, 0); continue; }
+          if (z >= sh - 2 && x > 4) {   // the beach
+            if (np) { if (r < .1) { const t = pick(TOW); deco(BCH.towel(t[0], t[1]), jx, jz, .15, (R() * 2) | 0, 0); } continue; }
+            if (r < .17) { const u = pick(UMB); deco(BCH.umbrella(u[0], u[1]), jx, jz, .15, 0, 1); if (R() < .75) { const t = pick(TOW); VOX.put(S, BCH.towel(t[0], t[1]), jx + .25, 0, jz + .08, .15, 0); } }
+            else if (r < .27) deco(BCH.palm(6 + ((R() * 3) | 0)), jx, jz, .13 + R() * .02, (R() * 4) | 0, 2);
+            else if (r < .33) deco(BCH.lounger(pick(['#ffffff', '#ff8a3d', '#3b6fd9'])), jx, jz, .15, 0, 1);
+            else if (r < .4) { const t = pick(TOW); deco(BCH.towel(t[0], t[1]), jx, jz, .15, (R() * 2) | 0, 0); }
+            else if (r < .46) S.push([x + .2 + R() * .6, 0, z + .2 + R() * .6, .08, .04, .06, pick(['#ffd6e0', '#ffffff', '#ffb38a'])]);
+            continue;
+          }
+          const f = noise(x * .24 + 3, z * .24 + 7), p = np ? .03 : f > .56 ? .34 : .09;
+          if (r < p) deco(BCH.palm(6 + ((R() * 3) | 0)), jx, jz, .13 + R() * .03, (R() * 4) | 0, 2);
+          else if (r < p + .05 && !np) deco(BCH.agave(), jx, jz, .1, 0, 1);
+          else if (r < p + .08 && !np) deco(BCH.cardon((R() * 2) | 0), jx, jz, .1, (R() * 4) | 0, 2);
+          else if (r < p + .18) deco(BCH.grass(), x + .2 + R() * .6, z + .2 + R() * .6, .1, 0, 0);
+          else if (r < p + .22) deco(M.flower(pick(FLW)), x + .2 + R() * .6, z + .2 + R() * .6, .06, 0, 0);
+        }
+        // planks on the boardwalk, across the way people walk
+        eachPathCell((x, z, sx, sz, end) => { if (end || bridge[I(x, z)]) return; for (let k = 1; k < 4; k++) S.push(sx ? [x + k * .25, -.059, z + .5, .02, .012, .96, '#8a6a42'] : [x + .5, -.059, z + k * .25, .96, .012, .02, '#8a6a42']); });
+        // the sea spills over the front edge of the island in three streams
+        this.falls = [9, 18, 27].filter(x => kind[I(x - 1, H - 1)] === K.WATER && kind[I(x, H - 1)] === K.WATER).map(x => ({ x, w: 2, col: '#8be4f0' }));
+      },
+      extras(grp, anim) {
+        const sign = (o, x, y, z, w, h, tilt = 0) => { const s = panel(w, h, signDraw(o)); s.mesh.position.set(x, y, z); s.mesh.rotation.x = -tilt; grp.add(s.mesh); return s; };
+        sign({ title: 'HOTEL TODO INCLUIDO', sub: 'Pulsera obligatoria · Buffet las 24 horas', bg: '#1f6fb0', ink: '#ffffff', ink2: '#d9f1ff', edge: '#ffc83d' }, 31.2, 4.05, 12.27, 3.2, .7, .15);
+        sign({ title: 'BUFFET', sub: 'Hasta que se acabe el camarón', bg: '#ffffff', ink: '#c96a3e', ink2: '#55607a' }, 30.1, .8, 14.34, 1.7, .4);
+        sign({ title: 'WI-FI GRATIS', sub: 'Solo en el lobby, junto a la planta', bg: '#ffffff', ink: '#1f6fb0', ink2: '#55607a' }, 32.35, .8, 14.34, 1.7, .4);
+        sign({ title: 'HAPPY HOUR', sub: 'De 12 a 12', bg: '#ff5fa2', ink: '#ffffff', ink2: '#ffe3ef' }, 28.15, 1.42, 17.6, 1.3, .4, .25);
+        sign({ title: 'TACOS DE PESCADO', sub: 'Los mejores de Cabo (según nosotros)', bg: '#ffd23d', ink: '#c0392b', ink2: '#5a3a22' }, 19.5, 1.22, 4.4, 1.9, .46, .2);
+        sign({ title: 'TIEMPO COMPARTIDO', sub: '¡Desayuno gratis! (solo son 90 minutos)', bg: '#3b6fd9', ink: '#ffffff', ink2: '#ffe14a' }, 23.5, 1.27, 4.4, 2.3, .5, .2);
+        sign({ title: 'BIENVENIDOS A CABO SAN LUCAS', sub: 'Donde termina la tierra y empieza la fiesta', bg: '#c96a3e', ink: '#ffffff', ink2: '#ffe9c8', edge: '#ffffff' }, 5.5, 1.05, 1.3, 2.6, .56, .2);
+        sign({ title: 'PLAYA DEL AMOR', sub: 'Al lado: Playa del Divorcio. Prohibido nadar', bg: '#ff8fb0', ink: '#ffffff', ink2: '#5a2a3a' }, 1.6, hgt[I(1, 18)] * .5 + .66, 18.97, 2.1, .46, .2);
+        // the chalkboard by the lobby shows the beach day of the wave
+        const MOOD = { sol: ['Día de sol', '#ffd23d', 'Ni una nube. Puro bronceado.'], brisa: ['Brisa del mar', '#7dffa8', 'Fresquecito: tus torres disparan más rápido'], calor: ['Calor de 40 °C', '#ff9a5a', 'Nadie se quiere mover de la sombra'],
+          happy: ['Happy hour', '#ff8fc4', 'Dos por uno… y nadie camina derecho'], crucero: ['Llegó un crucero', '#7dffa8', 'Miles de turistas con dólares'], baja: ['Temporada baja', '#9fd3ff', 'Todo más barato, pero nadie tiene ganas'],
+          finde: ['Fin de semana largo', '#7dffa8', 'Se llenó la playa'], olas: ['Olas perfectas', '#ffe14a', 'Los surfistas dicen que hoy viene la buena'], marejada: ['¡MAREJADA!', '#ff6a6a', 'Todos fuera del agua'] };
+        const tv = panel(1.4, .8, null); tv.mesh.position.set(28.75, .8, 14.78); tv.mesh.rotation.x = -.12; grp.add(tv.mesh);
+        let mood = 'sol', meetT = 0;
+        const drawTv = () => tv.paint((c, w, h) => {
+          const m = MOOD[mood] || MOOD.sol, meet = meetT > 0;
+          c.fillStyle = '#7a5a3e'; c.fillRect(0, 0, w, h); c.fillStyle = meet ? '#3a1420' : '#1f3a2e'; c.fillRect(w * .04, h * .07, w * .92, h * .86); c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillStyle = '#cfe8d8'; c.font = `700 ${h * .11}px ${FONT}`; c.fillText(meet ? 'AHORA MISMO' : 'HOY EN LA PLAYA', w / 2, h * .21);
+          c.fillStyle = meet ? '#ff6a6a' : m[1]; c.font = `800 ${h * .21}px ${FONT}`; c.fillText(meet ? 'TIEMPO COMPARTIDO' : m[0], w / 2, h * .46, w * .86);
+          c.fillStyle = '#ffffff'; c.font = `600 ${h * .095}px ${FONT}`; c.fillText(meet ? 'Tus torres fueron por el desayuno gratis' : m[2], w / 2, h * .69, w * .86);
+          c.fillStyle = meet ? '#ff6a6a' : m[1]; c.fillRect(w * .14, h * .82, w * .72, h * .025);
+        });
+        drawTv();
+        this.fx = { market(k) { mood = k; meetT = 0; drawTv(); }, meeting() { meetT = 5; drawTv(); } };
+        anim.push((t, dt) => { if (meetT > 0 && (meetT -= dt) <= 0) drawTv(); });
+        // foam on the water line and waves rolling in
+        const white = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85 }), foam = [];
+        for (let x = 0; x < W; x++) { const z = SHORE(x); if (z > SEA(x) || !kind[I(x, z)]) continue; const m = new T.Mesh(new T.BoxGeometry(1.02, .03, .14), white); m.userData = { x, z }; grp.add(m); foam.push(m); }
+        anim.push(t => { for (const m of foam) { const u = m.userData, k = (Math.sin(t * 1.3 + u.x * .55) + 1) / 2; m.position.set(u.x + .5, -.15, u.z + .07 + k * .22); m.scale.z = .6 + k * .8; } });
+        const rolls = [];
+        for (let k = 0; k < 7; k++) { const m = new T.Mesh(new T.BoxGeometry(1.6, .03, .1), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })); m.userData = { o: hash(k, 31), x: 6 + hash(k, 32) * 24 }; grp.add(m); rolls.push(m); }
+        anim.push(t => { for (const m of rolls) { const u = m.userData, p = (t * .16 + u.o) % 1, x = u.x, sh = Math.max(SHORE(Math.floor(x - .8)), SHORE(Math.floor(x)), SHORE(Math.floor(x + .8))); m.position.set(x, -.15, 23.8 - p * (23.7 - sh)); m.material.opacity = Math.sin(p * Math.PI) * .7; } });
+        // a speedboat pulls a banana boat up and down the beach
+        const boat = VOX.mesh(BCH.lancha('#e0433a'), .1), banana = VOX.mesh([[0, 0, 0, 1.6, 1.3, 7.4, '#ffd23d'], [0, .4, 3.9, 1.2, 1.1, 1.2, '#f5c518'], [1.15, .1, -.4, .7, .7, 6, '#ffe36e'], [-1.15, .1, -.4, .7, .7, 6, '#ffe36e'],
+          [0, 1.3, 2.2, 1, 1.8, 1, '#ff5fa2'], [0, 3.1, 2.2, .9, .9, .9, '#e0b48f'], [0, 1.3, 0, 1, 1.8, 1, '#3b6fd9'], [0, 3.1, 0, .9, .9, .9, '#f3d2b8'], [0, 1.3, -2.2, 1, 1.8, 1, '#5fd24a'], [0, 3.1, -2.2, .9, .9, .9, '#c98f64'],
+          [.9, 2.4, 2.2, .5, .5, .5, '#ff5fa2'], [-.9, 2.8, 0, .5, .5, .5, '#3b6fd9']], .1);
+        const rope = new T.Mesh(new T.BoxGeometry(.02, .02, 1), new T.MeshBasicMaterial({ color: 0xf4f4ee })); grp.add(boat, banana, rope);
+        const trail = [];
+        anim.push(t => {
+          const u = t * .09, bx = 18.5 + 12 * Math.sin(u), bz = 22.4 + .3 * Math.cos(u), ax = Math.cos(u) * 12, az = -Math.sin(u) * .3;
+          boat.position.set(bx, -.3, bz); boat.rotation.y = Math.atan2(ax, az);
+          const last = trail[trail.length - 1]; if (!last || Math.hypot(last[0] - bx, last[1] - bz) > .05) { trail.push([bx, bz]); if (trail.length > 80) trail.shift(); }
+          let k = trail.length - 1, d = 0; while (k > 0 && d < 1.3) { d += Math.hypot(trail[k][0] - trail[k - 1][0], trail[k][1] - trail[k - 1][1]); k--; }
+          const q = trail[k] || [bx - Math.sin(boat.rotation.y) * 1.3, bz - Math.cos(boat.rotation.y) * 1.3], n = trail[Math.min(trail.length - 1, k + 2)] || [bx, bz];
+          banana.position.set(q[0], -.28, q[1]); if (n[0] !== q[0] || n[1] !== q[1]) banana.rotation.y = Math.atan2(n[0] - q[0], n[1] - q[1]);
+          const sx = bx - Math.sin(boat.rotation.y) * .44, sz = bz - Math.cos(boat.rotation.y) * .44, ex = q[0] + Math.sin(banana.rotation.y) * .42, ez = q[1] + Math.cos(banana.rotation.y) * .42;
+          rope.position.set((sx + ex) / 2, -.12, (sz + ez) / 2); rope.rotation.y = Math.atan2(ex - sx, ez - sz); rope.scale.z = Math.max(.01, Math.hypot(ex - sx, ez - sz));
+        });
+        // now and then a whale blows and shows its tail
+        const whale = VOX.mesh([[0, -4, 0, 1.4, 5, 1.2, '#3a4a5c'], [0, 1, 0, 1.8, 1, 1.4, '#3a4a5c'], [2.5, 1.6, 0, 3.6, .8, 1.3, '#3a4a5c'], [-2.5, 1.6, 0, 3.6, .8, 1.3, '#3a4a5c'], [4.5, 2.2, 0, 1.6, .8, 1.1, '#2e3c4c'], [-4.5, 2.2, 0, 1.6, .8, 1.1, '#2e3c4c'], [2.5, 1.4, .68, 3.2, .5, .05, '#d8dde3'], [-2.5, 1.4, .68, 3.2, .5, .05, '#d8dde3']], .1);
+        const spout = new T.Mesh(new T.BoxGeometry(.16, 1, .16), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .7 }));
+        whale.visible = spout.visible = false; grp.add(whale, spout);
+        let wn = -1, wx = 12;
+        anim.push(t => {
+          const n = Math.floor(t / 26), c = t - n * 26; if (n !== wn) { wn = n; wx = boat.position.x < 18.5 ? 23 + hash(n, 1) * 6 : 8 + hash(n, 2) * 6; }
+          spout.visible = c > 1 && c < 2.6; if (spout.visible) { const k = (c - 1) / 1.6; spout.position.set(wx - .7, -.15 + k * .45, 22.7); spout.scale.set(1 + k, .1 + k * 1.2, 1 + k); spout.material.opacity = .75 * (1 - k); }
+          whale.visible = c > 3 && c < 8.5; if (whale.visible) { const k = c < 5 ? (c - 3) / 2 : c < 6.5 ? 1 : 1 - (c - 6.5) / 2; whale.position.set(wx, -.62 + k * .58, 22.7); whale.rotation.x = (1 - k) * .6; }
+        });
+        // seagulls circling over the beach
+        const gulls = [];
+        for (let k = 0; k < 4; k++) {
+          const gg = new T.Group(); gg.add(VOX.mesh([[0, 0, 0, 1, 1, 3.2, '#ffffff'], [0, .3, 2, .9, .9, 1, '#ffffff'], [0, .4, 2.8, .4, .3, .8, '#f5c518'], [0, .2, -1.9, .8, .3, 1, '#c9ced6']], .07));
+          const wing = sx => { const m = VOX.mesh([[sx * 2, 0, 0, 4, .3, 1.6, '#e9edf2'], [sx * 4.4, 0, -.2, 1.2, .3, 1.2, '#2a2d36']], .07); m.position.set(sx * .035, .042, 0); gg.add(m); return m; };
+          gg.wl = wing(1); gg.wr = wing(-1); gg.userData = { cx: [9, 15, 25, 27][k], cz: [19.6, 13, 19.8, 5.5][k], r: 1.6 + k * .4, y: 2.4 + k * .35, w: (k & 1 ? -1 : 1) * (.45 + k * .07), p: k * 1.7 };
+          grp.add(gg); gulls.push(gg);
+        }
+        anim.push(t => { for (const gg of gulls) { const u = gg.userData, a = t * u.w + u.p; gg.position.set(u.cx + Math.cos(a) * u.r, u.y + Math.sin(t * 1.3 + u.p) * .15, u.cz + Math.sin(a) * u.r); gg.rotation.y = Math.atan2(-Math.sin(a) * u.w, Math.cos(a) * u.w); const f = Math.sin(t * 9 + u.p) * .5; gg.wl.rotation.z = f; gg.wr.rotation.z = -f; } });
       }
     },
 
@@ -353,7 +618,7 @@
 
     /* ================= El Corporativo: an office floor where every problem walks to Human Resources ================= */
     corporativo: {
-      name: 'El Corporativo', tag: 'Godínez', stars: 3, size: [44, 30], isNew: 1,
+      name: 'El Corporativo', tag: 'Godínez', stars: 3, size: [44, 30],
       desc: 'Correos urgentes, fechas límite y juntas eternas bajan de los elevadores rumbo a Recursos Humanos. Cada oleada trae su clima laboral.',
       sky: ['#78aee3', '#eef5fb'], sun: [0xfffaf0, 2.2], hemi: [0xf4f8ff, 0x8a8f9c, 1.75], cloud: 0xffffff, seed: 91, land: { pow: 10, noise: .03, flat: 1 },
       goal: { x: 22, z: 25 }, goalH: 2.4, startH: 2, homes: { N: [18.5, 21.5], S: [25.5, 21.5] }, halfNames: ['ala oeste', 'ala este'],
@@ -365,7 +630,7 @@
       },
       flyTo: { N: [21.4, 22.6], S: [22.6, 22.6] },
       swap: { s: 'ml', g: ['bk', 'vi'], w: 'dl', o: 'br', b: 'ch', h: ['mc', 'rt'], S: 'pe', t: 'pr', B: 'OB', T: 'TE', K: 'OD', R: 'TC' }, tune: { hp: 1.3, fly: .85 },
-      market: 'office', meeting: { every: 24, n: 2, t: 6 },
+      market: 'office', meeting: { every: 24, n: 2, t: 6 }, review: { name: 'Evaluación de desempeño', lv: ['Excelente', 'Cumple expectativas', 'Área de oportunidad'] },
       col: {
         path: ['#e6e8ec', '#d8dbe1'], bed: '#888888', dirt: ['#5d7ea8', '#55769f'], dirtRock: '#5d7ea8', stone: ['#c3c7cf', '#bcc0c8', '#4f6f99'], plaza: '#c79f74', rock: () => '#9aa0aa',
         grass(x, z, i, a) {
@@ -595,6 +860,7 @@
     sc.left = -24 * k; sc.right = 24 * k; sc.top = 20 * k; sc.bottom = -20 * k; sc.far = 80 * k; sc.updateProjectionMatrix();
   }
   G.loadMap = function (key) {
+    if (key === 'desfiladero') key = 'cabos';   // the mountain road became the beach of Los Cabos
     if (!MAPS[key]) key = 'valle';
     def = MAPS[key]; def.key = key; def.fx = null; if (!def.half) def.half = (cx, cz) => cz < H / 2 ? 'N' : 'S';
     W = def.size ? def.size[0] : 36; H = def.size ? def.size[1] : 24; G.W = G.world.W = W; G.H = G.world.H = H;
@@ -627,12 +893,12 @@
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
       const i = I(x, z), k = kind[i]; if (!k) continue;
       const wet = k === K.WATER || bridge[i], h = hgt[i], top = wet ? -.5 : k === K.PATH ? -.06 : h * .5, a = (x + z) & 1;
-      const col = wet ? c.bed : k === K.PATH ? c.path[a] : rocky[i] ? c.rock(h, a, x, z) : x >= px0 && x <= px1 && z >= pz0 && z <= pz1 ? c.plaza : c.grass(x, z, i, a);
+      const col = wet ? (typeof c.bed === 'function' ? c.bed(x, z, a) : c.bed) : k === K.PATH ? c.path[a] : rocky[i] ? c.rock(h, a, x, z) : x >= px0 && x <= px1 && z >= pz0 && z <= pz1 ? c.plaza : c.grass(x, z, i, a);
       S.push([x + .5, top - .28, z + .5, 1, .28, 1, col]);
       const d = fl ? 3 : 1.5 + Math.min(de[i], 6) * .9 + noise(x * .4 + 20, z * .4 + 20) * 1.8 + (hash(x + 3, z + 9) > .9 ? 1.6 : 0), yd = fl ? -1.05 : -Math.min(d, .9 + noise(x * .7, z * .7) * .7);
       S.push([x + .5, yd, z + .5, 1, top - .28 - yd, 1, rocky[i] ? c.dirtRock : c.dirt[a]]);
       if (d > -yd) { const mid = fl ? -2.1 : (yd - d) / 2; S.push([x + .5, mid, z + .5, 1, yd - mid, 1, c.stone[a]], [x + .5, -d, z + .5, 1, mid + d, 1, c.stone[2]]); }
-      if (wet) LQ.push([x + .5, -.5, z + .5, 1, .34, 1, lq.col[a]]);
+      if (wet) LQ.push([x + .5, -.5, z + .5, 1, .34, 1, typeof lq.col === 'function' ? lq.col(x, z, a) : lq.col[a]]);
     }
     // meshes
     if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); if (o.material && o.material !== VOX.MAT && o.material.dispose) o.material.dispose(); }); }
@@ -646,7 +912,7 @@
       anim.push(t => { if (lava) mat.color.setScalar(.84 + Math.sin(t * 2.2) * .14); else mesh.position.y = Math.sin(t * 1.6) * .015; });
       const streaks = [], white = new T.MeshBasicMaterial({ color: lava ? 0xffe08a : 0xffffff, transparent: true, opacity: .8 });
       for (const f of def.falls || []) {
-        const fall = new T.Mesh(new T.BoxGeometry(f.w, 7, .22), new T.MeshBasicMaterial({ color: lava ? 0xff8a2a : 0x8fd4ff, transparent: true, opacity: lava ? .92 : .7 })); fall.position.set(f.x, -3.66, H + .1); grp.add(fall);
+        const fall = new T.Mesh(new T.BoxGeometry(f.w, 7, .22), new T.MeshBasicMaterial({ color: f.col || (lava ? 0xff8a2a : 0x8fd4ff), transparent: true, opacity: lava ? .92 : .7 })); fall.position.set(f.x, -3.66, H + .1); grp.add(fall);
         const mist = new T.Mesh(new T.BoxGeometry(f.w + .3, 2.4, .5), new T.MeshBasicMaterial({ color: lava ? 0xff5a1a : 0xffffff, transparent: true, opacity: .35 })); mist.position.set(f.x, -7.6, H + .1); grp.add(mist);
         for (let i = 0; i < 16; i++) { const m2 = new T.Mesh(new T.BoxGeometry(.12, .5 + hash(i, 1) * .6, .05), white); m2.userData.o = hash(i, 2) * 7; m2.position.set(f.x - f.w / 2 + .15 + hash(i, 3) * (f.w - .3), 0, H + .23); grp.add(m2); streaks.push(m2); }
       }
