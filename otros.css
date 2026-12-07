@@ -98,3 +98,8 @@
 @media (orientation:portrait){#arcActs{bottom:calc(150px + env(safe-area-inset-bottom,0px));flex-wrap:wrap;justify-content:center;width:96vw}#arcTip{bottom:calc(222px + env(safe-area-inset-bottom,0px))}#arcSide{top:calc(94px + env(safe-area-inset-top,0px));flex-direction:row;flex-wrap:wrap;max-width:none;right:8px}#arcToasts{top:calc(128px + env(safe-area-inset-top,0px))}}
 @media (max-height:520px){.ap{font-size:14.5px;padding:3px 9px}.ap small{font-size:10.5px}#arcMenu{width:38px;height:38px}.ab{width:54px;height:54px;border-radius:14px}.ab b{font-size:9.8px;letter-spacing:-.02em}.ab i{font-size:15px}#arcActs{gap:5px;bottom:calc(6px + env(safe-area-inset-bottom,0px))}#arcTip{bottom:calc(68px + env(safe-area-inset-bottom,0px));font-size:12.5px}#arcSide{top:calc(50px + env(safe-area-inset-top,0px))}#arcToasts{top:calc(50px + env(safe-area-inset-top,0px))}.hpb{width:48px}.cards3 button{min-height:70px;font-size:13.5px}}
 @media (max-width:420px){.ap{font-size:13.5px;padding:3px 8px}.hpb{width:40px}.ab{width:54px;height:54px}.ab b{font-size:9.6px;letter-spacing:-.02em}}
+/* Paintball: the little map of the field */
+#pbMap{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(60px + env(safe-area-inset-top,0px));width:168px;height:auto;border-radius:10px;border:2px solid rgba(255,255,255,.28);background:rgba(10,16,40,.6);pointer-events:none;image-rendering:pixelated;opacity:.92}
+#arc.over #pbMap{display:none}
+@media (max-height:520px){#pbMap{width:124px;top:calc(50px + env(safe-area-inset-top,0px))}}
+@media (orientation:portrait){#pbMap{width:136px;top:calc(96px + env(safe-area-inset-top,0px))}}

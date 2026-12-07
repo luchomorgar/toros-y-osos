@@ -90,7 +90,7 @@
     let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     if (st.L) { const dx = (st.L.x - st.L.x0) / SR, dy = (st.L.y - st.L.y0) / SR, l = hyp(dx, dy); if (l > .18) { const k = Math.min(1, l) / l; mx = dx * k; mz = dy * k; } }
     inp.mx = mx; inp.mz = mz; inp.aim = false; inp.fire = false;
-    if (st.R) { const dx = st.R.x - st.R.x0, dy = st.R.y - st.R.y0, l = hyp(dx, dy); if (l > SR * .3) { inp.aim = true; inp.fire = true; inp.ax = dx / l; inp.az = dy / l; } }
+    if (st.R) { const dx = st.R.x - st.R.x0, dy = st.R.y - st.R.y0, l = hyp(dx, dy); if (l > SR * .3) { inp.aim = true; inp.ax = dx / l; inp.az = dy / l; st.R.f = !(gm && gm.aimFirst) || l > SR * (st.R.f ? .5 : .66); inp.fire = st.R.f; } else st.R.f = false; }
     else if (mouse.seen && A.my) {
       const r = G.renderer.domElement.getBoundingClientRect(); v2.set((mouse.x - r.left) / r.width * 2 - 1, 1 - (mouse.y - r.top) / r.height * 2); ray.setFromCamera(v2, G.camera);
       if (ray.ray.intersectPlane(gp, v3)) { const dx = v3.x - A.my.x, dz = v3.z - A.my.z, l = hyp(dx, dz); if (l > .2) { inp.ax = dx / l; inp.az = dz / l; inp.aim = true; inp.gx = v3.x; inp.gz = v3.z; } }
@@ -100,7 +100,7 @@
 
   /* ---------- the ground: where one can walk, see and shoot ---------- */
   const occ = A.occ = new Array(SW * SW).fill(null);          // the thing standing on each cell
-  const free = A.free = (cx, cz) => { if (!Wd.inb(cx, cz)) return false; const i = I(cx, cz), k = Wd.kind[i]; return (k === K.GRASS || k === K.PATH) && !Wd.hgt[i] && !Wd.solid[i]; };
+  const free = A.free = (cx, cz) => { if (!Wd.inb(cx, cz)) return false; const i = I(cx, cz), k = Wd.kind[i]; return (k === K.GRASS || k === K.PATH) && !Wd.hgt[i] && !Wd.solid[i] && Wd.block[i] !== 7; };
   const open = A.open = (cx, cz) => free(cx, cz) && !occ[I(cx, cz)];
   function pass(e, x, z) {
     const r = e.br || e.r, mine = occ[I(Math.floor(e.x), Math.floor(e.z))];
@@ -207,7 +207,7 @@
     if (!h.alive || h.stun > 0 || h.lock > 0) { h.go = 0; h.fire = false; return; }
     const sp = h.speed * (gm.speed ? gm.speed(h) : 1), l = hyp(inp.mx, inp.mz);
     if (l > .01) { const k = Math.min(1, l) / l; A.move(h, inp.mx * k * sp * dt, inp.mz * k * sp * dt); h.fa = Math.atan2(inp.mx, inp.mz); h.go = sp * Math.min(1, l); } else h.go = 0;
-    h.fire = inp.fire; if (inp.aim) { h.ax = inp.ax; h.az = inp.az; }
+    h.fire = inp.fire; h.tch = st.R ? 1 : 0; if (inp.aim) { h.ax = inp.ax; h.az = inp.az; }
   }
   // A hero's weapon: aim (alone if the weapon allows it, or with a little help) and shoot. fx: only for show.
   function heroFire(h, dt, fx) {
@@ -216,6 +216,7 @@
     const w = gm.weapon && gm.weapon(h); if (!w) return;
     let fire = h.fire, a = Math.atan2(h.ax, h.az);
     if (fire && w.assist) { const t = A.nearest(h, w.rng, { los: 1, things: w.things }); if (t && Math.abs(wrap(Math.atan2(t.x - h.x, t.z - h.z) - a)) < w.assist) a = Math.atan2(t.x - h.x, t.z - h.z); }
+    if (fire && w.aim) a = w.aim(h, a);
     if (!fire && w.auto && !h.remote) { const t = A.nearest(h, w.rng, { los: 1, things: w.things }); if (t) { fire = true; a = Math.atan2(t.x - h.x, t.z - h.z); } }
     h.shooting = fire;
     if (!fire) return;
@@ -364,7 +365,7 @@
     }
     else if (!A.on) { const now = performance.now(); if (d.a === 's' && now - askT > 2500 && (G.S.mode === 'menu')) { askT = now; sendArc({ a: 'ask' }); } else if (d.a === 'i' && now - askT > 1000) { askT = now; sendArc({ a: 'quit' }); } }   // the other phone is still in a game this one left
     else if (d.a === 's') { if (A.net === 'guest') applySnap(d); }
-    else if (d.a === 'i') { if (A.net !== 'host') return; const h = heroes.find(x => x.remote); if (!h) return; h.heard = performance.now(); if (d.p[7] !== h.tp) return; h.rx = d.p[0] / F; h.rz = d.p[1] / F; h.fa = d.p[2] / 100; h.ax = d.p[3] / 100; h.az = d.p[4] / 100; h.fire = !!d.p[5]; h.go = d.p[6] / 10; }
+    else if (d.a === 'i') { if (A.net !== 'host') return; const h = heroes.find(x => x.remote); if (!h) return; h.heard = performance.now(); if (d.p[7] !== h.tp) return; h.rx = d.p[0] / F; h.rz = d.p[1] / F; h.fa = d.p[2] / 100; h.ax = d.p[3] / 100; h.az = d.p[4] / 100; h.fire = !!d.p[5]; h.go = d.p[6] / 10; h.tch = d.p[8] ? 1 : 0; }
     else if (d.a === 'c') { if (A.net === 'host' && !A.over) { const h = heroes.find(x => x.remote); if (h && gm.cmd) gm.cmd(h, d.c, d.d || {}); } }
     else if (d.a === 'p') showPause(!!d.on);
     else if (d.a === 'ask') { if (A.net === 'host' && !A.over) sendArc({ a: 'start', g: A.key, o: A.shared, hh: A.my.key, av: A.AV, re: 1 }); }
@@ -375,7 +376,7 @@
   Net.on('left', () => { if (A.on && A.net) { A.stop(); A.note('Se cerró la sala'); } });
   // A note on the menu, for when the game is already put away.
   A.note = t => { const n = $('#moreNote'); if (n) { n.textContent = t; n.classList.remove('hidden'); } };
-  A.AV = 1;
+  A.AV = 2;
   // What a player asks for: the phone that runs the game does it.
   A.cmd = function (c, d) { if (A.net === 'guest') sendArc({ a: 'c', c, d: d || {} }); else if (gm.cmd && A.my) gm.cmd(A.my, c, d || {}); };
   A.host = () => A.net !== 'guest';
@@ -455,7 +456,7 @@
 
   /* ---------- every frame ---------- */
   function camera(k) {
-    const c = G.cam, h = A.my, asp = innerWidth / Math.max(1, innerHeight), d = clamp(15 / (.4617 * asp), 27, 60); c.zoom = d / c.base; c.yaw = 0; c.pitch = PITCH;
+    const c = G.cam, h = A.my, asp = innerWidth / Math.max(1, innerHeight), d = clamp(((gm && gm.vw) || 15) / (.4617 * asp), 27, 60); c.zoom = d / c.base; c.yaw = 0; c.pitch = PITCH;
     if (!h) return;
     const vw = .4617 * d * asp, vh = .4617 * d / Math.sin(c.pitch), W = G.W, H = G.H, f = gm.focus ? gm.focus() : h;
     let tx = f.x + (h.alive ? Math.sin(h.ang) * .8 : 0), tz = f.z + (h.alive ? Math.cos(h.ang) * .5 : 0) + .6;
@@ -503,11 +504,11 @@
       }
     }
     // bodies and bars
-    for (const h of heroes) { h.g.visible = h.alive || !!h.down; h.ring.visible = h.g.visible; h.ring.position.set(h.x, .07, h.z); if (!h.g.visible) { setBar(h, false); continue; } if (h.aimT <= 0 && h.go > .1) h.ta = h.fa; pose(h, dt, h.alive ? h.go : 0); if (h.down) { h.g.rotation.x = -1.35; h.g.position.y = .25; } else h.g.rotation.x = 0; if (h.inv > 0 && h.alive) h.g.visible = Math.floor(A.t * 14) % 2 === 0; setBar(h, h.alive && !gm.noHeroBar); }
+    for (const h of heroes) { h.g.visible = h.alive || !!h.down; h.ring.visible = h.g.visible; h.ring.position.set(h.x, .07, h.z); if (h.g.visible && gm.hide && gm.hide(h)) h.g.visible = h.ring.visible = false; if (!h.g.visible) { setBar(h, false); continue; } if (h.aimT <= 0 && h.go > .1) h.ta = h.fa; pose(h, dt, h.alive ? h.go : 0); if (h.down) { h.g.rotation.x = -1.35; h.g.position.y = .25; } else h.g.rotation.x = 0; if (h.inv > 0 && h.alive) h.g.visible = Math.floor(A.t * 14) % 2 === 0; setBar(h, h.alive && !gm.noHeroBar); }
     for (let i = mobs.length - 1; i >= 0; i--) { const m = mobs[i]; if (!m.alive) { group.remove(m.g); group.remove(m.bar); if (m.ring) group.remove(m.ring); if (m.own) G.disposeObj(m.g); byId.delete(m.id); mobs.splice(i, 1); continue; } pose(m, run && !(m.stun > 0) ? dt : 0, m.go); if (m.ring) m.ring.position.set(m.x, .06, m.z); setBar(m, m.hp < m.max || m.showBar); }
     for (let i = things.length - 1; i >= 0; i--) { const th = things[i]; if (!th.alive) { dropThing(th); things.splice(i, 1); continue; } if (th.hit > 0) { th.hit -= dt; if (th.g) th.g.scale.setScalar(th.sc * (1 + Math.max(0, th.hit) * .9)); } setBar(th, th.bar && (th.hp < th.max || th.showBar)); }
     if (!guest) netHost(dt);
-    else if (A.my && (inAcc += dt) >= .05) { const h = A.my; inAcc = 0; sendArc({ a: 'i', p: [Math.round(h.x * F), Math.round(h.z * F), Math.round(h.fa * 100), Math.round(h.ax * 100), Math.round(h.az * 100), run && h.fire ? 1 : 0, Math.round(h.go * 10), h.tp] }); }   // also the sign that this phone is still here
+    else if (A.my && (inAcc += dt) >= .05) { const h = A.my; inAcc = 0; sendArc({ a: 'i', p: [Math.round(h.x * F), Math.round(h.z * F), Math.round(h.fa * 100), Math.round(h.ax * 100), Math.round(h.az * 100), run && h.fire ? 1 : 0, Math.round(h.go * 10), h.tp, h.tch ? 1 : 0] }); }   // also the sign that this phone is still here
     G.fxKit.tick(dt); camera(Math.min(1, dt * 5));
     if ((hudAcc += dt) > .1) { hudAcc = 0; if (gm.hud) { const s = gm.hud(); if (s !== lastInfo) { lastInfo = s; infoEl.innerHTML = s; } } if (gm.side) { const s = gm.side(); if (s !== lastSide) { lastSide = s; sideEl.innerHTML = s; } } if (gm.acts) gm.acts(); }
   };
