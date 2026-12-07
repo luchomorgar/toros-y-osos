@@ -42,11 +42,11 @@
 #arcInfo{flex:1;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;margin-right:44px}
 .ap{display:flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ap small{font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
-.ap.t0{border-color:#4f8dff}.ap.t1{border-color:#ff5fa2}
+.ap.t0{border-color:var(--t0,#4f8dff)}.ap.t1{border-color:var(--t1,#ff5fa2)}
 .ap.hot{background:#ff5a4a;border-color:#ffb3a8}
 .ap.gold{color:var(--gold)}
 .ap i{font-style:normal}
-.ap .c0{color:#8fc0ff}.ap .c1{color:#ff9fca}
+.ap .c0{color:var(--t0l,#8fc0ff)}.ap .c1{color:var(--t1l,#ff9fca)}
 .hpb{display:inline-block;width:64px;height:9px;border-radius:9px;background:rgba(0,0,0,.45);overflow:hidden;vertical-align:middle}
 .hpb u{display:block;height:100%;background:#6fe04a;border-radius:9px;text-decoration:none}
 .hpb.low u{background:#ff5a4a}
@@ -79,7 +79,7 @@
 #arcTip button.alt{background:#34406f;color:#fff;box-shadow:0 3px 0 #1d2647}
 #arcTip button.off{filter:saturate(.3);opacity:.6}
 .ab.go{border-color:var(--gold);background:#3a4a8f}
-.ab.c0{border-color:#4f8dff}.ab.c1{border-color:#ff5fa2}
+.ab.c0{border-color:var(--t0,#4f8dff)}.ab.c1{border-color:var(--t1,#ff5fa2)}
 .ab.wide{width:auto;min-width:62px;padding:2px 10px}
 .astick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3);pointer-events:none;opacity:.5;transition:opacity .15s}
 .astick i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 3px 0 rgba(10,16,40,.3)}
@@ -103,7 +103,16 @@
 @media (max-height:520px){.ap{font-size:14.5px;padding:3px 9px}.ap small{font-size:10.5px}#arcMenu{width:38px;height:38px}.ab{width:54px;height:54px;border-radius:14px}.ab b{font-size:9.8px;letter-spacing:-.02em}.ab i{font-size:15px}#arcActs{gap:5px;bottom:calc(6px + env(safe-area-inset-bottom,0px))}#arcTip{bottom:calc(68px + env(safe-area-inset-bottom,0px));font-size:12.5px}#arcSide{top:calc(50px + env(safe-area-inset-top,0px))}#arcToasts{top:calc(50px + env(safe-area-inset-top,0px))}.hpb{width:48px}.cards3 button{min-height:70px;font-size:13.5px}}
 @media (max-width:420px){.ap{font-size:13.5px;padding:3px 8px}.hpb{width:40px}.ab{width:54px;height:54px}.ab b{font-size:9.6px;letter-spacing:-.02em}}
 /* Paintball: the little map of the field */
-#pbMap{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(60px + env(safe-area-inset-top,0px));width:190px;height:auto;border-radius:10px;border:2px solid rgba(255,255,255,.28);background:rgba(10,16,40,.6);pointer-events:none;image-rendering:pixelated;opacity:.92}
+#pbMap{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(60px + env(safe-area-inset-top,0px));width:210px;height:auto;border-radius:10px;border:2px solid rgba(255,255,255,.28);background:rgba(10,16,40,.6);pointer-events:none;image-rendering:pixelated;opacity:.92}
 #arc.over #pbMap{display:none}
-@media (max-height:520px){#pbMap{width:150px;top:calc(50px + env(safe-area-inset-top,0px))}}
-@media (orientation:portrait){#pbMap{width:150px;top:calc(96px + env(safe-area-inset-top,0px))}}
+@media (max-height:520px){#pbMap{width:168px;top:calc(50px + env(safe-area-inset-top,0px))}}
+@media (orientation:portrait){#pbMap{width:168px;top:calc(96px + env(safe-area-inset-top,0px))}}
+/* Paintball: arrows at the edge of the screen that point to the flags and to the base */
+.pbArr{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none}
+.pbArr i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--c,#fff);border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.pbArr i:before{content:"";margin-left:4px;border-left:12px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent}
+.pbArr b{position:absolute;top:37px;left:50%;transform:translateX(-50%);font-size:11.5px;font-weight:800;color:#fff;background:rgba(10,16,40,.74);padding:2px 7px;border-radius:99px;white-space:nowrap}
+.pbArr.alert i{animation:pbBlink .45s infinite alternate}
+@keyframes pbBlink{from{opacity:1}to{opacity:.35}}
+#arc.over .pbArr{display:none!important}
+@media (orientation:portrait){#arc.pb #arcToasts{top:calc(216px + env(safe-area-inset-top,0px))}}

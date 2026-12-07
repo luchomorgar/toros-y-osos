@@ -201,11 +201,12 @@
 
   /* ---------- heroes ---------- */
   A.addHero = function (key, team, x, z, o) {
-    const d = HERO[key], g = d.make(G.looks[key] || 0);
+    const d = HERO[key] || {}, g = o && o.g || d.make(G.looks[key] || 0);   // a hero that is neither of the two brings its own model, name, colour and id
     const h = Object.assign({ kind: 'hero', id: key === 'lucho' ? 1 : 2, key, name: d.name, col: d.col, team, g, H: g.H || 1.2, x, z, y: 0, ang: team ? -1.57 : 1.57, fa: team ? -1.57 : 1.57, t: 0, ph: 0, mv: 0, r: .3, sc: 1, hp: 100, max: 100, alive: true, speed: 4.3, cd: 0, ax: team ? -1 : 1, az: 0, fire: false, buf: 0, owe: 0, sn: 0, hit: 0, inv: 0, stun: 0, aimT: 0, tp: 0, go: 0, rx: x, rz: z, local: false, bot: false, remote: false, turn: 16 }, o);
     h.ta = h.ang; g.position.set(x, 0, z); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); group.add(g); h.bar = mkBar(.9, h.col); h.ring = mkRing(h.col, .46); heroes.push(h); byId.set(h.id, h); return h;
   };
   A.hero = key => heroes.find(h => h.key === key);
+  A.get = id => byId.get(id);
   // Put a hero somewhere at once (a comeback, a dash): the other phone must jump too.
   A.place = function (h, x, z) { h.x = h.rx = x; h.z = h.rz = z; h.tp = (h.tp + 1) % 1000; };
   function ctrlHero(h, dt) {
@@ -381,7 +382,7 @@
   Net.on('left', () => { if (A.on && A.net) { A.stop(); A.note('Se cerró la sala'); } });
   // A note on the menu, for when the game is already put away.
   A.note = t => { const n = $('#moreNote'); if (n) { n.textContent = t; n.classList.remove('hidden'); } };
-  A.AV = 3;
+  A.AV = 4;
   // What a player asks for: the phone that runs the game does it.
   A.cmd = function (c, d) { if (A.net === 'guest') sendArc({ a: 'c', c, d: d || {} }); else if (gm.cmd && A.my) gm.cmd(A.my, c, d || {}); };
   A.host = () => A.net !== 'guest';
@@ -394,9 +395,10 @@
     kit.audioInit(); if (kit.SET.fs && kit.touchy) kit.goFull(); kit.keepAwake(true);
     o = Object.assign({ mode: game.modes[0].k, diff: 'normal' }, o);
     const fm = game.maps ? game.maps.find(m => m.k === o.map) || game.maps[0] : null, mk = fm ? fm.map : game.map; if (fm) o.map = fm.k;
-    if (G.map.key !== mk) G.loadMap(mk);
+    for (const p of game.opts || []) if (!p.list.some(x => x.k === o[p.k])) o[p.k] = p.def;
+    if ((game.prep && game.prep(o)) || G.map.key !== mk) G.loadMap(mk);   // prep: true when the field must be laid again (other colours)
     G.toArcade();
-    gm = A.game = game; A.key = key; A.o = o; A.net = o.net || null; A.shared = { mode: o.mode, diff: o.diff, map: o.map };
+    gm = A.game = game; A.key = key; A.o = o; A.net = o.net || null; A.shared = { mode: o.mode, diff: o.diff, map: o.map }; for (const p of game.opts || []) A.shared[p.k] = o[p.k];
     A.on = true; A.t = 0; A.nid = 10; A.paused = false; A.over = false; A.wait = 3.2; A.dirty = true; A.my = null; A.hold = false;
     evq = []; snapAcc = 0; tick = 0; lastRx = performance.now(); lostAt = 0; lastInfo = lastSide = ''; A.tip('');
     group = new T.Group(); G.scene.add(group);
@@ -409,10 +411,11 @@
     if (kit.touchy && innerHeight > innerWidth) setTimeout(() => { if (A.on) A.toast('Tip: gira el celular, se juega mejor acostado', ''); }, 1200);
   };
   // Start a game from the menu. With the partner, tell their phone to come along.
-  A.launch = function (key, mode, diff, map) {
+  A.launch = function (key, mode, diff, map, keep) {
     const game = A.games[key], m = game.modes.find(x => x.k === mode) || game.modes[0], o = { mode: m.k, diff: diff || A.rec('opt').diff || 'normal', me: kit.hero() };
+    for (const p of game.opts || []) o[p.k] = (keep && keep[p.k]) || A.rec('opt')[p.k + '_' + key] || p.def;   // the game's own choices (the size of the teams)
     if (game.maps) { map = map || A.rec('opt')['map_' + key] || game.maps[0].k; if (map === 'rnd') { const L = game.maps.filter(x => x.k !== A.lastMap); o.rnd = 1; map = L[(Math.random() * L.length) | 0].k; } o.map = A.lastMap = map; }
-    if (m.net) { if (!Net.connected) return; o.net = 'host'; sendArc({ a: 'start', g: key, o: { mode: o.mode, diff: o.diff, map: o.map }, hh: o.me, av: A.AV }); }
+    if (m.net) { if (!Net.connected) return; o.net = 'host'; const sh = { mode: o.mode, diff: o.diff, map: o.map }; for (const p of game.opts || []) sh[p.k] = o[p.k]; sendArc({ a: 'start', g: key, o: sh, hh: o.me, av: A.AV }); }
     A.start(key, o);
   };
   function clear() {
@@ -445,7 +448,7 @@
     const b = e.target.closest('[data-o]'); if (!b) return; const o = b.dataset.o; G.sfx('click');
     if (o === 'go') A.pause(false);
     else if (o === 'quit') A.stop(true);
-    else if (o === 'again') { if (A.net && !Net.connected) { A.toast('Tu pareja no está conectada', 'bad'); return; } const k = A.key, sh = A.shared, net = A.net; if (net || A.o.rnd) A.launch(k, sh.mode, sh.diff, A.o.rnd ? 'rnd' : sh.map); else A.start(k, Object.assign({}, A.o)); }
+    else if (o === 'again') { if (A.net && !Net.connected) { A.toast('Tu pareja no está conectada', 'bad'); return; } const k = A.key, sh = A.shared, net = A.net; if (net || A.o.rnd) A.launch(k, sh.mode, sh.diff, A.o.rnd ? 'rnd' : sh.map, sh); else A.start(k, Object.assign({}, A.o)); }
     else if (gm && gm.pick) gm.pick(o, b);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && A.on && !A.net && !A.over) showPause(true); });
@@ -471,6 +474,7 @@
     let tx = f.x + (L ? L.x : h.alive ? Math.sin(h.ang) * .8 : 0), tz = f.z + (L ? L.z : h.alive ? Math.cos(h.ang) * .5 : 0) + .6;
     tx = vw >= W + 3 ? W / 2 : clamp(tx, vw / 2 - 1.5, W - vw / 2 + 1.5); tz = vh >= H + 4 ? H / 2 + .6 : clamp(tz, vh / 2 - 2, H - vh / 2 + 2.6 + Math.max(0, vh - 20) * .35);   // on a tall screen the south edge must clear the buttons
     c.tx += (tx - c.tx) * k; c.tz += (tz - c.tz) * k;
+    if (W > 60 && G.sunAt) G.sunAt(c.tx, c.tz);   // in a big field the shadows follow the camera
   }
   let hudAcc = 0, cdShown = -1;
   const PITCH = .93;
@@ -531,7 +535,7 @@
     h += `<div class="gline"><span>La máquina juega</span><div class="seg3" id="moreDiff">${[['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']].map(d => `<button data-d="${d[0]}"${d[0] === diff ? ' class="on"' : ''}>${d[1]}</button>`).join('')}</div></div>`;
     for (const k of A.order) {
       const g = A.games[k], r = g.record ? g.record() : '';
-      h += `<div class="gcard" style="--gc:${g.col}"><h3>${g.name} <span class="beta">Beta</span></h3><p>${g.tag}</p>${r ? '<p class="grec">' + r + '</p>' : ''}${g.maps ? '<div class="gmaps"><span>Campo</span>' + g.maps.concat([{ k: 'rnd', name: 'Sorpresa' }]).map(m => `<button data-f="${k}" data-k="${m.k}"${(opt['map_' + k] || g.maps[0].k) === m.k ? ' class="on"' : ''}>${m.name}</button>`).join('') + '</div>' : ''}<div class="gbtns">` + g.modes.map(m => `<button class="btn${m.net ? ' blue' : ''}${m.net && !on ? ' off' : ''}" data-g="${k}" data-m="${m.k}">${m.name}<small>${m.net ? (on ? 'con ' + esc(kit.pName()) : 'entren a su sala') : m.sub || ''}</small></button>`).join('') + `</div><details><summary>Cómo se juega</summary><ul>${g.how().map(x => '<li>' + x + '</li>').join('')}</ul></details></div>`;
+      h += `<div class="gcard" style="--gc:${g.col}"><h3>${g.name} <span class="beta">Beta</span></h3><p>${g.tag}</p>${r ? '<p class="grec">' + r + '</p>' : ''}${g.maps ? '<div class="gmaps"><span>Campo</span>' + g.maps.concat([{ k: 'rnd', name: 'Sorpresa' }]).map(m => `<button data-f="${k}" data-k="${m.k}"${(opt['map_' + k] || g.maps[0].k) === m.k ? ' class="on"' : ''}>${m.name}</button>`).join('') + '</div>' : ''}${(g.opts || []).map(p => '<div class="gmaps"><span>' + p.name + '</span>' + p.list.map(m => `<button data-p="${k}" data-q="${p.k}" data-k="${m.k}"${(opt[p.k + '_' + k] || p.def) === m.k ? ' class="on"' : ''}>${m.name}</button>`).join('') + '</div>').join('')}<div class="gbtns">` + g.modes.map(m => `<button class="btn${m.net ? ' blue' : ''}${m.net && !on ? ' off' : ''}" data-g="${k}" data-m="${m.k}">${m.name}<small>${m.net ? (on ? 'con ' + esc(kit.pName()) : 'entren a su sala') : m.sub || ''}</small></button>`).join('') + `</div><details><summary>Cómo se juega</summary><ul>${g.how().map(x => '<li>' + x + '</li>').join('')}</ul></details></div>`;
     }
     h += '<p class="note">Para jugar los dos, cada quien en su celular, entren primero a su sala en <b>Jugar en línea</b> y vuelvan aquí. Si a alguno se le apaga la pantalla, la partida espera a que vuelva.</p>';
     body.innerHTML = h;
@@ -542,6 +546,7 @@
     if (b.dataset.h) { kit.setHero(b.dataset.h); G.sfx('click'); A.drawMenu(); }
     else if (b.dataset.d) { A.rec('opt').diff = b.dataset.d; A.saveRec(); G.sfx('click'); A.drawMenu(); }
     else if (b.dataset.f) { A.rec('opt')['map_' + b.dataset.f] = b.dataset.k; A.saveRec(); G.sfx('click'); A.drawMenu(); }
+    else if (b.dataset.p) { A.rec('opt')[b.dataset.q + '_' + b.dataset.p] = b.dataset.k; A.saveRec(); G.sfx('click'); A.drawMenu(); }
     else if (b.dataset.g) { const g = A.games[b.dataset.g], m = g.modes.find(x => x.k === b.dataset.m); if (m.net && !(Net.connected && Net.role)) { kit.toRoom(); return; } A.launch(b.dataset.g, m.k); }
   });
   for (const ev of ['room', 'joined', 'lost', 'left']) Net.on(ev, () => { if (!$('#scrMore').classList.contains('hidden')) A.drawMenu(); });
