@@ -1,11 +1,12 @@
-/* Paintball (Beta): one against one, capture the flag, on a big field with houses, bunkers, a river
-   and tall grass. Three hits and you are out for a moment. Every shot leaves paint: on your colour
-   you run faster, on the other one slower. */
+/* Paintball (Beta): one against one, capture the flag, on four big fields shaped like a U (the flags
+   do not face each other). Three hits and you are out for a moment. Every shot leaves paint: on your
+   colour you run faster, on the other one slower. */
 (function () {
   'use strict';
   const A = G.arc, Wd = G.world, clamp = A.clamp, rnd = A.rnd, hyp = A.hyp, wrap = A.wrap, T = THREE;
-  const COL = ['#4f8dff', '#ff5fa2'], NAME = ['Lucho', 'Yorka'], WIN = 3, TIME = 360, MAG = 8, RNG = 10.5, SP = 14, RATE = .5, ROLL = 4.5, OUT = 3.5;
-  const BOT = { easy: { react: .7, err: .3, sp: .82, gl: 0 }, normal: { react: .45, err: .17, sp: .93, gl: .5 }, hard: { react: .28, err: .08, sp: 1, gl: 1 } };
+  const COL = ['#4f8dff', '#ff5fa2'], NAME = ['Lucho', 'Yorka'], WIN = 3, TIME = 360, MAG = 8, RNG = 10.5, SP = 19, RATE = .45, ROLL = 4.5, OUT = 3.5;
+  const BOT = { easy: { react: .75, err: .34, sp: .82, gl: 0 }, normal: { react: .5, err: .2, sp: .93, gl: .5 }, hard: { react: .3, err: .1, sp: 1, gl: 1 } };
+  const FIELDS = [{ k: 'campo', map: 'arena_paint', name: 'El Campo' }, { k: 'wallst', map: 'arena_paint2', name: 'Wall Street' }, { k: 'oficina', map: 'arena_paint3', name: 'El Corporativo' }, { k: 'olimpo', map: 'arena_paint4', name: 'El Olimpo' }];
   const POW = { rapid: ['Ráfaga', '#ffc83d'], shield: ['Escudo', '#7fe3ff'], turbo: ['Turbo', '#6fe04a'], triple: ['Triple', '#c58bff'], heal: ['Curación', '#ff7a7a'] }, PK = Object.keys(POW);
   let S = null, dist = null;
 
@@ -41,28 +42,36 @@
   // If the other one is near where you point (and in sight), the shot goes at them, leading them a bit.
   // A thumb on a glass stick gets a wider cone than a mouse.
   let aimLock = false;
+  const inReach = (h, foe) => { if (!foe || !foe.alive || hidden(foe, h)) return 0; const d = hyp(foe.x - h.x, foe.z - h.z); return d > RNG + .4 || d < .25 || !A.los(h.x, h.z, foe.x, foe.z) ? 0 : d; };
   function aim(h, a) {
     aimLock = false; if (h.bot) return a;
-    const foe = A.heroes[1 - h.team]; if (!foe || !foe.alive || hidden(foe, h)) return a;
-    const d = hyp(foe.x - h.x, foe.z - h.z); if (d > RNG + .4 || d < .25 || !A.los(h.x, h.z, foe.x, foe.z)) return a;
-    const t = d / SP * .85, ta = Math.atan2(foe.x + foe.vx * t - h.x, foe.z + foe.vz * t - h.z), off = wrap(ta - a), cone = (h.tch ? .55 : .2) + Math.min(.3, .8 / d);
+    const foe = A.heroes[1 - h.team], d = inReach(h, foe); if (!d) return a;
+    const t = d / SP * .9, ta = Math.atan2(foe.x + foe.vx * t - h.x, foe.z + foe.vz * t - h.z), off = wrap(ta - a), cone = (h.tch ? .55 : .2) + Math.min(.3, .8 / d);
     if (Math.abs(off) >= cone) return a;
     aimLock = true; return a + off * (h.tch ? 1 : Math.min(1, (cone - Math.abs(off)) / (cone * .4)));   // a thumb gets the whole correction, a mouse less of it near the edge
   }
-  // The line that shows where the paint will go; it turns gold when the help has found the other one.
-  let aimL = null, lockR = null;
+  // A quick tap shoots by itself: straight at the other one if in sight (it leads a runner only halfway, so a
+  // careful aim is still better), or else to where the hero looks.
+  function tapAim(h) { const foe = A.heroes[1 - h.team], d = inReach(h, foe); if (!d) return h.ang; const t = d / SP * .5; return Math.atan2(foe.x + foe.vx * t - h.x, foe.z + foe.vz * t - h.z); }
+  // The band that shows where the paint will go, with a dot where it lands; they turn gold when the help has
+  // found the other one. On a phone, a ring under the other one says that a tap would go at them.
+  let aimL = null, aimD = null, lockR = null;
   function aimInit() {
     aimL = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .3, depthWrite: false })); aimL.visible = false; aimL.renderOrder = 3; A.group().add(aimL);
+    aimD = new T.Mesh(new T.RingGeometry(.1, .2, 14), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, side: T.DoubleSide, depthWrite: false })); aimD.rotation.x = -Math.PI / 2; aimD.visible = false; aimD.renderOrder = 3; A.group().add(aimD);
     lockR = new T.Mesh(new T.RingGeometry(.5, .64, 4), new T.MeshBasicMaterial({ color: 0xffd23d, transparent: true, opacity: .95, side: T.DoubleSide, depthWrite: false })); lockR.rotation.x = -Math.PI / 2; lockR.visible = false; lockR.renderOrder = 3; A.group().add(lockR);
   }
   function aimView() {
-    const h = A.my, show = h && h.alive && A.wait <= 0 && !A.over && A.inp.aim; aimL.visible = !!show; lockR.visible = false; if (!show) return;
-    const a = aim(h, Math.atan2(h.ax, h.az)), lock = aimLock, sx = Math.sin(a), sz = Math.cos(a), foe = A.heroes[1 - h.team]; let L = .4;
-    while (L < RNG) { const cx = Math.floor(h.x + sx * L), cz = Math.floor(h.z + sz * L); if (!Wd.inb(cx, cz)) break; const i = Wd.I(cx, cz); if (Wd.solid[i] || Wd.hgt[i] || A.occ[i]) break; L += .25; }
+    const h = A.my, live = h && h.alive && A.wait <= 0 && !A.over, show = live && A.inp.aim, foe = h && A.heroes[1 - h.team]; aimL.visible = aimD.visible = !!show; lockR.visible = false; if (!live) return;
+    if (!show) { if (h.tch && inReach(h, foe)) { lockR.visible = true; lockR.position.set(foe.x, .1, foe.z); lockR.rotation.z = A.t * 1.2; lockR.material.color.set(0xffffff); lockR.material.opacity = .5 + Math.sin(A.t * 6) * .15; } return; }
+    const a = aim(h, Math.atan2(h.ax, h.az)), lock = aimLock, sx = Math.sin(a), sz = Math.cos(a); let L = .4;
+    while (L < RNG) { const cx = Math.floor(h.x + sx * L), cz = Math.floor(h.z + sz * L); if (!Wd.inb(cx, cz)) break; const i = Wd.I(cx, cz); if (Wd.solid[i] || Wd.hgt[i] || (A.occ[i] && A.occ[i].wall)) break; L += .2; }
     if (lock) L = Math.min(L, Math.max(.6, hyp(foe.x - h.x, foe.z - h.z)));
-    aimL.position.set(h.x + sx * (L + .4) / 2, .55, h.z + sz * (L + .4) / 2); aimL.rotation.y = a; aimL.scale.set(lock ? .09 : .06, .02, Math.max(.05, L - .4));
-    aimL.material.color.set(lock ? 0xffd23d : 0xffffff); aimL.material.opacity = lock ? .8 : h.fire ? .5 : .38;
-    if (lock) { lockR.visible = true; lockR.position.set(foe.x, .1, foe.z); lockR.rotation.z = A.t * 2.5; }
+    const c = lock ? 0xffd23d : 0xffffff, ready = h.cd <= 0 && h.ammo > 0 && h.rel <= 0;
+    aimL.position.set(h.x + sx * (L + .4) / 2, .5, h.z + sz * (L + .4) / 2); aimL.rotation.y = a; aimL.scale.set(lock ? .15 : .11, .02, Math.max(.05, L - .4));
+    aimL.material.color.set(c); aimL.material.opacity = (lock ? .7 : .42) * (ready ? 1 : .55);
+    aimD.position.set(h.x + sx * L, .5, h.z + sz * L); aimD.material.color.set(c); aimD.scale.setScalar(lock ? 1.3 : 1);
+    if (lock) { lockR.visible = true; lockR.position.set(foe.x, .1, foe.z); lockR.rotation.z = A.t * 2.5; lockR.material.color.set(0xffd23d); lockR.material.opacity = .95; }
   }
 
   /* ---------- the little map in the corner ---------- */
@@ -70,8 +79,9 @@
   function miniInit() {
     const W = G.W, H = G.H, bush = G.map.bush; mm = document.createElement('canvas'); mm.id = 'pbMap'; mm.width = W * MK; mm.height = H * MK; document.getElementById('arc').appendChild(mm); mctx = mm.getContext('2d');
     mbg = document.createElement('canvas'); mbg.width = mm.width; mbg.height = mm.height; const c = mbg.getContext('2d');
-    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const i = Wd.I(x, z), k = Wd.kind[i]; if (!k) continue; c.fillStyle = k === Wd.K.WATER ? '#3f9fd0' : Wd.solid[i] || Wd.hgt[i] ? '#f1ead9' : Wd.block[i] === 7 ? '#b79a72' : bush && bush[i] ? '#2c7a40' : k === Wd.K.PATH ? '#cdbf98' : '#58a84c'; c.fillRect(x * MK, z * MK, MK, MK); }
-    for (const t of [0, 1]) { const b = base(t); c.globalAlpha = .6; c.fillStyle = COL[t]; c.fillRect((b.x - 2) * MK, (b.z - 2) * MK, 4 * MK, 4 * MK); c.globalAlpha = 1; }
+    const col = G.map.col, mini = G.map.mini || { wall: '#f1ead9', low: '#b79a72' };
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const i = Wd.I(x, z), k = Wd.kind[i]; if (!k) continue; c.fillStyle = k === Wd.K.WATER ? '#3f9fd0' : Wd.solid[i] || Wd.hgt[i] ? mini.wall : Wd.block[i] === 7 ? mini.low : bush && bush[i] ? '#2c7a40' : k === Wd.K.PATH ? col.path[0] : col.grass(x, z, i, 0); c.fillRect(x * MK, z * MK, MK, MK); }
+    for (const t of [0, 1]) { const b = base(t); c.globalAlpha = .6; c.fillStyle = COL[t]; c.fillRect((b.x - 2.5) * MK, (b.z - 2.5) * MK, 5 * MK, 5 * MK); c.globalAlpha = 1; }
   }
   function miniDraw() {
     if (!mm) return; const c = mctx, me = A.my, blink = Math.floor(A.t * 4) % 2; c.clearRect(0, 0, mm.width, mm.height); c.drawImage(mbg, 0, 0);
@@ -101,7 +111,7 @@
         else { f.x = c.x; f.z = c.z; const b = base(c.team); if (hyp(c.x - b.x, c.z - b.z) < 1.25) { S.score[c.team]++; goHome(f); A.ev('bn', '¡Punto para ' + c.name + '!', S.score[0] + ' — ' + S.score[1]); A.ev('s', 'level'); A.ev('b', b.x, 1, b.z, COL[c.team], 26, 4.5, .13); A.ev('sp', b.x, b.z, c.team, 2.4); } }
       } else {
         if (f.away > 0) { f.away -= dt; if (f.away <= 0 || (own.alive && hyp(own.x - f.x, own.z - f.z) < .9)) { if (f.away > 0) { A.ev('to', own.name + ' recuperó su bandera', 'good'); A.ev('s', 'rally'); } goHome(f); } }
-        if (foe.alive && !f.car && hyp(foe.x - f.x, foe.z - f.z) < .85) { f.car = foe.id; f.away = 0; A.ev('to', '¡' + foe.name + ' tiene la bandera de ' + NAME[f.team] + '!', ''); A.ev('s', 'charge'); }
+        if (foe.alive && !f.car && hyp(foe.x - f.x, foe.z - f.z) < .85) { f.car = foe.id; f.away = 0; A.ev('to', '¡' + foe.name + ' tiene la bandera de ' + NAME[f.team] + '!', ''); A.ev('s', 'charge'); if (foe.bot) route(foe); }
       }
     }
   }
@@ -110,7 +120,7 @@
       if (!p.k) { if ((p.t -= dt) <= 0) { p.k = PK[(Math.random() * PK.length) | 0]; A.ev('b', p.x, .7, p.z, POW[p.k][1], 6, 2, .09, 2); } continue; }
       for (const h of A.heroes) if (h.alive && hyp(h.x - p.x, h.z - p.z) < .8) {
         if (p.k === 'rapid') h.rapid = 7; else if (p.k === 'turbo') h.turbo = 7; else if (p.k === 'triple') h.triple = 7; else if (p.k === 'heal') h.hp = h.max; else h.shield = 2;
-        A.ev('fl', POW[p.k][0], h.x, 1.6, h.z, 'gold'); A.ev('s', 'upgrade'); A.ev('r', h.x, h.z, 1.3, POW[p.k][1], .45); p.k = null; p.t = 16; break;
+        A.ev('fl', POW[p.k][0], h.x, 1.6, h.z, 'gold'); A.ev('s', 'upgrade'); A.ev('r', h.x, h.z, 1.3, POW[p.k][1], .45); p.k = null; p.t = 22; break;
       }
     }
   }
@@ -124,10 +134,11 @@
     ai.seen = sees ? ai.seen + dt : 0;
     if ((ai.think -= dt) <= 0) {
       ai.think = .3; let g;
-      if (theirs.car === h.id) g = base(h.team);
+      const via = ai.via && !mine.car ? { x: ai.via[0], z: ai.via[1] } : null; if (via && hyp(via.x - h.x, via.z - h.z) < 5) ai.via = null;
+      if (theirs.car === h.id) g = ai.via && via ? via : base(h.team);
       else if (mine.car) g = foe;
       else if (mine.away > 0 && hyp(mine.x - h.x, mine.z - h.z) < hyp(theirs.x - h.x, theirs.z - h.z) + 6) g = mine;
-      else { const p = S.pads.find(q => q.k && hyp(q.x - h.x, q.z - h.z) < (h.hp < h.max ? 9 : 5)); g = p || theirs; }
+      else { const p = S.pads.find(q => q.k && hyp(q.x - h.x, q.z - h.z) < (h.hp < h.max ? 9 : 5)); g = p || (ai.via && via ? via : theirs); }
       ai.gx = g.x; ai.gz = g.z; A.flow([[g.x, g.z]], dist, true);
       if (Math.random() < .25) ai.side = -ai.side;
     }
@@ -150,6 +161,7 @@
     } else if (h.ammo <= 3 && h.rel <= 0 && h.ammo < MAG) h.rel = 1.2;
     if (theirs.car === h.id && sees && ds < 5 && h.bk > 0 && Math.random() < dt * .5) bunker(h, Math.floor(h.x + (foe.x - h.x) / ds * 1.1), Math.floor(h.z + (foe.z - h.z) / ds * 1.1));
   }
+  const route = h => { h.ai.via = G.map.via && Math.random() < .45 ? G.map.via : null; };
   function speed(h) { const p = paintAt(h.x, h.z); return (p === h.team + 1 ? 1.14 : p ? .86 : 1) * (h.turbo > 0 ? 1.32 : 1) * (S.flags[1 - h.team].car === h.id ? .88 : 1); }
 
   /* ---------- gadgets ---------- */
@@ -175,15 +187,16 @@
   }
 
   A.reg('paint', {
-    name: 'Paintball', col: '#4f8dff', map: 'arena_paint', go: '¡Por la bandera!', noHeroBar: true, aimFirst: true, vw: 21,
-    tag: 'Uno contra uno en un campo enorme, con casitas, búnkers, un río y pasto alto para esconderse. Roba la bandera del otro y llévala a tu base.',
+    name: 'Paintball', col: '#4f8dff', map: 'arena_paint', maps: FIELDS, go: '¡Por la bandera!', noHeroBar: true, aimFirst: true, tapFire: true, vw: 23, dmin: 29.5,
+    tag: 'Uno contra uno en cuatro campos enormes en forma de U: El Campo, Wall Street, El Corporativo y El Olimpo. Roba la bandera del otro y llévala a tu base.',
     modes: [{ k: 'bot', name: 'Contra la máquina', sub: 'para practicar' }, { k: 'vs', name: '1 contra 1', net: 1 }],
     how: () => ['Lucho sale del lado azul y Yorka del rosa. Gana quien lleve <b>3 banderas</b> a su base, o quien lleve más cuando se acaben los 6 minutos.',
-      'El campo es grande. Se cruza por el <b>centro</b> o por los <b>dos puentes</b>, y también se le puede dar la vuelta al río por las orillas. El <b>mapita</b> de arriba muestra las bases, las banderas y las mejoras.',
-      'Con el pulgar derecho <b>apuntas</b>; empújalo hasta el borde para <b>disparar</b>. La línea muestra a dónde va la bolita y se pone <b>amarilla</b> cuando ya le atinas: el juego te ayuda a apuntar.',
-      'Tienes 8 bolitas; se recargan solas al acabarse. <b>Tres pintadas</b> y sales unos segundos. Si llevabas la bandera, se cae.',
-      'Cúbrete en las <b>casitas</b> y los <b>búnkers</b>. Por las ventanas, las rendijas y las cercas no se pasa, pero las bolitas sí.',
-      'En el <b>pasto alto</b> el otro no te ve de lejos, a menos que dispares o lleves la bandera.',
+      'Hay <b>cuatro campos</b> y todos tienen forma de U: las banderas no quedan frente a frente. Se llega <b>dando la vuelta</b> o por el <b>atajo del centro</b>, que es más corto pero no tiene dónde cubrirse. El <b>mapita</b> muestra las bases, las banderas y las mejoras.',
+      'Con el pulgar derecho se dispara de tres formas. <b>Un toque</b>: dispara solo hacia el otro, si lo tienes a la vista. <b>Arrastrar y soltar</b>: apuntas con calma y al soltar sale el tiro. <b>Empujar hasta el borde</b>: dispara sin parar.',
+      'La franja muestra a dónde va la bolita y se pone <b>amarilla</b> cuando ya le atinas: el juego te ayuda a apuntar. Un aro blanco bajo el otro avisa que con un toque le tiras.',
+      'Tienes 8 bolitas; se recargan solas al acabarse o si dejas de disparar un momento. <b>Tres pintadas</b> y sales unos segundos. Si llevabas la bandera, se cae.',
+      'Cúbrete detrás de las <b>casas</b>, los edificios y los <b>búnkers</b>. Por las ventanas, las rendijas, las cercas y los muebles bajos no se pasa, pero las bolitas sí.',
+      'En el <b>pasto alto</b>, los arbustos, las plantas de la oficina o el trigo, el otro no te ve de lejos, a menos que dispares o lleves la bandera.',
       '<b>Rodar</b>: un salto rápido que esquiva la pintura. <b>Búnker</b>: un inflable para cubrirte. <b>Globo</b>: explota y pinta todo alrededor.',
       'La pintura queda en el piso: sobre tu color corres más rápido y sobre el otro, más lento. Si empatan en banderas, gana quien pintó más.',
       'Por el campo aparecen mejoras: ráfaga, triple, escudo, turbo y curación.',
@@ -191,24 +204,27 @@
     record() { const r = A.rec('paint'), a = []; if (r.bot) a.push('Contra la máquina: ' + (r.bot.w || 0) + ' ganadas, ' + (r.bot.l || 0) + ' perdidas'); if (r.vs) a.push('Entre ustedes: Lucho ' + (r.vs.lucho || 0) + ' — ' + (r.vs.yorka || 0) + ' Yorka'); return a.join('<br>'); },
     init(o) {
       const bs = G.map.bases;
-      S = { score: [0, 0], time: TIME, tags: [0, 0], endT: 0, pc: [0, 0], flags: [0, 1].map(t => ({ team: t, x: bs[t][0], z: bs[t][1], car: 0, away: 0 })), pads: G.map.pads.map((p, i) => ({ x: p[0], z: p[1], k: null, t: 5 + i * 2.5 })) };
+      S = { score: [0, 0], time: TIME, tags: [0, 0], endT: 0, pc: [0, 0], flags: [0, 1].map(t => ({ team: t, x: bs[t][0], z: bs[t][1], car: 0, away: 0 })), pads: G.map.pads.map((p, i) => ({ x: p[0], z: p[1], k: null, t: 4 + ((i >> 1) % 6) * 3.5 })), ld: { x: 0, z: 0 } };
       dist = dist || A.newDist(); paintInit(); aimInit(); miniInit();
-      for (const t of [0, 1]) { const h = A.addHero(t ? 'yorka' : 'lucho', t, bs[t][0] + (t ? 1.4 : -1.4), bs[t][1], { max: 3, hp: 3, speed: 4.7, ammo: MAG, rel: 0, bk: 2, bkT: 0, gl: 0, rapid: 0, turbo: 0, triple: 0, shield: 0, out: 0, ds: 0, dash: 0, da: 0, vx: 0, vz: 0, shotT: -9 }); h.px = h.x; h.pz = h.z; }
-      A.my = A.hero(o.me); if (o.mode === 'bot') { const b = A.heroes.find(h => h !== A.my); b.bot = true; b.ai = { think: 0, side: 1, seen: 0, stuck: 0, gx: b.x, gz: b.z }; }
+      for (const t of [0, 1]) { const h = A.addHero(t ? 'yorka' : 'lucho', t, bs[t][0] + (t ? 1.4 : -1.4), bs[t][1], { max: 3, hp: 3, speed: 4.7, ammo: MAG, rel: 0, bk: 2, bkT: 0, gl: 0, rapid: 0, turbo: 0, triple: 0, shield: 0, out: 0, ds: 0, dash: 0, da: 0, vx: 0, vz: 0, shotT: -9, lastShot: 0 }); h.px = h.x; h.pz = h.z; }
+      A.my = A.hero(o.me); if (o.mode === 'bot') { const b = A.heroes.find(h => h !== A.my); b.bot = true; b.ai = { think: 0, side: 1, seen: 0, stuck: 0, gx: b.x, gz: b.z }; route(b); }
       for (const f of S.flags) f.m = flagMesh(f.team); for (const p of S.pads) p.m = padMesh(p);
-      for (const t of [0, 1]) splat(bs[t][0], bs[t][1], t, 2.1);
+      for (const t of [0, 1]) splat(bs[t][0], bs[t][1], t, 2.7);
       A.setActs([{ id: 'rl', name: 'Recargar', key: 'R', code: 'KeyR' }, { id: 'ds', name: 'Rodar', key: 'Shift', code: 'ShiftLeft' }, { id: 'bk', name: 'Búnker', key: 'Q', code: 'KeyQ', cls: 'c' + A.my.team }, { id: 'gl', name: 'Globo', key: 'E', code: 'KeyE', cls: 'c' + A.my.team }]);
     },
     clear() {
       if (plane) { plane.geometry.dispose(); plane.material.dispose(); tex.dispose(); plane = null; grid = null; }
-      if (aimL) { aimL.geometry.dispose(); aimL.material.dispose(); lockR.geometry.dispose(); lockR.material.dispose(); aimL = lockR = null; }
+      if (aimL) { for (const m of [aimL, aimD, lockR]) { m.geometry.dispose(); m.material.dispose(); } aimL = aimD = lockR = null; }
       if (mm) { mm.remove(); mm = mbg = null; }
     },
-    mkThing, mkMob: () => null, bot, speed, state: () => S,
+    mkThing, mkMob: () => null, bot, speed, tapAim, state: () => S, lead: () => S.ld,
     hide: h => h !== A.my && hidden(h, A.my),
-    weapon(h) { return { k: 'ball', col: COL[h.team], dmg: 1, rate: h.rapid > 0 ? RATE * .55 : RATE, sp: SP, rng: RNG, aim, jit: .02, n: h.triple > 0 ? 3 : 1, spread: .17, sfx: 'arrow' }; },
+    weapon(h) { return { k: 'pball', col: COL[h.team], dmg: 1, rate: h.rapid > 0 ? RATE * .55 : RATE, sp: SP, rng: RNG, r: .22, aim, jit: .015, n: h.triple > 0 ? 3 : 1, spread: .17, sfx: 'pop' }; },
     canFire: h => h.ammo > 0 && h.rel <= 0,
-    onFire(h) { h.ammo--; if (h.ammo <= 0) h.rel = 1.5; },
+    onFire(h) {
+      h.ammo--; if (h.ammo <= 0) h.rel = 1.5; h.lastShot = A.t;
+      G.burst(h.x + Math.sin(h.ta) * .55, .72, h.z + Math.cos(h.ta) * .55, COL[h.team], 4, 2.4, .07); if (h === A.my) G.cam.shake = Math.max(G.cam.shake, .05);   // a puff at the barrel and a little kick
+    },
     // What the phone that holds the hero does by itself, so it answers at once: its reload, its roll and where it looks.
     own(h, dt) {
       if (A.net === 'guest') { if (h.rel > 0) { h.rel -= dt; if (h.rel <= 0) h.ammo = MAG; } if (h.ds > 0) h.ds -= dt; }
@@ -226,11 +242,17 @@
     guard(e, dmg, src) {
       if (e.kind !== 'hero') { A.ev('b', e.x, .6, e.z, '#ffffff', 3, 1.8, .08); return; }
       if (e.shield > 0) { e.shield--; e.inv = .2; A.ev('r', e.x, e.z, 1, '#7fe3ff', .3); A.ev('s', 'frost'); return false; }
-      e.inv = .25; A.ev('s', 'hurt'); A.ev('b', e.x, .9, e.z, COL[1 - e.team], 9, 3, .11); A.ev('hit', e.id);
+      e.inv = .25; A.ev('b', e.x, .9, e.z, COL[1 - e.team], 12, 3.4, .12); A.ev('hit', e.id, src && src.own || 0, Math.max(0, e.hp - dmg), Math.round(e.x * 10) / 10, Math.round(e.z * 10) / 10);
     },
     ev: {
       sp: (x, z, t, r) => splat(x, z, t, r),
-      hit(id) { if (A.my && A.my.id === id) { G.cam.shake = Math.max(G.cam.shake, .25); G.ui.kit.buzz(50); } }
+      // whoever got painted feels it; whoever painted hears it and sees how many are left
+      hit(id, by, left, x, z) {
+        const me = A.my; if (!me) return;
+        if (me.id === id) { G.cam.shake = Math.max(G.cam.shake, .25); G.ui.kit.buzz(50); G.sfx('hurt'); }
+        else if (me.id === by) { G.sfx('ding'); G.ui.kit.buzz(18); G.ui.float(left > 0 ? '¡Le diste! ' + (3 - left) + '/3' : '¡Pintado!', x, 1.7, z, left > 0 ? 'gold' : 'combo'); G.fxKit.ring(x, z, .8, '#ffffff', .25); }
+        else G.sfx('hurt');
+      }
     },
     onDeath(e, src) {
       if (e.kind === 'hero') { e.out = OUT; e.fire = false; e.dash = 0; S.tags[1 - e.team]++; A.ev('s', 'ko'); A.ev('b', e.x, .9, e.z, COL[1 - e.team], 22, 4.5, .13); A.ev('sp', e.x, e.z, 1 - e.team, 1.5); A.ev('to', '¡' + NAME[1 - e.team] + ' pintó a ' + e.name + '!', ''); }
@@ -245,9 +267,10 @@
     step(dt) {
       for (const h of A.heroes) {
         if (h.rel > 0 && (h.rel -= dt) <= 0) h.ammo = MAG;
+        if (h.alive && h.ammo < MAG && h.rel <= 0 && A.t - h.lastShot > 2.6) h.rel = 1;   // it reloads by itself when the shooting stops
         if (h.gl > 0) h.gl -= dt; if (h.rapid > 0) h.rapid -= dt; if (h.turbo > 0) h.turbo -= dt; if (h.triple > 0) h.triple -= dt; if (h.ds > 0) h.ds -= dt;
         if (h.bk < 2 && (h.bkT += dt) >= 13) { h.bkT = 0; h.bk++; }
-        if (!h.alive && (h.out -= dt) <= 0) { const b = base(h.team); A.place(h, b.x + (h.team ? 1.4 : -1.4), b.z); h.px = h.x; h.pz = h.z; h.alive = true; h.hp = h.max; h.ammo = MAG; h.rel = 0; h.inv = 1.6; h.shield = 0; A.ev('r', h.x, h.z, 1.4, COL[h.team], .5); }
+        if (!h.alive && (h.out -= dt) <= 0) { const b = base(h.team); A.place(h, b.x + (h.team ? 1.4 : -1.4), b.z); h.px = h.x; h.pz = h.z; h.alive = true; h.hp = h.max; h.ammo = MAG; h.rel = 0; h.inv = 1.6; h.shield = 0; if (h.bot) route(h); A.ev('r', h.x, h.z, 1.4, COL[h.team], .5); }
       }
       stepFlags(dt); stepPads(dt);
       S.pc[0] = pct(0); S.pc[1] = pct(1);
@@ -264,6 +287,10 @@
       for (const f of S.flags) { const c = f.car ? A.heroes[f.car - 1] : null; f.m.position.set(c ? c.x - Math.sin(c.ang) * .28 : f.x, c ? .5 : f.away > 0 ? 0 : .03, c ? c.z - Math.cos(c.ang) * .28 : f.z); f.m.rotation.y = c ? c.ang : A.t * .8; f.m.rotation.z = f.away > 0 && !c ? .5 : 0; f.m.cloth.scale.x = .56 * (1 + Math.sin(A.t * 6 + f.team) * .08); }
       for (const p of S.pads) { p.m.visible = !!p.k; if (p.k) { p.m.rotation.y += dt * 2; p.m.position.y = .7 + Math.sin(A.t * 3 + p.x) * .1; p.m.box.material = A.mat(POW[p.k][1], 0x333333); } }
       aimView();
+      // the camera looks a little ahead: to where the thumb aims, or to where the hero runs
+      const me = A.my, ld = S.ld; let lx = 0, lz = 0;
+      if (me && me.alive) { const i = A.inp; if (!me.tch) { const k = Math.min(2.2, hyp((i.gx || me.x) - me.x, (i.gz || me.z) - me.z) * .22); lx = me.ax * k; lz = me.az * k; } else if (i.aim) { lx = me.ax * 2.4; lz = me.az * 2.4; } else if (me.go > .5) { lx = Math.sin(me.fa) * 1.5; lz = Math.cos(me.fa) * 1.5; } }
+      const k = Math.min(1, dt * 3.5); ld.x += (lx - ld.x) * k; ld.z += (lz - ld.z) * k;
     },
     endView(d) {
       const me = A.my.team, w = d.w, tie = w === 2, win = w === me, mode = A.o.mode, r = A.rec('paint');

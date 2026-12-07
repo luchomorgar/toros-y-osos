@@ -18,6 +18,10 @@
 .gcard h3 .beta{margin-left:4px}
 .gcard>p{margin:4px 0 0;color:#dfe6ff;font-size:14.5px;line-height:1.35}
 .gcard .grec{color:var(--gold);font-weight:800;font-size:13.5px}
+.gmaps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.gmaps span{color:var(--mute);font-size:13.5px;font-weight:800;margin-right:2px}
+.gmaps button{border-radius:99px;padding:7px 12px;font-weight:800;font-size:14px;color:#dfe6ff;background:rgba(0,0,0,.28);border:1px solid var(--line);min-height:38px}
+.gmaps button.on{background:var(--gold);color:#3a2500;border-color:var(--gold)}
 .gbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .gbtns .btn{min-height:50px;font-size:16px;line-height:1.1;padding:6px 8px}
 .gbtns .btn small{display:block;font-size:11.5px;font-weight:700;opacity:.8}
@@ -99,7 +103,7 @@
 @media (max-height:520px){.ap{font-size:14.5px;padding:3px 9px}.ap small{font-size:10.5px}#arcMenu{width:38px;height:38px}.ab{width:54px;height:54px;border-radius:14px}.ab b{font-size:9.8px;letter-spacing:-.02em}.ab i{font-size:15px}#arcActs{gap:5px;bottom:calc(6px + env(safe-area-inset-bottom,0px))}#arcTip{bottom:calc(68px + env(safe-area-inset-bottom,0px));font-size:12.5px}#arcSide{top:calc(50px + env(safe-area-inset-top,0px))}#arcToasts{top:calc(50px + env(safe-area-inset-top,0px))}.hpb{width:48px}.cards3 button{min-height:70px;font-size:13.5px}}
 @media (max-width:420px){.ap{font-size:13.5px;padding:3px 8px}.hpb{width:40px}.ab{width:54px;height:54px}.ab b{font-size:9.6px;letter-spacing:-.02em}}
 /* Paintball: the little map of the field */
-#pbMap{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(60px + env(safe-area-inset-top,0px));width:168px;height:auto;border-radius:10px;border:2px solid rgba(255,255,255,.28);background:rgba(10,16,40,.6);pointer-events:none;image-rendering:pixelated;opacity:.92}
+#pbMap{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(60px + env(safe-area-inset-top,0px));width:190px;height:auto;border-radius:10px;border:2px solid rgba(255,255,255,.28);background:rgba(10,16,40,.6);pointer-events:none;image-rendering:pixelated;opacity:.92}
 #arc.over #pbMap{display:none}
-@media (max-height:520px){#pbMap{width:124px;top:calc(50px + env(safe-area-inset-top,0px))}}
-@media (orientation:portrait){#pbMap{width:136px;top:calc(96px + env(safe-area-inset-top,0px))}}
+@media (max-height:520px){#pbMap{width:150px;top:calc(50px + env(safe-area-inset-top,0px))}}
+@media (orientation:portrait){#pbMap{width:150px;top:calc(96px + env(safe-area-inset-top,0px))}}

@@ -53,7 +53,7 @@
   function press(id) { if (!A.on || A.over || A.paused || A.wait > 0 || !gm.act) return; gm.act(id); }
 
   /* ---------- controls: two sticks on a phone, keys and mouse on a computer ---------- */
-  const inp = A.inp = { mx: 0, mz: 0, ax: 0, az: 1, aim: false, fire: false };
+  const inp = A.inp = { mx: 0, mz: 0, ax: 0, az: 1, aim: false, fire: false, shot: 0, q: 0 };
   const keys = {}, mouse = { x: 0, y: 0, down: false, seen: false }, st = { L: null, R: null }, SR = 54;
   const stEl = { L: $('#stL'), R: $('#stR') };
   function homeSticks() {
@@ -62,18 +62,21 @@
   }
   pad.addEventListener('pointerdown', e => {
     if (!A.on) return; e.preventDefault();
-    if (e.pointerType === 'mouse') { mouse.seen = true; el.classList.add('mouse'); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) mouse.down = true; return; }
+    if (e.pointerType === 'mouse') { mouse.seen = true; el.classList.add('mouse'); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.down = true; mouse.click = 1; } return; }
     el.classList.remove('mouse'); mouse.seen = false;
     const k = e.clientX < innerWidth / 2 ? 'L' : 'R'; if (st[k]) return;
-    st[k] = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+    st[k] = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), far: 0 };
     try { pad.setPointerCapture(e.pointerId); } catch (er) { }
     const s = stEl[k]; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.classList.add('on');
   });
   pad.addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.seen = true; return; }
-    for (const k of ['L', 'R']) { const s = st[k]; if (s && s.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; let dx = s.x - s.x0, dy = s.y - s.y0; const l = hyp(dx, dy); if (l > SR) { dx *= SR / l; dy *= SR / l; } stEl[k].lastElementChild.style.transform = `translate(${dx}px,${dy}px)`; } }
+    for (const k of ['L', 'R']) { const s = st[k]; if (s && s.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; let dx = s.x - s.x0, dy = s.y - s.y0; const l = hyp(dx, dy); if (l > s.far) s.far = l; if (l > SR) { dx *= SR / l; dy *= SR / l; } stEl[k].lastElementChild.style.transform = `translate(${dx}px,${dy}px)`; } }
   });
-  const lift = e => { if (e.pointerType === 'mouse') { if (e.button === 0 || e.type !== 'pointerup') mouse.down = false; return; } for (const k of ['L', 'R']) if (st[k] && st[k].id === e.pointerId) { st[k] = null; stEl[k].lastElementChild.style.transform = ''; homeSticks(); } };
+  const lift = e => { if (e.pointerType === 'mouse') { if (e.button === 0 || e.type !== 'pointerup') mouse.down = false; return; } for (const k of ['L', 'R']) if (st[k] && st[k].id === e.pointerId) {
+      // the right thumb of a game with tapFire: a quick tap shoots by itself, letting go while aiming shoots that way once
+      if (k === 'R' && A.on && gm && gm.tapFire && e.type === 'pointerup' && !st.R.fd) { const s = st.R, dx = s.x - s.x0, dy = s.y - s.y0, l = hyp(dx, dy); if (s.far < SR * .3) { if (performance.now() - s.t < 350) inp.q = 1; } else if (l > SR * .3) inp.q = [dx / l, dy / l]; }
+      st[k] = null; stEl[k].lastElementChild.style.transform = ''; homeSticks(); } };
   pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', lift); pad.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('keydown', e => {
     if (!A.on || e.target.tagName === 'INPUT') return; const c = e.code;
@@ -89,13 +92,15 @@
   function readInput() {
     let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     if (st.L) { const dx = (st.L.x - st.L.x0) / SR, dy = (st.L.y - st.L.y0) / SR, l = hyp(dx, dy); if (l > .18) { const k = Math.min(1, l) / l; mx = dx * k; mz = dy * k; } }
-    inp.mx = mx; inp.mz = mz; inp.aim = false; inp.fire = false;
-    if (st.R) { const dx = st.R.x - st.R.x0, dy = st.R.y - st.R.y0, l = hyp(dx, dy); if (l > SR * .3) { inp.aim = true; inp.ax = dx / l; inp.az = dy / l; st.R.f = !(gm && gm.aimFirst) || l > SR * (st.R.f ? .5 : .66); inp.fire = st.R.f; } else st.R.f = false; }
+    inp.mx = mx; inp.mz = mz; inp.aim = false; inp.fire = false; inp.shot = 0;
+    if (st.R) { const dx = st.R.x - st.R.x0, dy = st.R.y - st.R.y0, l = hyp(dx, dy); if (l > SR * .3) { inp.aim = true; inp.ax = dx / l; inp.az = dy / l; st.R.f = !(gm && gm.aimFirst) || l > SR * (st.R.f ? .5 : .66); inp.fire = st.R.f; if (st.R.f) st.R.fd = 1; } else st.R.f = false; }
     else if (mouse.seen && A.my) {
       const r = G.renderer.domElement.getBoundingClientRect(); v2.set((mouse.x - r.left) / r.width * 2 - 1, 1 - (mouse.y - r.top) / r.height * 2); ray.setFromCamera(v2, G.camera);
       if (ray.ray.intersectPlane(gp, v3)) { const dx = v3.x - A.my.x, dz = v3.z - A.my.z, l = hyp(dx, dz); if (l > .2) { inp.ax = dx / l; inp.az = dz / l; inp.aim = true; inp.gx = v3.x; inp.gz = v3.z; } }
-      inp.fire = mouse.down || !!keys.Space;
+      inp.fire = mouse.down || !!keys.Space; if (mouse.click) inp.shot = 1;
     } else if (keys.Space) inp.fire = true;
+    mouse.click = 0;
+    if (inp.q) { const q = inp.q, h = A.my; inp.q = 0; if (h && h.alive && !st.R) { if (q === 1) { const a = gm.tapAim ? gm.tapAim(h) : h.ang; inp.ax = Math.sin(a); inp.az = Math.cos(a); } else { inp.ax = q[0]; inp.az = q[1]; } inp.aim = true; inp.shot = 1; } }
   }
 
   /* ---------- the ground: where one can walk, see and shoot ---------- */
@@ -197,7 +202,7 @@
   /* ---------- heroes ---------- */
   A.addHero = function (key, team, x, z, o) {
     const d = HERO[key], g = d.make(G.looks[key] || 0);
-    const h = Object.assign({ kind: 'hero', id: key === 'lucho' ? 1 : 2, key, name: d.name, col: d.col, team, g, H: g.H || 1.2, x, z, y: 0, ang: team ? -1.57 : 1.57, fa: team ? -1.57 : 1.57, t: 0, ph: 0, mv: 0, r: .3, sc: 1, hp: 100, max: 100, alive: true, speed: 4.3, cd: 0, ax: team ? -1 : 1, az: 0, fire: false, hit: 0, inv: 0, stun: 0, aimT: 0, tp: 0, go: 0, rx: x, rz: z, local: false, bot: false, remote: false, turn: 16 }, o);
+    const h = Object.assign({ kind: 'hero', id: key === 'lucho' ? 1 : 2, key, name: d.name, col: d.col, team, g, H: g.H || 1.2, x, z, y: 0, ang: team ? -1.57 : 1.57, fa: team ? -1.57 : 1.57, t: 0, ph: 0, mv: 0, r: .3, sc: 1, hp: 100, max: 100, alive: true, speed: 4.3, cd: 0, ax: team ? -1 : 1, az: 0, fire: false, buf: 0, owe: 0, sn: 0, hit: 0, inv: 0, stun: 0, aimT: 0, tp: 0, go: 0, rx: x, rz: z, local: false, bot: false, remote: false, turn: 16 }, o);
     h.ta = h.ang; g.position.set(x, 0, z); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); group.add(g); h.bar = mkBar(.9, h.col); h.ring = mkRing(h.col, .46); heroes.push(h); byId.set(h.id, h); return h;
   };
   A.hero = key => heroes.find(h => h.key === key);
@@ -207,14 +212,14 @@
     if (!h.alive || h.stun > 0 || h.lock > 0) { h.go = 0; h.fire = false; return; }
     const sp = h.speed * (gm.speed ? gm.speed(h) : 1), l = hyp(inp.mx, inp.mz);
     if (l > .01) { const k = Math.min(1, l) / l; A.move(h, inp.mx * k * sp * dt, inp.mz * k * sp * dt); h.fa = Math.atan2(inp.mx, inp.mz); h.go = sp * Math.min(1, l); } else h.go = 0;
-    h.fire = inp.fire; h.tch = st.R ? 1 : 0; if (inp.aim) { h.ax = inp.ax; h.az = inp.az; }
+    h.fire = inp.fire; h.tch = mouse.seen ? 0 : 1; if (inp.aim) { h.ax = inp.ax; h.az = inp.az; } if (inp.shot && gm.tapFire) h.buf = .5;
   }
   // A hero's weapon: aim (alone if the weapon allows it, or with a little help) and shoot. fx: only for show.
   function heroFire(h, dt, fx) {
-    if (h.cd > 0) h.cd -= dt; if (h.aimT > 0) h.aimT -= dt;
+    if (h.cd > 0) h.cd -= dt; if (h.aimT > 0) h.aimT -= dt; if (h.buf > 0) h.buf -= dt; if (h.owe > 0 && A.t - h.oweT > .7) h.owe = 0;
     if (!h.alive || h.stun > 0 || h.lock > 0 || A.wait > 0) return;
     const w = gm.weapon && gm.weapon(h); if (!w) return;
-    let fire = h.fire, a = Math.atan2(h.ax, h.az);
+    let fire = h.fire || h.buf > 0 || h.owe > 0, a = Math.atan2(h.ax, h.az);
     if (fire && w.assist) { const t = A.nearest(h, w.rng, { los: 1, things: w.things }); if (t && Math.abs(wrap(Math.atan2(t.x - h.x, t.z - h.z) - a)) < w.assist) a = Math.atan2(t.x - h.x, t.z - h.z); }
     if (fire && w.aim) a = w.aim(h, a);
     if (!fire && w.auto && !h.remote) { const t = A.nearest(h, w.rng, { los: 1, things: w.things }); if (t) { fire = true; a = Math.atan2(t.x - h.x, t.z - h.z); } }
@@ -222,8 +227,8 @@
     if (!fire) return;
     h.aimT = .35; h.ta = a;
     if (h.cd > 0 || (gm.canFire && !gm.canFire(h))) return;
-    h.cd = w.rate; const n = w.n || 1;
-    for (let i = 0; i < n; i++) A.shoot({ k: w.k, x: h.x + Math.sin(a) * .38, z: h.z + Math.cos(a) * .38, a: a + (i - (n - 1) / 2) * (w.spread || 0) + (w.jit ? rnd(-w.jit, w.jit) : 0), sp: w.sp, team: h.team, dmg: w.dmg, rng: w.rng + .6, own: h.id, hero: 1, pierce: w.pierce || 0, col: w.col, slow: w.slow || 0, kb: w.kb || 0, fx: fx ? 1 : 0 });
+    h.cd = w.rate; h.buf = 0; if (h.owe > 0) h.owe--; if (fx) h.sn = (h.sn + 1) % 100; const n = w.n || 1;
+    for (let i = 0; i < n; i++) A.shoot(Object.assign({ k: w.k, x: h.x + Math.sin(a) * .38, z: h.z + Math.cos(a) * .38, a: a + (i - (n - 1) / 2) * (w.spread || 0) + (w.jit ? rnd(-w.jit, w.jit) : 0), sp: w.sp, team: h.team, dmg: w.dmg, rng: w.rng + .6, own: h.id, hero: 1, pierce: w.pierce || 0, col: w.col, slow: w.slow || 0, kb: w.kb || 0, fx: fx ? 1 : 0 }, w.r ? { r: w.r } : null));
     if (w.sfx && (h.local || !A.net)) G.sfx(w.sfx);
     if (gm.onFire) gm.onFire(h, w, fx);
   }
@@ -257,7 +262,7 @@
   A.setModel = function (th, g) { if (th.g) { group.remove(th.g); if (th.own) G.disposeObj(th.g); } th.g = g; g.position.set(th.x, 0, th.z); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); group.add(g); };
 
   /* ---------- shots ---------- */
-  const SHOT = { coin: { s: [.22, .22, .08], col: 0xffc83d, em: 0x7a5200, spin: 14 }, star: { s: [.19, .19, .19], col: 0xe2b6ff, em: 0x7a3fb0, spin: 9 }, arrow: { s: [.06, .06, .5], col: 0xf2e6c9 }, ball: { s: [.21, .21, .21], col: 0xffffff }, bolt: { s: [.18, .18, .18], col: 0xb04aff, em: 0x5a1a9a, spin: 6 }, rock: { s: [.36, .32, .36], col: 0x9da1ad, spin: 5 }, cball: { s: [.26, .26, .26], col: 0x24262e }, ice: { s: [.18, .18, .18], col: 0xbfeeff, em: 0x2a6f8f, spin: 7 }, bomb: { s: [.34, .34, .34], col: 0xffffff, spin: 6 } };
+  const SHOT = { coin: { s: [.22, .22, .08], col: 0xffc83d, em: 0x7a5200, spin: 14 }, star: { s: [.19, .19, .19], col: 0xe2b6ff, em: 0x7a3fb0, spin: 9 }, arrow: { s: [.06, .06, .5], col: 0xf2e6c9 }, ball: { s: [.21, .21, .21], col: 0xffffff }, pball: { s: [.2, .2, .46], col: 0xffffff }, bolt: { s: [.18, .18, .18], col: 0xb04aff, em: 0x5a1a9a, spin: 6 }, rock: { s: [.36, .32, .36], col: 0x9da1ad, spin: 5 }, cball: { s: [.26, .26, .26], col: 0x24262e }, ice: { s: [.18, .18, .18], col: 0xbfeeff, em: 0x2a6f8f, spin: 7 }, bomb: { s: [.34, .34, .34], col: 0xffffff, spin: 6 } };
   // o: k, x, z, a (angle), sp, team, dmg, rng, own (who shot), and maybe y, r, pierce, col, slow, kb, lob [x, z] (thrown in an arc), hero, fx (only for show)
   A.shoot = function (o) {
     const d = SHOT[o.k] || SHOT.ball, s = Object.assign({ y: .7, r: .18, pierce: 0, t: 0 }, o);
@@ -330,7 +335,7 @@
   const F = 20;                                     // positions travel as whole numbers, 20 to a cell
   function netHost(dt) {
     if (!Net.connected) { evq.length = Math.min(evq.length, 200); return; }
-    if ((snapAcc += dt) < .1) return; snapAcc = 0; tick++;
+    if ((snapAcc += dt) < (evq.length ? .05 : .1)) return; snapAcc = 0; tick++;
     const m = { a: 's', k: tick, w: Math.ceil(A.wait * 10), p: A.paused ? 1 : 0, h: heroes.map(h => [Math.round(h.x * F), Math.round(h.z * F), Math.round(h.ang * 100), Math.ceil(h.hp), (h.alive ? 1 : 0) | (h.shooting ? 2 : 0) | (h.inv > 0 ? 4 : 0), h.tp, Math.round(h.go * 10)].concat(gm.packHero ? gm.packHero(h) : [])), m: mobs.map(e => [e.id, e.type, Math.round(e.x * F), Math.round(e.z * F), Math.ceil(e.hp / e.max * 100), (e.stun > 0 ? 1 : 0) | (e.slow > 0 ? 2 : 0) | (e.team << 2)]), g: gm.pack ? gm.pack() : 0, e: evq };
     evq = [];
     if (A.dirty || tick % 15 === 0) { A.dirty = false; m.th = things.map(e => [e.id, e.type, e.cx, e.cz, e.team, Math.ceil(e.hp / e.max * 100) || 0, e.lv]); }
@@ -365,7 +370,7 @@
     }
     else if (!A.on) { const now = performance.now(); if (d.a === 's' && now - askT > 2500 && (G.S.mode === 'menu')) { askT = now; sendArc({ a: 'ask' }); } else if (d.a === 'i' && now - askT > 1000) { askT = now; sendArc({ a: 'quit' }); } }   // the other phone is still in a game this one left
     else if (d.a === 's') { if (A.net === 'guest') applySnap(d); }
-    else if (d.a === 'i') { if (A.net !== 'host') return; const h = heroes.find(x => x.remote); if (!h) return; h.heard = performance.now(); if (d.p[7] !== h.tp) return; h.rx = d.p[0] / F; h.rz = d.p[1] / F; h.fa = d.p[2] / 100; h.ax = d.p[3] / 100; h.az = d.p[4] / 100; h.fire = !!d.p[5]; h.go = d.p[6] / 10; h.tch = d.p[8] ? 1 : 0; }
+    else if (d.a === 'i') { if (A.net !== 'host') return; const h = heroes.find(x => x.remote); if (!h) return; h.heard = performance.now(); if (d.p[7] !== h.tp) return; h.rx = d.p[0] / F; h.rz = d.p[1] / F; h.fa = d.p[2] / 100; h.ax = d.p[3] / 100; h.az = d.p[4] / 100; h.fire = !!d.p[5] && !gm.tapFire; h.go = d.p[6] / 10; h.tch = d.p[8] ? 1 : 0; if (gm.tapFire && d.p[9] !== undefined) { const n = (d.p[9] - h.sn + 100) % 100; h.sn = d.p[9]; if (n && n < 50) { h.owe = Math.min(2, h.owe + n); h.oweT = A.t; } } }
     else if (d.a === 'c') { if (A.net === 'host' && !A.over) { const h = heroes.find(x => x.remote); if (h && gm.cmd) gm.cmd(h, d.c, d.d || {}); } }
     else if (d.a === 'p') showPause(!!d.on);
     else if (d.a === 'ask') { if (A.net === 'host' && !A.over) sendArc({ a: 'start', g: A.key, o: A.shared, hh: A.my.key, av: A.AV, re: 1 }); }
@@ -376,7 +381,7 @@
   Net.on('left', () => { if (A.on && A.net) { A.stop(); A.note('Se cerró la sala'); } });
   // A note on the menu, for when the game is already put away.
   A.note = t => { const n = $('#moreNote'); if (n) { n.textContent = t; n.classList.remove('hidden'); } };
-  A.AV = 2;
+  A.AV = 3;
   // What a player asks for: the phone that runs the game does it.
   A.cmd = function (c, d) { if (A.net === 'guest') sendArc({ a: 'c', c, d: d || {} }); else if (gm.cmd && A.my) gm.cmd(A.my, c, d || {}); };
   A.host = () => A.net !== 'guest';
@@ -387,9 +392,11 @@
     const game = A.games[key]; if (!game) return;
     if (A.on) clear();
     kit.audioInit(); if (kit.SET.fs && kit.touchy) kit.goFull(); kit.keepAwake(true);
-    if (G.map.key !== game.map) G.loadMap(game.map);
+    o = Object.assign({ mode: game.modes[0].k, diff: 'normal' }, o);
+    const fm = game.maps ? game.maps.find(m => m.k === o.map) || game.maps[0] : null, mk = fm ? fm.map : game.map; if (fm) o.map = fm.k;
+    if (G.map.key !== mk) G.loadMap(mk);
     G.toArcade();
-    gm = A.game = game; A.key = key; A.o = o = Object.assign({ mode: game.modes[0].k, diff: 'normal' }, o); A.net = o.net || null; A.shared = { mode: o.mode, diff: o.diff };
+    gm = A.game = game; A.key = key; A.o = o; A.net = o.net || null; A.shared = { mode: o.mode, diff: o.diff, map: o.map };
     A.on = true; A.t = 0; A.nid = 10; A.paused = false; A.over = false; A.wait = 3.2; A.dirty = true; A.my = null; A.hold = false;
     evq = []; snapAcc = 0; tick = 0; lastRx = performance.now(); lostAt = 0; lastInfo = lastSide = ''; A.tip('');
     group = new T.Group(); G.scene.add(group);
@@ -402,9 +409,10 @@
     if (kit.touchy && innerHeight > innerWidth) setTimeout(() => { if (A.on) A.toast('Tip: gira el celular, se juega mejor acostado', ''); }, 1200);
   };
   // Start a game from the menu. With the partner, tell their phone to come along.
-  A.launch = function (key, mode, diff) {
+  A.launch = function (key, mode, diff, map) {
     const game = A.games[key], m = game.modes.find(x => x.k === mode) || game.modes[0], o = { mode: m.k, diff: diff || A.rec('opt').diff || 'normal', me: kit.hero() };
-    if (m.net) { if (!Net.connected) return; o.net = 'host'; sendArc({ a: 'start', g: key, o: { mode: o.mode, diff: o.diff }, hh: o.me, av: A.AV }); }
+    if (game.maps) { map = map || A.rec('opt')['map_' + key] || game.maps[0].k; if (map === 'rnd') { const L = game.maps.filter(x => x.k !== A.lastMap); o.rnd = 1; map = L[(Math.random() * L.length) | 0].k; } o.map = A.lastMap = map; }
+    if (m.net) { if (!Net.connected) return; o.net = 'host'; sendArc({ a: 'start', g: key, o: { mode: o.mode, diff: o.diff, map: o.map }, hh: o.me, av: A.AV }); }
     A.start(key, o);
   };
   function clear() {
@@ -437,7 +445,7 @@
     const b = e.target.closest('[data-o]'); if (!b) return; const o = b.dataset.o; G.sfx('click');
     if (o === 'go') A.pause(false);
     else if (o === 'quit') A.stop(true);
-    else if (o === 'again') { if (A.net && !Net.connected) { A.toast('Tu pareja no está conectada', 'bad'); return; } const k = A.key, sh = A.shared, net = A.net; if (net) A.launch(k, sh.mode, sh.diff); else A.start(k, Object.assign({}, A.o)); }
+    else if (o === 'again') { if (A.net && !Net.connected) { A.toast('Tu pareja no está conectada', 'bad'); return; } const k = A.key, sh = A.shared, net = A.net; if (net || A.o.rnd) A.launch(k, sh.mode, sh.diff, A.o.rnd ? 'rnd' : sh.map); else A.start(k, Object.assign({}, A.o)); }
     else if (gm && gm.pick) gm.pick(o, b);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && A.on && !A.net && !A.over) showPause(true); });
@@ -456,11 +464,12 @@
 
   /* ---------- every frame ---------- */
   function camera(k) {
-    const c = G.cam, h = A.my, asp = innerWidth / Math.max(1, innerHeight), d = clamp(((gm && gm.vw) || 15) / (.4617 * asp), 27, 60); c.zoom = d / c.base; c.yaw = 0; c.pitch = PITCH;
+    const c = G.cam, h = A.my, asp = innerWidth / Math.max(1, innerHeight), d = clamp(((gm && gm.vw) || 15) / (.4617 * asp), (gm && gm.dmin) || 27, 60); c.zoom = d / c.base; c.yaw = 0; c.pitch = PITCH;
     if (!h) return;
     const vw = .4617 * d * asp, vh = .4617 * d / Math.sin(c.pitch), W = G.W, H = G.H, f = gm.focus ? gm.focus() : h;
-    let tx = f.x + (h.alive ? Math.sin(h.ang) * .8 : 0), tz = f.z + (h.alive ? Math.cos(h.ang) * .5 : 0) + .6;
-    tx = vw >= W + 3 ? W / 2 : clamp(tx, vw / 2 - 1.5, W - vw / 2 + 1.5); tz = vh >= H + 4 ? H / 2 + .6 : clamp(tz, vh / 2 - 2, H - vh / 2 + 2.6);
+    const L = gm.lead ? gm.lead(h) : null;
+    let tx = f.x + (L ? L.x : h.alive ? Math.sin(h.ang) * .8 : 0), tz = f.z + (L ? L.z : h.alive ? Math.cos(h.ang) * .5 : 0) + .6;
+    tx = vw >= W + 3 ? W / 2 : clamp(tx, vw / 2 - 1.5, W - vw / 2 + 1.5); tz = vh >= H + 4 ? H / 2 + .6 : clamp(tz, vh / 2 - 2, H - vh / 2 + 2.6 + Math.max(0, vh - 20) * .35);   // on a tall screen the south edge must clear the buttons
     c.tx += (tx - c.tx) * k; c.tz += (tz - c.tz) * k;
   }
   let hudAcc = 0, cdShown = -1;
@@ -508,7 +517,7 @@
     for (let i = mobs.length - 1; i >= 0; i--) { const m = mobs[i]; if (!m.alive) { group.remove(m.g); group.remove(m.bar); if (m.ring) group.remove(m.ring); if (m.own) G.disposeObj(m.g); byId.delete(m.id); mobs.splice(i, 1); continue; } pose(m, run && !(m.stun > 0) ? dt : 0, m.go); if (m.ring) m.ring.position.set(m.x, .06, m.z); setBar(m, m.hp < m.max || m.showBar); }
     for (let i = things.length - 1; i >= 0; i--) { const th = things[i]; if (!th.alive) { dropThing(th); things.splice(i, 1); continue; } if (th.hit > 0) { th.hit -= dt; if (th.g) th.g.scale.setScalar(th.sc * (1 + Math.max(0, th.hit) * .9)); } setBar(th, th.bar && (th.hp < th.max || th.showBar)); }
     if (!guest) netHost(dt);
-    else if (A.my && (inAcc += dt) >= .05) { const h = A.my; inAcc = 0; sendArc({ a: 'i', p: [Math.round(h.x * F), Math.round(h.z * F), Math.round(h.fa * 100), Math.round(h.ax * 100), Math.round(h.az * 100), run && h.fire ? 1 : 0, Math.round(h.go * 10), h.tp, h.tch ? 1 : 0] }); }   // also the sign that this phone is still here
+    else if (A.my && (inAcc += dt) >= .05) { const h = A.my; inAcc = 0; sendArc({ a: 'i', p: [Math.round(h.x * F), Math.round(h.z * F), Math.round(h.fa * 100), Math.round(h.ax * 100), Math.round(h.az * 100), run && h.fire ? 1 : 0, Math.round(h.go * 10), h.tp, h.tch ? 1 : 0, h.sn] }); }   // also the sign that this phone is still here
     G.fxKit.tick(dt); camera(Math.min(1, dt * 5));
     if ((hudAcc += dt) > .1) { hudAcc = 0; if (gm.hud) { const s = gm.hud(); if (s !== lastInfo) { lastInfo = s; infoEl.innerHTML = s; } } if (gm.side) { const s = gm.side(); if (s !== lastSide) { lastSide = s; sideEl.innerHTML = s; } } if (gm.acts) gm.acts(); }
   };
@@ -522,7 +531,7 @@
     h += `<div class="gline"><span>La máquina juega</span><div class="seg3" id="moreDiff">${[['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']].map(d => `<button data-d="${d[0]}"${d[0] === diff ? ' class="on"' : ''}>${d[1]}</button>`).join('')}</div></div>`;
     for (const k of A.order) {
       const g = A.games[k], r = g.record ? g.record() : '';
-      h += `<div class="gcard" style="--gc:${g.col}"><h3>${g.name} <span class="beta">Beta</span></h3><p>${g.tag}</p>${r ? '<p class="grec">' + r + '</p>' : ''}<div class="gbtns">` + g.modes.map(m => `<button class="btn${m.net ? ' blue' : ''}${m.net && !on ? ' off' : ''}" data-g="${k}" data-m="${m.k}">${m.name}<small>${m.net ? (on ? 'con ' + esc(kit.pName()) : 'entren a su sala') : m.sub || ''}</small></button>`).join('') + `</div><details><summary>Cómo se juega</summary><ul>${g.how().map(x => '<li>' + x + '</li>').join('')}</ul></details></div>`;
+      h += `<div class="gcard" style="--gc:${g.col}"><h3>${g.name} <span class="beta">Beta</span></h3><p>${g.tag}</p>${r ? '<p class="grec">' + r + '</p>' : ''}${g.maps ? '<div class="gmaps"><span>Campo</span>' + g.maps.concat([{ k: 'rnd', name: 'Sorpresa' }]).map(m => `<button data-f="${k}" data-k="${m.k}"${(opt['map_' + k] || g.maps[0].k) === m.k ? ' class="on"' : ''}>${m.name}</button>`).join('') + '</div>' : ''}<div class="gbtns">` + g.modes.map(m => `<button class="btn${m.net ? ' blue' : ''}${m.net && !on ? ' off' : ''}" data-g="${k}" data-m="${m.k}">${m.name}<small>${m.net ? (on ? 'con ' + esc(kit.pName()) : 'entren a su sala') : m.sub || ''}</small></button>`).join('') + `</div><details><summary>Cómo se juega</summary><ul>${g.how().map(x => '<li>' + x + '</li>').join('')}</ul></details></div>`;
     }
     h += '<p class="note">Para jugar los dos, cada quien en su celular, entren primero a su sala en <b>Jugar en línea</b> y vuelvan aquí. Si a alguno se le apaga la pantalla, la partida espera a que vuelva.</p>';
     body.innerHTML = h;
@@ -532,6 +541,7 @@
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.h) { kit.setHero(b.dataset.h); G.sfx('click'); A.drawMenu(); }
     else if (b.dataset.d) { A.rec('opt').diff = b.dataset.d; A.saveRec(); G.sfx('click'); A.drawMenu(); }
+    else if (b.dataset.f) { A.rec('opt')['map_' + b.dataset.f] = b.dataset.k; A.saveRec(); G.sfx('click'); A.drawMenu(); }
     else if (b.dataset.g) { const g = A.games[b.dataset.g], m = g.modes.find(x => x.k === b.dataset.m); if (m.net && !(Net.connected && Net.role)) { kit.toRoom(); return; } A.launch(b.dataset.g, m.k); }
   });
   for (const ev of ['room', 'joined', 'lost', 'left']) Net.on(ev, () => { if (!$('#scrMore').classList.contains('hidden')) A.drawMenu(); });

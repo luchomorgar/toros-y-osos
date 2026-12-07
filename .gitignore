@@ -4,3 +4,6 @@ CLAUDE.md
 # Herramientas locales del servidor de salas
 .wrangler/
 node_modules/
+
+# Salida del generador de campos de Paintball
+dev/pb_maps.json

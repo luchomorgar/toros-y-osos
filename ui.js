@@ -22,7 +22,7 @@
   function noise(dur, vol = .2, freq = 1200, delay = 0) { const c = AU.ctx; if (!nbuf) { nbuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), t = c.currentTime + delay; s.buffer = nbuf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(g).connect(AU.fx); s.start(t); s.stop(t + dur + .02); }
   const arp = (fs, type, vol, gap, dur = .14) => fs.forEach((f, i) => tone(f, f, dur, type, vol, i * gap));
   const SFX = {
-    arrow() { noise(.06, .07, 5000); tone(900, 500, .06, 'triangle', .04); }, bolt() { noise(.12, .13, 2500); tone(300, 120, .14, 'sawtooth', .06); },
+    arrow() { noise(.06, .07, 5000); tone(900, 500, .06, 'triangle', .04); }, pop() { noise(.05, .1, 2400); tone(640, 230, .08, 'sine', .1); }, ding() { tone(1250, 1700, .07, 'triangle', .08); }, bolt() { noise(.12, .13, 2500); tone(300, 120, .14, 'sawtooth', .06); },
     cannon() { noise(.2, .28, 500); tone(160, 50, .2, 'sine', .28); }, boom() { noise(.3, .28, 800); tone(110, 40, .3, 'sine', .22); },
     frost() { tone(1200, 2000, .18, 'sine', .045); tone(1800, 2600, .2, 'sine', .03, .04); }, zap() { tone(1400, 200, .12, 'sawtooth', .06); noise(.08, .07, 6000); },
     coin() { tone(1300, 1300, .05, 'square', .03); tone(1900, 1900, .08, 'square', .03, .05); }, coinhit() { tone(2200, 1800, .05, 'triangle', .035); },

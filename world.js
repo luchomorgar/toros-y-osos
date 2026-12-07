@@ -1,7 +1,7 @@
 'use strict';
-/* Maps. A map fills a grid of up to 64x40 tiles (36x24 unless it sets its own size) with its own land, roads, scenery and rules; G.loadMap rebuilds the scene. */
+/* Maps. A map fills a grid of up to 76x50 tiles (36x24 unless it sets its own size) with its own land, roads, scenery and rules; G.loadMap rebuilds the scene. */
 (() => {
-  const T = THREE, MW = 64, MH = 40, M = VOX.M, C = VOX.C;
+  const T = THREE, MW = 76, MH = 50, M = VOX.M, C = VOX.C;
   let W = 36, H = 24;                         // size of the map being played; the arrays keep a fixed row length (MW)
   const K = { VOID: 0, GRASS: 1, PATH: 2, WATER: 3 };
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -308,53 +308,449 @@
     S.push([cx, 2.28, cz, .06, 1.5, .06, '#c9ccd4'], [cx + .46, 3.5, cz, .84, .18, .04, '#d52b1e'], [cx + .46, 3.32, cz, .84, .18, .04, '#f9e300'], [cx + .46, 3.14, cz, .84, .18, .04, '#007934']);
   }
 
-  /* The paintball field: its west half, one character per tile (the east half is the mirror).
-     . grass   = road   ~ water   H bridge   # house wall   D door   W window   _ house floor   A base floor
-     B bunker   S its slit   c crate   h hay   b barrel   r rock   T tree   C container   t tyres
-     g sandbags of the side   n yellow inflatable   f fence   % tall grass   X the paint tank in the middle
-     Windows, slits and fences are low: nobody walks through them, but the paint flies over. */
-  const PB = [
-    '................................',
-    '................................',
-    '....%%%..r...T...c...T.........~',
-    '...%%%%%...b...r.n...h...%%....~',
-    '...%%%%....CC.......T...%%%%..~~',
-    '.....%.....CC..CC........%%...~~',
-    '..T...h...b....CC...c.....BB..~~',
-    '.......r.........t....hh...S...~',
-    '....T...hh......n....c....BB...~',
-    '............===================H',
-    '.....b..t...=...g...r......c...~',
-    '....r.......=...g.....##D##....~',
-    '.......c....=..######.#___W.n.~~',
-    '..%%...T....=..#____W.D___#...~~',
-    '.%%%........=..D____#.#___W...~~',
-    '..%%....h...=..#____W.##D##....~',
-    '...gg...gg..=..##D###......r....',
-    '...g.....g..=..b.....n..c...====',
-    '....AAAA....=......t........====',
-    '...gAAAA.======================X',
-    '...gAAAA.======================X',
-    '....AAAA....=......t........====',
-    '...g.....g..=..c....h....b..====',
-    '...gg...gg..=.........BB........',
-    '...r....t...=....c.....S...n...~',
-    '..%%........=.........BB......~~',
-    '.%%%%...T...=...ffffff..CC....~~',
-    '..%%%.......=...f.h..f........~~',
-    '.....c...b..=...f....f....C....~',
-    '......r.....=..h..........C....~',
-    '............===================H',
-    '....T....h......g.....c....t...~',
-    '......####D##...g..............~',
-    '......#_____W...n.....hh...r..~~',
-    '..%%..W_____D.....t...........~~',
-    '.%%%..#_____#..c...%%%....b...~~',
-    '..%%..#######.....%%%%%...r....~',
-    '....T.....c...hh...%%%.....T...~',
-    '................................',
-    '................................'
-  ];
+  /* ----- The paintball fields. Each one is the west half of a 76x50 grid, one character per tile (the east half is the mirror):
+     ' ' nothing   . ground   , ; other grounds   = road   ~ water   H a bridge   ^ the edge (tall)   v the edge (low)
+     # wall   D door   W window   _ the floor inside   A base   F its flag   P a power-up   B bunker   S its slit
+     C a big block   X a landmark   c h b r T n small things   t d furniture   g bags of the side   f fence   % somewhere to hide
+     Windows, slits, fences and some furniture are low: nobody walks through them, but the paint flies over.
+     The rows come from a little generator that also checks that every tile can be reached. ----- */
+  const PBR = {
+    campo: [
+      '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
+      '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
+      '^^..........................~~~~~~~~~~',
+      '^^..%%%............##W####..~~~~~~~~~~',
+      '^^.%%%%%.b.gg...gg.#____c#..~~~~~~~~~~',
+      '^^%%%%%%%..gAAAAAg.#__P__W..~~~~~~~~~~',
+      '^^%%%%%%%...AAAAA..D_____#..~~~~~~~~~~',
+      '^^.%%%%%%...AAFAA..#_____#..~~~~~~~~~~',
+      '^^..%%%.....AAAAA..###D#W#..~~~~~~~~~~',
+      '^^......n..gAAAAAg..n.......~~~~~~~~~~',
+      '^^.........gg.==gg.CC.......~~~~~~~~~~',
+      '^^..BB........==...CC.......~~~~~~~~~~',
+      '^^...S.....hh.==.......CC...~~~~~~~~~~',
+      '^^..BB........==.tb...cCC...~~~~~~~~~~',
+      '^^............==............~~~~~~~~~~',
+      '^^..........g.==....CC...t..~~~~~~~~~~',
+      '^^.###W###..g.==.g..CC.b....~~~~~...r.',
+      '^^.#_____W....==.g.......n..~~~~~c.P..',
+      '^^.W_h___#....==.......h...g~~~~~.....',
+      '^^.#___P_D....==============HHHHH....X',
+      '^^.#_____#....==============HHHHH....X',
+      '^^.###D###....==.r.....c...g~~~~~.....',
+      '^^............==.........n..~~~~~.n...',
+      '^^............==.ff.fff..%%.~~~~~...T.',
+      '^^..%%%..BB...==.f....f..%%.~~~~~~~~~~',
+      '^^.%T%%T..S...==.f.h..f.%%%%~~~~~~~~~~',
+      '^^%%%%%%%BB...==......f.%%%.~~~~~~~~~~',
+      '^^%%T%%%%.....==.ffff.f.....~~~~~~~~~~',
+      '^^.%%%%%......==.......BB...~~~~~~~~~~',
+      '^^..%%%.......==.......S....~~~~~~~~~~',
+      '^^......fff.ff==.......BB.b.~~~~~~~~~~',
+      '^^............==T...ff.ff...~~~~~~~~~~',
+      '^^.......n.b..==......................',
+      '^^............==............%%%.......',
+      '^^.......%....==.........B.B%%%%..T...',
+      '^^..ffff%fff%.==.........BSB%T%.......',
+      '^^......%%%%%.==...T...........##W#D##',
+      '^^......T%%%%.==...............W_hh__b',
+      '^^............==r..............#____c_',
+      '^^..T.T.......=================D======',
+      '^^............=================D======',
+      '^^..#W#D####.T.......T...r.....#____P_',
+      '^^..#______#...................W_hh___',
+      '^^..W____P_D......BSB.%%......%##W#D##',
+      '^^..#_c____#......B%B%%%%%%.%%%%......',
+      '^^..#______#....h.%%%%%%%%%%%%%T%.....',
+      '^^.P#####W##.......%%%%%%%%.%%%%..c...',
+      '^^..................%.%.%.............',
+      'vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv',
+      '                                      '
+    ],
+    wallst: [
+      '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
+      '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
+      '^^CCC....CCCCC.#####....CCCCC..XXXXXXX',
+      '^^CCC.==.CCCCC.#___#.==.CCCCC..XXXXXXX',
+      '^^CCC.==.CCCCC.#_P_#.==.CCCCC..XXXXXXX',
+      '^^CCC.==.CCCCC.W___W.==........XXXXXXX',
+      '^^CCC.==.CCCCC.#___#.==..B.B..........',
+      '^^....==.......##D##.==..BSB....f.f.b.',
+      '^^....==T...........b==T......T.......',
+      '^^================f=========tt===f====',
+      '^^==========tt====f===============f===',
+      '^^....==.............==b......c.......',
+      '^^CCC.==.##W##W##.CC.==...,,,,,,,,r,,,',
+      '^^CCC.=t.#______#.CC.==...,f,,r,,,,,,,',
+      '^^CCC.=t.#___P__D.CC.t=...,f,,,,,,,,XX',
+      '^^CCC.==.D_c____#.CC.t=h..,f,,,,,,,,XX',
+      '^^...T==.#______#....==...,,,,r,,P,,,,',
+      '^^....==.###D##W#....==...,,,,,,,,,,,,',
+      '^^CCC.==...........T.==.....~~~~~~~~~~',
+      '^^CCC.==.T,T,,,ff,,,.==....f~~~~~~~~~~',
+      '^^CCC.ff.,%%%%%,,T,,.ff..h.f~~~~~~~~~~',
+      '^^CCC.==.,%%%%%,,,,,.==.r..f~~~~~~~~~~',
+      '^^....==.,,,,,,r,,T,.==....f~~~~~~~~~~',
+      '^^....==T............==..c.f~~~~~~~~~~',
+      '^^========tt===============f~~~~~~~~~~',
+      '^^===============tt========f~~~~~~~~~~',
+      '^^...b==............T==b...f~~~~~~~~~~',
+      '^^....==.CCCC.###W##.==....f~~~~~~~~~~',
+      '^^CCC.==.CCCC.#____#.=t.T..f~~~~~~~~~~',
+      '^^CCC.t=.CCCC.D__P_W.=t..r.f~~~~~~~~~~',
+      '^^CCC.t=.CCCC.#____#.==....f~~~~HHHH~~',
+      '^^CCC.==......##D###.==.n...~~~~HcHH~~',
+      '^^....==.............==.....HHHHHHHHHH',
+      '^^...T==.tt......tt..ff.....HHHHHHHHHH',
+      '^^CCC.==.....tt......==.n...~~~~HPcH~~',
+      '^^CCC.==...h.......b.==....f~~~~HHHH~~',
+      '^^CCC.==.ff....c.....==..h.f~~~~~~~~~~',
+      '^^....==.........b..T==....f~~~~~~~~~~',
+      '^^....=======f=f=======..h.f~~~~~~~~~~',
+      '^^..c.=================....f~~~~~~~~~~',
+      '^^....==.,,gg,,,gg,,.==CCC.f~~~~~~~~~~',
+      '^^CCC.==.,,gAAAAAg,,.==CCC.f~~~~~~~~~~',
+      '^^CCC.==.r,,AAAAA,,,.==CCC.f~~~~~~~~~~',
+      '^^CCC.ff.,,,AAFAA,,,.==....f~~~~~~~~~~',
+      '^^CCC.==.,,,AAAAA,,,.==.T..f~~~~~~~~~~',
+      '^^....==.,,gAAAAAg,,.==....f~~~~~~~~~~',
+      '^^.P..==.,,gg,,,gg,r.==.P..f~~~~~~~~~~',
+      '^^.......,,,,,,,,,,,........~~~~~~~~~~',
+      'vvvvvvvvvvvvvvvvvvvvvvvvvvvv~~~~~~~~~~',
+      '                            ~~~~~~~~~~'
+    ],
+    oficina: [
+      '^^^^^^^^^^^^^^^^^^^^^^^^^^^^          ',
+      '^^^^^^^^^^^^^^^^^^^^^^^^^^^^          ',
+      '^^.........gg...gg..#######.          ',
+      '^^.h.h.C.==gAAAAAg..#____r#.          ',
+      '^^.......==.AAAAA...#_dd__W.          ',
+      '^^.c...c.==.AAFAA...D___P_#.          ',
+      '^^.......==.AAAAA...#_____#.          ',
+      '^^.C.h...==gAAAAAg..#W#D###.          ',
+      '^^.......==gg...gg..........          ',
+      '^^.......==================.          ',
+      '^^######.==...............C.          ',
+      '^^#____W.==.fff.fff.fff.tt..          ',
+      '^^Wtt__#.==.fd..fd..fd......          ',
+      '^^#__P_D.==.f...f...f.....h.          ',
+      '^^#____#.==.............r...          ',
+      '^^##D###.==.fff.fCf.fff.....          ',
+      '^^.......==.fd..fd..fd...n..          ',
+      '^^##D###.==.f...f...f..b....          ',
+      '^^#___r#.==..............n.g          ',
+      '^^#____D.===================HHHHHHHHHH',
+      '^^Wtt__#.===================HHHHHHHHHH',
+      '^^#____W.==............c.n.g          ',
+      '^^######.==.BBBSBBBh.c......          ',
+      '^^.......==.............t...          ',
+      '^^.......==..........b..t...          ',
+      '^^CC.CC..==..tt..tt.........          ',
+      '^^..P....==.....P.........r.          ',
+      '^^CC.CC..==...........C.....          ',
+      '^^.......==..tt..tt....tt...          ',
+      '^^CC.CC..==.................          ',
+      '^^.......==.r.......r.....n.          ',
+      '^^CC.CC..==.................          ',
+      '^^.......==...........................',
+      '^^.......==......%%%%........tt...n.XX',
+      '^^..%%%b.==..%%%%%%%%%T...............',
+      '^^.%%T%%.==..%%%T%%%%%%%%....n..tt....',
+      '^^.%%%%%.==..%%%%%%T%%%.............P.',
+      '^^..%%%..==.....%%%%%.......r.n.......',
+      '^^.......==...........................',
+      '^^.......=============================',
+      '^^.......=============================',
+      '^^.......==...........................',
+      '^^.C.C.C.==.fff.fff.fCf.fff...###D#WW#',
+      '^^.......==.fd..fd..fd..fd....#r______',
+      '^^.h.c.C.==.f...f...f...f.....D_P_____',
+      '^^.......==...................#__ttttt',
+      '^^.P...r.==.fdf.fdf.fdf.fdf...W_______',
+      '^^............................########',
+      'vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv',
+      '                                      '
+    ],
+    olimpo: [
+      '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
+      '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
+      '^^....................................',
+      '^^..T.....T...T..,,,,,,,r,,T,.Tr_r_r_r',
+      '^^.....T.........,h,h,h,,,,,,.._______',
+      '^^..........T....,,,,,,,,c,,,..r____XX',
+      '^^.T.....T.......,r,c,P,,,,c,.._____XX',
+      '^^....T..........,,,,,,,r,,,,..r__P___',
+      '^^...........T...,h,h,h,,,c,,T._______',
+      '^^..T......T.....,,,,,,,,,,,,..r_r_r__',
+      '^^.....T.t....................,,,b,,,,',
+      '^^.P..........========================',
+      '^^..%%%%%.....========================',
+      '^^.T%T%T%%....==......................',
+      '^^.%%%%%%%....==.t.##W####............',
+      '^^..%%%%%.....==...#_____#........r...',
+      '^^............==...D___c_W............',
+      '^^.fff.fff.T.t==...#_____#............',
+      '^^............==...###D###..          ',
+      '^^.###W##.....==............          ',
+      '^^.#____#.....==....ffffff..          ',
+      '^^.W_P__D.....==..ff........          ',
+      '^^.#____#.....==.f...ffff...          ',
+      '^^.#___c#.....==.f..f.......          ',
+      '^^.##D###.....==.f..f...r.b.          ',
+      '^^............==........P...          ',
+      '^^.....t......==.f..f...r...          ',
+      '^^..XX...BB...==.f..f.......          ',
+      '^^..XX....S...==.f...ffff...          ',
+      '^^..XX...BB...==..ff........          ',
+      '^^............==....ffffff..      b...',
+      '^^.......t....==......n....g      ..P.',
+      '^^.ff.ffff..r.==.r..........HHHHHH...X',
+      '^^............==............HHHHHH...X',
+      '^^.r%%%.t.T.r.==.r....n....g      ....',
+      '^^.%%%%%......==............      b...',
+      '^^.%T%%%t...r.==.r.....BB...          ',
+      '^^.%%%%%......==....t..S....          ',
+      '^^.%%%%.b...r.==.r.....BB...          ',
+      '^^.t..........==............          ',
+      '^^.........gg.==gg..%%%%%...          ',
+      '^^..t...C..gAAAAAg.%%%T%%%..          ',
+      '^^......C...AAAAA..%%%%%%%..          ',
+      '^^..........AAFAA...%%%%%c..          ',
+      '^^....T.....AAAAA...C.......          ',
+      '^^.........gAAAAAg..C.......          ',
+      '^^.P.......gg...gg.f.ff..P..          ',
+      '^^..........................          ',
+      'vvvvvvvvvvvvvvvvvvvvvvvvvvvv          ',
+      '                                      '
+    ]
+  };
+  const PW = 76, PH = 50, TC = ['#4f8dff', '#ff5fa2'], TD = ['#2f6fd9', '#d9418a'], N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const PB_TAXI = [[0, .6, 0, 3.4, 1.6, 7, '#f5c518'], [0, 2.2, -.3, 3, 1.4, 3.6, '#f5c518'], [0, 2.3, -.3, 3.1, 1, 3, '#2b3a55'], [1.7, 0, 2.2, .6, 1.2, 1.4, '#111111'], [-1.7, 0, 2.2, .6, 1.2, 1.4, '#111111'], [1.7, 0, -2.2, .6, 1.2, 1.4, '#111111'], [-1.7, 0, -2.2, .6, 1.2, 1.4, '#111111'], [0, 3.6, -.3, 1, .3, .6, '#ffffff'], [1, 1.3, 3.52, .7, .5, .1, '#fff6c0'], [-1, 1.3, 3.52, .7, .5, .1, '#fff6c0'], [1, 1.3, -3.52, .7, .5, .1, '#e0433a'], [-1, 1.3, -3.52, .7, .5, .1, '#e0433a']];
+  const pbTuft = (x, z, cols, h0, h1, n = 4) => { for (let k = 0; k < n; k++) S.push([x + .18 + R() * .64, 0, z + .18 + R() * .64, .3, h0 + R() * (h1 - h0), .3, cols[k % cols.length]]); };
+  const pbNoise = (b, x, z, k = 22) => { const n = (noise(x * .5 + 9, z * .5 + 3) - .5) * k; return `rgb(${Math.round(b[0] + n)},${Math.round(b[1] + n)},${Math.round(b[2] + n * .5)})`; };
+  // a wooden walk over the water, with a rail wherever the water is
+  function pbPlanks(x, z, at, c0, c1, rail) {
+    for (let k = 0; k < 4; k++) S.push([x + .125 + k * .25, -.14, z + .5, .23, .14, 1, k & 1 ? c0 : c1]);
+    for (const [dx, dz] of N4) if (at(x + dx, z + dz) === '~') { S.push([x + .5 + dx * .46, .3, z + .5 + dz * .46, dx ? .07 : 1, .07, dz ? .07 : 1, rail]); for (const e of [-.44, .44]) S.push([x + .5 + (dx ? dx * .46 : e), -.2, z + .5 + (dz ? dz * .46 : e), .1, .52, .1, rail]); }
+  }
+  // a building with lit windows on the side that looks at the camera (and on one flank, when asked)
+  function pbTower(cx, cz, w, d, h, col, side) {
+    S.push([cx, 0, cz, w, h, d, col], [cx, h, cz, w + .1, .1, d + .1, '#4a4f5c']);
+    const fl = Math.floor((h - .2) / .5), nx = Math.max(1, Math.round(w / .6)), nz = Math.max(1, Math.round(d / .6));
+    for (let f = 0; f < fl; f++) {
+      const y = .2 + f * .5;
+      for (let k = 0; k < nx; k++) { const lit = hash(cx * 7 + k, cz * 5 + f) > .45; (lit ? GL : S).push([cx - w / 2 + (k + .5) * w / nx, y, cz + d / 2 + .012, w / nx * .58, .3, .03, lit ? (hash(k, f + cx) > .5 ? '#ffe9a8' : '#ffd27a') : '#22304a']); }
+      if (side) for (let k = 0; k < nz; k++) { const lit = hash(cx * 3 + k, cz * 9 + f) > .45; (lit ? GL : S).push([cx + side * (w / 2 + .012), y, cz - d / 2 + (k + .5) * d / nz, .03, .3, d / nz * .58, lit ? '#ffe9a8' : '#22304a']); }
+    }
+  }
+  // a low wall that follows its neighbours
+  function pbLow(x, z, at, set, h, th, col, cap) {
+    const ew = set.includes(at(x - 1, z)) || set.includes(at(x + 1, z)), ns = set.includes(at(x, z - 1)) || set.includes(at(x, z + 1)), cx = x + .5, cz = z + .5;
+    if (ew || !ns) S.push([cx, 0, cz, 1, h, th, col], [cx, h, cz, 1, .05, th + .04, cap]);
+    if (ns) S.push([cx, 0, cz, th, h, 1, col], [cx, h, cz, th + .04, .05, 1, cap]);
+  }
+
+  /* what each field looks like: the ground under every character and the thing that stands on it */
+  const PBS = {
+    campo: {
+      path: ['#e9dfc6', '#f1e8d2'], mini: { wall: '#f1ead9', low: '#b79a72' },
+      ground: (c, x, z, a) => c === '_' ? (a ? '#b08a5a' : '#a67f50') : c === '#' || c === 'D' || c === 'W' ? '#8a6a48' : pbNoise(c === '%' ? (a ? [70, 160, 70] : [64, 152, 66]) : c === '^' || c === 'v' ? (a ? [86, 180, 74] : [80, 172, 70]) : a ? [104, 204, 84] : [94, 194, 76], x, z),
+      // the cream house, the red barns and the blue house of the village
+      wall: (x, z) => { const mx = x < 38 ? x : 75 - x; return mx > 29 ? { b: '#b5533c', t: '#f4efe4', h: 1.3 } : z > 30 ? { b: '#cfe3ee', t: '#3b6fd9', h: 1.15 } : mx < 12 ? { b: '#b5533c', t: '#f4efe4', h: 1.15 } : { b: '#f1e6cf', t: '#c96a4a', h: 1.15 }; },
+      bunk: ['#9aa0aa', '#7d828c'],
+      rim(x, z) { const r = R(); if (r < .62) VOX.put(S, r < .3 ? M.pine((R() * 2) | 0) : M.tree(R() < .5 ? C.leaf : C.leafD, C.leafL, (R() * 2) | 0), x + .5, 0, z + .5, .13 + R() * .04, (R() * 4) | 0); else if (r < .8) VOX.put(S, M.rock(), x + .5, 0, z + .5, .17, (R() * 4) | 0); else pbTuft(x, z, ['#3f9a4a', '#2f8a45'], .3, .6); },
+      rimLow(x, z) { S.push([x + .5, 0, z + .5, .08, .42, .08, C.woodD], [x + .5, .3, z + .5, 1, .06, .05, x % 2 ? TC[0] : TC[1]]); },
+      c: (x, z) => AR.crate(x, z), h: (x, z) => AR.hay(x, z), b: (x, z) => AR.barrel(x, z), r: (x, z) => AR.rock(x, z), n: (x, z) => AR.bag(x, z, '#ffc83d'),
+      T: (x, z) => VOX.put(S, R() < .5 ? M.pine((R() * 2) | 0) : M.tree(R() < .5 ? C.leaf : C.leafD, C.leafL, (R() * 2) | 0), x + .5, 0, z + .5, .12 + R() * .02, (R() * 4) | 0),
+      t(x, z) { const cx = x + .5, cz = z + .5; S.push([cx, 0, cz, .8, .28, .8, '#1c1c22'], [cx, .28, cz, .72, .26, .72, '#2a2b33'], [cx, .54, cz, .8, .28, .8, '#1c1c22'], [cx, .82, cz, .4, .03, .4, '#3a3d46']); },
+      C(x, z, w, h) { const k = ['#d9483b', '#2f8fb0', '#e8a020', '#3f9a4a'][(hash(x < 38 ? x : 75 - x - w + 1, z) * 4) | 0], d = VOX.mixC(k, '#000000', .3), cx = x + w / 2, cz = z + h / 2; S.push([cx, 0, cz, w, 1.25, h, k], [cx, .12, cz, w + .03, .08, h + .03, d], [cx, 1.05, cz, w + .03, .08, h + .03, d], [cx, 1.25, cz, w - .06, .04, h - .06, VOX.mixC(k, '#ffffff', .3)]); },
+      // the paint tank on the island, half of each colour
+      X(x, z, w, h) { const cx = x + w / 2, cz = z + h / 2; S.push([cx, 0, cz, 1.92, .3, 1.92, '#8a8f9c'], [cx, .3, cz, 1.72, 1.5, 1.72, '#e9ebef'], [cx, 1.8, cz, 1.92, .16, 1.92, '#8a8f9c'], [cx - .44, 1.96, cz, .8, .12, 1.5, TC[0]], [cx + .44, 1.96, cz, .8, .12, 1.5, TC[1]], [cx - .87, 1.2, cz - .4, .04, .6, .3, TC[0]], [cx + .87, 1.3, cz + .4, .04, .5, .3, TC[1]], [cx - .4, 1, cz + .87, .3, .8, .04, TC[0]], [cx + .4, 1.1, cz - .87, .3, .7, .04, TC[1]], [cx, .3, cz + .87, .5, .5, .04, '#ffc83d']); },
+      f(x, z, at) { const cx = x + .5, cz = z + .5; S.push([cx, 0, cz, .14, .72, .14, C.woodD]); for (const [dx, dz] of N4) if (at(x + dx, z + dz) === 'f') for (const y of [.26, .5]) S.push([cx + dx * .25, y, cz + dz * .25, dx ? .5 : .07, .08, dz ? .5 : .07, C.wood]); },
+      hide: (x, z) => pbTuft(x, z, ['#3f9a4a', '#2f8a45'], .4, .72),
+      bridge: (x, z, at) => pbPlanks(x, z, at, C.wood, C.woodL, C.woodD),
+      deco(c, x, z) { if (c === '.' && R() < .045) VOX.put(S, M.flower(FL[(R() * 5) | 0]), x + .2 + R() * .6, 0, z + .2 + R() * .6, .055, 0); }
+    },
+
+    wallst: {
+      path: ['#383b43', '#3d4048'], bed: '#33455a', dirt: ['#6a625c', '#726a63'], flat: 1, mini: { wall: '#e2a868', low: '#8d93a3' },
+      ground: (c, x, z, a) => c === ';' || c === '%' ? pbNoise(c === '%' ? (a ? [70, 150, 72] : [64, 142, 68]) : a ? [96, 186, 78] : [86, 176, 70], x, z) : c === ',' ? (a ? '#d8d2c2' : '#cfc8b8') : c === '_' ? (a ? '#c9b79a' : '#bfad90') : c === '#' || c === 'D' || c === 'W' ? '#8a8f9c' : c === '^' ? '#6a6e78' : a ? '#b9bcc4' : '#aeb1ba',
+      // the bank is of stone, the shops of brick
+      wall: (x, z) => z > 10 && z < 19 ? { b: '#d9d2c0', t: '#8a8f9c', h: 1.3 } : z < 9 ? { b: '#a8574a', t: '#f4efe4', h: 1.25 } : { b: '#c0825a', t: '#1f6f4a', h: 1.25 },
+      bunk: ['#b5b8c0', '#ff8a3d'],
+      rim(x, z) {
+        if (z < 2) { if (!(x & 1) && !z) pbTower(x + 1, 1, 1.86, 1.86, 2.6 + hash(x, 3) * 3.4, ['#3a4a6b', '#4a5d82', '#2f3d5c', '#55657f', '#6b7a99', '#405878'][(hash(x + 2, 1) * 6) | 0], 0); }
+        else if (!(z & 1) && (x === 0 || x === 74)) pbTower(x + 1, z + 1, 1.86, 1.86, 1.5 + hash(x, z) * 1.5, ['#a8574a', '#c0825a', '#8a6a5a', '#d9c7a8', '#7d6f8a', '#4a5d82'][(hash(x + 5, z) * 6) | 0], x ? -1 : 1);
+      },
+      rimLow(x, z) { S.push([x + .5, 0, z + .3, 1, .4, .3, '#9aa0aa'], [x + .5, .4, z + .3, 1, .06, .36, '#c9ccd4']); },
+      c: (x, z) => AR.crate(x, z), n: (x, z) => AR.bag(x, z, '#ff8a3d'),
+      // a hot-dog cart or a newspaper stand
+      h(x, z) {
+        const cx = x + .5, cz = z + .5;
+        if (hash(x, z) < .5) S.push([cx, 0, cz, .78, .1, .5, '#2a2d36'], [cx, .1, cz, .8, .5, .56, '#e9ebef'], [cx, .6, cz, .84, .06, .6, '#c0392b'], [cx + .3, .66, cz, .05, .7, .05, '#8a8f9c'], [cx - .24, 1.3, cz, .5, .07, 1, '#ffc83d'], [cx + .24, 1.3, cz, .5, .07, 1, '#e0433a'], [cx, .3, cz + .285, .5, .2, .02, '#ffc83d']);
+        else { S.push([cx, 0, cz, .9, 1, .8, '#1f6f4a'], [cx, 1, cz, 1, .08, .95, '#17573a'], [cx, .4, cz + .41, .7, .44, .02, '#16181d']); for (let k = 0; k < 4; k++) S.push([cx - .27 + k * .18, .44, cz + .425, .14, .2, .02, ['#ffc83d', '#e0433a', '#4f8dff', '#f4f4ee'][k]]); }
+      },
+      // a mail box or a litter bin
+      b(x, z) { const cx = x + .5, cz = z + .5; if (hash(x, z) < .5) S.push([cx, 0, cz, .42, .1, .36, '#1f3f80'], [cx, .1, cz, .5, .6, .44, '#2f5fb0'], [cx, .7, cz, .5, .1, .36, '#3b6fd9'], [cx, .5, cz + .23, .3, .05, .02, '#16181d']); else S.push([cx, 0, cz, .5, .62, .5, '#3a4a3f'], [cx, .62, cz, .56, .06, .56, '#2a2d36'], [cx, .25, cz + .26, .3, .2, .02, '#f4f4ee']); },
+      r(x, z) { const cx = x + .5, cz = z + .5; S.push([cx, 0, cz, .9, .36, .9, '#b5b8c0'], [cx, .36, cz, .8, .04, .8, '#5a3d22'], [cx, .4, cz, .7, .42, .7, '#3fae4a'], [cx + .1, .82, cz - .05, .4, .2, .4, '#5cc85a']); },
+      T(x, z) { S.push([x + .5, 0, z + .5, .62, .1, .62, '#8a8f9c']); VOX.put(S, M.tree(R() < .5 ? C.leaf : C.leafD, C.leafL, 0), x + .5, .1, z + .5, .1, (R() * 4) | 0); },
+      t(x, z, w, h) { const k = hash(x < 38 ? x : 75 - x, z); VOX.put(S, k < .7 ? PB_TAXI : re(PB_TAXI, { '#f5c518': k < .85 ? '#3b6fd9' : '#22252e' }), x + w / 2, 0, z + h / 2, .24, w > h ? 1 : 0); },
+      // the blocks one walks around
+      C(x, z, w, h) { const k = hash(x < 38 ? x : 75 - x - w + 1, z), hh = 1.3 + k * .5, cx = x + w / 2, cz = z + h / 2; pbTower(cx, cz, w - .12, h - .12, hh, ['#a8574a', '#c0825a', '#8a6a5a', '#d9c7a8', '#7d6f8a'][(k * 5) | 0], 0); S.push([cx, .62, cz + h / 2 + .02, w * .8, .07, .16, [C.red, '#1f8a4c', C.blue, '#e8842c'][(hash(x, z + 7) * 4) | 0]], [cx + w * .2, hh + .1, cz - h * .15, .5, .3, .5, '#8a8f9c']); },
+      X(x, z, w, h) {
+        const cx = x + w / 2;
+        if (w > 6) {   // the Exchange: steps, columns and a pediment
+          const CR = '#ebe4d2', CL = '#f6f1e3', CD = '#d6cfbd';
+          S.push([cx, 0, z + 1.7, w, 2.2, 3.4, CR], [cx, 0, z + 3.9, w, .12, .9, '#cfc8b8'], [cx, 0, z + 4.4, w - .6, .06, .5, '#bdb6a6'], [cx, 1.9, z + 3.7, w - .2, .3, .7, CD], [cx, 0, z + 3.42, 1.3, 1.3, .04, '#2b2f45']);
+          for (let k = 0; k < 8; k++) S.push([x + .9 + k * (w - 1.8) / 7, .12, z + 3.75, .34, 1.78, .34, CL]);
+          for (let k = 0; k < 5; k++) S.push([cx, 2.2 + k * .22, z + 3.6, w - 1.4 - k * 2.5, .22, .6, CR]);
+          S.push([cx, 2.2, z + 1.5, w - .4, .5, 2.6, '#b8b1a1'], [x + .5, 2.2, z + 3.8, .06, 1.6, .06, '#8a8f9c'], [x + w - .5, 2.2, z + 3.8, .06, 1.6, .06, '#8a8f9c'], [x + .8, 3.4, z + 3.8, .5, .34, .04, TC[0]], [x + w - .8, 3.4, z + 3.8, .5, .34, .04, TC[1]]);
+          GL.push([cx, 1.45, z + 3.43, w - 2.4, .2, .03, '#38e06a'], [cx - .9, .3, z + 3.44, .3, .8, .03, '#ffe9a8'], [cx + .9, .3, z + 3.44, .3, .8, .03, '#ffe9a8']);
+        } else S.push([cx, 0, z + h / 2, w - .5, .4, h - .3, '#8a8f9c'], [cx, .4, z + h / 2, w - .8, .08, h - .5, '#a3a7b3']);   // the bull stands on this one
+      },
+      f: (x, z, at) => { pbLow(x, z, at, 'f', .46, .34, '#c9ccd4', '#ff8a3d'); },
+      hide(x, z) { pbTuft(x, z, ['#2f7a3f', '#3a8a48'], .42, .7); if (R() < .4) S.push([x + .3 + R() * .4, .6, z + .3 + R() * .4, .12, .1, .12, FL[(R() * 5) | 0]]); },
+      bridge: (x, z, at) => pbPlanks(x, z, at, '#8a6a48', '#9a7a56', '#5a4632'),
+      deco(c, x, z, at) {
+        if (c === '=') { if (at(x + 1, z) === '=' && at(x - 1, z) !== '=' && at(x + 2, z) !== '=' && z & 1) S.push([x + 1, -.058, z + .5, .08, .012, .5, '#e8c84a']); if (at(x, z + 1) === '=' && at(x, z - 1) !== '=' && at(x, z + 2) !== '=' && x & 1) S.push([x + .5, -.058, z + 1, .5, .012, .08, '#e8c84a']); }
+        else if (c === '.' && hash(x * 3, z * 7) < .035) { S.push([x + .12, 0, z + .12, .06, 1.2, .06, '#2a2d36'], [x + .12, 1.2, z + .2, .06, .05, .22, '#2a2d36']); GL.push([x + .12, 1.14, z + .28, .1, .06, .1, '#ffe9a8']); }
+        else if (c === ';' && R() < .12) VOX.put(S, M.flower(FL[(R() * 5) | 0]), x + .2 + R() * .6, 0, z + .2 + R() * .6, .055, 0);
+      },
+      // boats in the harbour
+      extra() { VOX.put(S, BCH.yacht(), 38, -.42, 41.5, .3, 1); VOX.put(S, BCH.lancha('#e0433a'), 31.5, -.4, 38, .17, 0); VOX.put(S, BCH.lancha('#3b6fd9'), 44.5, -.4, 38, .17, 2); VOX.put(S, BCH.lancha('#ffc83d'), 38, -.4, 26, .16, 1); for (const [x, z] of [[33, 22], [43, 22], [30, 45], [46, 45]]) S.push([x, -.2, z, .3, .34, .3, '#e0433a'], [x, .14, z, .12, .14, .12, '#f4f4ee']); },
+      // the golden bull of the plaza
+      extras(grp) { const gold = { '#7a3f24': '#e0a528', '#5a2c18': '#b9831a', '#c99a78': '#f2c34a', '#efe6cf': '#ffe08a', '#ff3b30': '#ffe9a8', '#111': '#8a6212', '#3a1a14': '#8a6212', '#1c1612': '#b9831a' }, bull = VOX.withPal(gold, () => VOX.ENEMY.bull(false)); bull.scale.setScalar(1.25); bull.position.set(38, .48, 15); bull.rotation.y = Math.PI / 2; grp.add(bull); }
+    },
+
+    oficina: {
+      path: ['#d9dce3', '#cfd3db'], dirt: ['#b5b8c0', '#aeb1ba'], stone: ['#8a8f9c', '#7d828c', '#6b6f7a'], flat: 1, mini: { wall: '#f4f4ee', low: '#2d3b5c' },
+      ground: (c, x, z, a) => c === '_' ? (a ? '#b08a5a' : '#a67f50') : c === '%' ? (a ? '#5f9a4e' : '#578f48') : c === '^' || c === 'v' ? '#d3d6dc' : c === 'B' || c === 'S' ? '#e9e2d2' : a ? '#5f7494' : '#586d8c',
+      wall: () => ({ b: '#e9ebef', t: '#c3c7cf', h: 1.2, th: .14, glass: '#9fd0f0' }),
+      bunk: ['#f4f4ee', '#c9b79a'], low: 'tdn',
+      // the outside wall of the floor, with its windows
+      rim(x, z) {
+        const cx = x + .5, cz = z + .5, wall = (px, pz, ew) => { S.push([px, 0, pz, ew ? 1 : .4, .5, ew ? .4 : 1, '#e9ebef'], [px, 1.3, pz, ew ? 1 : .4, .3, ew ? .4 : 1, '#e9ebef']); GLS.push([px, .5, pz, ew ? 1 : .2, .8, ew ? .2 : 1, '#9fd0f0']); if ((ew ? x : z) % 3 === 0) S.push([px, .5, pz, ew ? .12 : .3, .8, ew ? .3 : .12, '#c3c7cf']); };
+        if (z === 1 && x > 0 && x < 75) wall(cx, cz + .3, true); if (x === 1 && z > 0) wall(cx + .3, cz, false); if (x === 74 && z > 0) wall(cx - .3, cz, false);
+      },
+      rimLow(x, z) { S.push([x + .5, 0, z + .3, 1, .3, .3, '#e9ebef']); GLS.push([x + .5, .3, z + .3, 1, .45, .1, '#9fd0f0']); },
+      // a glass rail around the atrium
+      edge(x, z, dx, dz) { GLS.push([x + .5 + dx * .46, 0, z + .5 + dz * .46, dx ? .06 : 1, .55, dz ? .06 : 1, '#9fd0f0']); S.push([x + .5 + dx * .46, .55, z + .5 + dz * .46, dx ? .08 : 1, .05, dz ? .08 : 1, '#c3c7cf']); },
+      c: (x, z) => VOX.put(S, OFF.boxes(), x + .5, 0, z + .5, .2, (R() * 4) | 0),
+      h(x, z) { const k = hash(x, z); VOX.put(S, k < .4 ? OFF.copier() : k < .75 ? OFF.vending() : OFF.fridge(), x + .5, 0, z + .5, k < .4 ? .125 : k < .75 ? .14 : .16, 0); },
+      b: (x, z) => VOX.put(S, OFF.cooler(), x + .5, 0, z + .5, .11, 0),
+      r: (x, z) => VOX.put(S, OFF.plant(), x + .5, 0, z + .5, .125, (R() * 4) | 0),
+      T: (x, z) => VOX.put(S, OFF.plant(), x + .5, 0, z + .5, .19, (R() * 4) | 0),
+      n: (x, z) => VOX.put(S, OFF.beanbag(['#ffc83d', '#ff8a3d', '#5fd24a', '#c58bff'][(hash(x, z) * 4) | 0]), x + .5, 0, z + .5, .2, (R() * 4) | 0),
+      // racks of servers when they come in pairs, filing cabinets when alone
+      C(x, z, w, h) {
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+          const cx = x + i + .5, cz = z + j + .5;
+          if (w > 1) { S.push([cx, 0, cz, .96, 1.3, .8, '#2a2d36'], [cx, 1.3, cz, 1, .05, .84, '#16181d']); for (let k = 0; k < 4; k++) for (let m = 0; m < 3; m++) GL.push([cx - .27 + m * .27, .2 + k * .27, cz + .41, .1, .05, .02, hash(cx * 5 + m, cz * 3 + k) > .5 ? '#5dff8a' : '#4f8dff']); }
+          else { S.push([cx, 0, cz, .86, 1.1, .8, '#9aa0aa'], [cx, 1.1, cz, .9, .04, .84, '#8a909a']); for (let k = 0; k < 3; k++) S.push([cx, .08 + k * .34, cz + .405, .76, .28, .02, '#aeb4bf'], [cx, .2 + k * .34, cz + .42, .26, .05, .03, '#55575f']); }
+        }
+      },
+      // low furniture: the meeting table, the ping-pong table, a sofa or two little tables
+      t(x, z, w, h, at) {
+        const cx = x + w / 2, cz = z + h / 2;
+        if ([at(x - 1, z), at(x, z - 1), at(x + w, z), at(x, z + h)].includes('_')) { S.push([cx, .4, cz, w - .1, .07, .64, '#7a5a3e'], [cx, 0, cz, w - .5, .4, .14, '#55575f']); for (let i = 0; i < w; i++) S.push([x + i + .5, .47, cz + (i & 1 ? .12 : -.12), .3, .02, .22, '#c3c7cf'], [x + i + .5, .47, cz + (i & 1 ? .01 : -.23), .3, .2, .02, '#aeb4bf']); }
+        else if (h > w) VOX.put(S, OFF.pingpong(), cx, 0, cz, .105, 1);
+        else if (hash(x < 38 ? x : 75 - x, z) < .5) VOX.put(S, OFF.sofa(['#3b6fd9', '#c0392b', '#3fae4a'][(hash(x, z + 3) * 3) | 0]), cx, 0, cz, .115, 0);
+        else for (let i = 0; i < w; i++) VOX.put(S, OFF.table(i & 1 ? '#ff8a3d' : '#4f8dff'), x + i + .5, 0, cz, .095, 0);
+      },
+      d(x, z, w) { if (w > 1) VOX.put(S, OFF.bigDesk(), x + w / 2, 0, z + .5, .11, 2); else VOX.put(S, OFF.desk(['#7dc4ff', '#5dff8a', '#ffe14a', '#ff9ad0'][(hash(x, z) * 4) | 0], ['#3b6fd9', '#c0392b', '#2a2d36', '#3fae4a'][(hash(z, x) * 4) | 0]), x + .5, 0, z + .52, .1, 0); },
+      // the big screen of the game corner
+      X(x, z, w) { const cx = x + w / 2, cz = z + .5; VOX.put(S, OFF.tv(), cx, 0, cz, .18, 0); GL.push([cx - .62, .8, cz + .03, 1.2, 1.3, .03, TC[0]], [cx + .62, .8, cz + .03, 1.2, 1.3, .03, TC[1]], [cx, 1.2, cz + .05, .12, .5, .03, '#ffffff']); },
+      f: (x, z, at) => pbLow(x, z, at, 'fC', .62, .14, '#aeb4bf', '#6b7fa8'),
+      hide(x, z) { pbTuft(x, z, ['#3fae4a', '#2f9a36', '#5cc85a'], .45, .8); },
+      deco(c, x, z) { if (c === 'S') S.push([x + .5, .4, z + .5, .6, .04, .5, '#9aa0aa'], [x + .5, .44, z + .3, .06, .2, .06, '#c3c7cf']); else if (c === 'B' && hash(x, z) < .4) S.push([x + .5, .93, z + .5, .34, .3, .3, hash(z, x) < .5 ? '#2a2d36' : '#e0433a']); }
+    },
+
+    olimpo: {
+      path: ['#e8dfc8', '#f0e8d4'], dirt: ['#b09a78', '#a8926f'], stone: ['#cfc6b0', '#c3b9a2', '#a89e88'], mini: { wall: '#c96a4a', low: '#8a7a5c' },
+      ground: (c, x, z, a) => c === ',' ? (a ? '#ece6d6' : '#e2dbc9') : c === '_' ? (a ? '#f4efe4' : '#d9d2c0') : c === '#' || c === 'D' || c === 'W' ? '#cfc6b0' : c === '%' ? pbNoise(a ? [214, 180, 86] : [205, 171, 78], x, z, 14) : c === '^' ? pbNoise(a ? [168, 162, 148] : [158, 152, 138], x, z, 14) : c === 'v' ? '#cfc6b0' : pbNoise(a ? [176, 192, 108] : [166, 183, 100], x, z),
+      wall: () => ({ b: '#f4efe4', t: '#c96a4a', h: 1.15 }),
+      bunk: [MB[1], MB[0]],
+      rim(x, z) {
+        const r = R(), cx = x + .5, cz = z + .5;
+        if (r < .4) VOX.put(S, GRK.cypress((R() * 3) | 0), cx, 0, cz, .13 + R() * .03, 0);
+        else if (r < .78) { const h = .5 + R() * .8; S.push([cx, 0, cz, .96, h, .96, R() < .5 ? '#a8a294' : '#989284'], [cx + .1, h, cz - .1, .6, .3, .6, '#b5af9f']); }
+        else VOX.put(S, GRK.stump(2 + ((R() * 3) | 0)), cx, 0, cz, .16, (R() * 4) | 0);
+      },
+      rimLow(x, z) { const cx = x + .5, cz = z + .4; S.push([cx, 0, cz, 1, .12, .3, MB[1]], [cx - .25, .12, cz, .12, .26, .12, MB[0]], [cx + .25, .12, cz, .12, .26, .12, MB[0]], [cx, .38, cz, 1, .08, .26, MB[0]]); },
+      edge(x, z, dx, dz) { if (R() < .45) S.push([x + .5 + dx * .4 + (dz ? R() * .5 - .25 : 0), 0, z + .5 + dz * .4 + (dx ? R() * .5 - .25 : 0), .24, .1 + R() * .12, .24, R() < .5 ? MB[2] : '#a8a294']); },
+      c(x, z) { const P = ['#c96a3e', '#b8562e', '#d9a05a']; VOX.put(S, GRK.amphora(P[(R() * 3) | 0]), x + .3, 0, z + .6, .19, 0); VOX.put(S, GRK.amphora(P[(R() * 3) | 0]), x + .7, 0, z + .36, .16, 0); if (R() < .6) VOX.put(S, GRK.amphora(P[(R() * 3) | 0]), x + .68, 0, z + .78, .12, 0); },
+      h: (x, z) => VOX.put(S, GRK.stall(['#c0392b', '#3b6fd9', '#e8a020', '#7a2f6a'][(hash(x, z) * 4) | 0]), x + .5, 0, z + .5, .17, 0),
+      b(x, z) { VOX.put(S, GRK.brazier(), x + .5, 0, z + .5, .2, 0); GL.push([x + .5, .68, z + .5, .36, .22, .36, '#ff8a2a'], [x + .52, .88, z + .48, .2, .2, .2, '#ffd24a']); },
+      r: (x, z, at) => VOX.put(S, GRK.column(at(x - 1, z) === '_' || at(x + 1, z) === '_' || at(x, z + 1) === '_' ? 8 : 6), x + .5, 0, z + .5, .2, 0),
+      T(x, z) { if (R() < .5) VOX.put(S, GRK.cypress((R() * 3) | 0), x + .5, 0, z + .5, .13 + R() * .02, 0); else VOX.put(S, GRK.olive(), x + .5, 0, z + .5, .13, (R() * 4) | 0); },
+      n: (x, z) => AR.bag(x, z, '#e8b84a'),
+      t: (x, z) => VOX.put(S, GRK.stump(2 + ((R() * 3) | 0)), x + .5, 0, z + .5, .2, (R() * 4) | 0),
+      C(x, z, w, h) { const cx = x + w / 2, cz = z + h / 2; S.push([cx, 0, cz, w, 1.05, h, MB[0]], [cx, .66, cz, w + .04, .1, h + .04, MB[2]], [cx, 1.05, cz, w - .2, .12, h - .2, MB[1]], [cx + .2, 1.17, cz - .1, .4, .2, .4, MB[0]]); },
+      X(x, z, w, h) {
+        const cx = x + w / 2, cz = z + h / 2;
+        if (w === 4) { S.push([cx, 0, cz, 3.4, .5, 1.7, MB[1]], [cx, .5, cz, 3, .1, 1.4, MB[0]]); VOX.put(S, GRK.statue(), cx, .6, cz, .27, 0); for (const d of [-1.3, 1.3]) { VOX.put(S, GRK.brazier(), cx + d, .5, cz + .5, .14, 0); GL.push([cx + d, .98, cz + .5, .26, .16, .26, '#ff8a2a'], [cx + d, 1.12, cz + .5, .14, .14, .14, '#ffd24a']); } }   // Zeus in his temple
+        else if (h === 3) VOX.put(S, GRK.horse(), cx, 0, cz, .21, 0);                                                                              // the wooden horse
+        else { S.push([cx, 0, cz, 1.7, .3, 1.7, MB[1]]); VOX.put(S, GRK.statue(), cx, .3, cz, .19, 0); }
+      },
+      f(x, z) { S.push([x + .5, 0, z + .5, 1, .34, 1, MB[1]], [x + .5, .34, z + .5, .9, .06, .9, MB[0]]); },
+      hide: (x, z) => pbTuft(x, z, ['#d9b84a', '#c9a23a', '#e3c860'], .45, .78, 5),
+      deco(c, x, z) { if (c === '.' && R() < .04) { if (R() < .6) VOX.put(S, M.flower(FL[(R() * 5) | 0]), x + .2 + R() * .6, 0, z + .2 + R() * .6, .055, 0); else S.push([x + .2 + R() * .6, 0, z + .2 + R() * .6, .22, .1, .2, MB[2]]); } }
+    }
+  };
+
+  // Lay a field on the ground: the land first, then whatever stands on each tile.
+  function paintBuild(def, at, o) {
+    const bush = def.bush = new Uint8Array(N), wet = !!def.liquid, isW = c => c === '#' || c === 'W' || c === 'D', lowSet = o.low || '';
+    kind.fill(0); block.fill(0); solid.fill(0); bridge.fill(0); hgt.fill(0); rocky.fill(0);
+    for (let z = 0; z < PH; z++) for (let x = 0; x < PW; x++) { const c = at(x, z), i = I(x, z); kind[i] = c === ' ' ? 0 : c === '~' ? K.WATER : c === '=' || c === 'H' ? K.PATH : K.GRASS; if (c === 'H' && wet) bridge[i] = 2; }
+    for (let z = 0; z < PH; z++) for (let x = 0; x < PW; x++) {
+      const c = at(x, z); if (c === ' ' || c === '~') continue;
+      const m = x < 38 ? 0 : 1, i = I(x, z), cx = x + .5, cz = z + .5;
+      if (c === '^') { shut(x, z, x, z); o.rim(x, z); }
+      else if (c === 'v') { block[i] = 7; o.rimLow(x, z); }
+      else if (c === '#' || c === 'D' || c === 'W') {
+        const k = o.wall(x, z), ew = isW(at(x - 1, z)) || isW(at(x + 1, z)), ns = isW(at(x, z - 1)) || isW(at(x, z + 1)), th = k.th || 1;
+        if (c === '#') {
+          shut(x, z, x, z);
+          if (th === 1) S.push([cx, 0, cz, 1, k.h, 1, k.b], [cx, k.h, cz, 1.06, .12, 1.06, k.t]);
+          else { if (ew) { GLS.push([cx, .08, cz, 1, k.h - .08, th * .6, k.glass]); S.push([cx, 0, cz, 1, .08, th, k.t], [cx, k.h, cz, 1, .07, th, k.t]); } if (ns) { GLS.push([cx, .08, cz, th * .6, k.h - .08, 1, k.glass]); S.push([cx, 0, cz, th, .08, 1, k.t], [cx, k.h, cz, th, .07, 1, k.t]); } if (ew === ns) S.push([cx, 0, cz, th + .06, k.h + .07, th + .06, k.b]); }
+        } else {
+          const w = th === 1 ? 1 : th, post = th === 1 ? .12 : th + .04;
+          if (c === 'W') { block[i] = 7; S.push([cx, 0, cz, ew ? 1 : w * .8, .5, ew ? w * .8 : 1, k.b], [cx, .5, cz, ew ? 1 : w * .9, .06, ew ? w * .9 : 1, k.t]); }
+          for (const d of [-.44, .44]) S.push([cx + (ew ? d : 0), 0, cz + (ew ? 0 : d), post, k.h + .12, post, k.t]);
+          S.push([cx, k.h, cz, ew ? 1 : w * .2 + .04, .12, ew ? w * .2 + .04 : 1, k.t]);
+        }
+      }
+      else if (c === 'B') { shut(x, z, x, z); S.push([cx, 0, cz, 1, .95, 1, o.bunk[0]], [cx, .95, cz, 1.06, .12, 1.06, o.bunk[1]]); }
+      else if (c === 'S') { block[i] = 7; S.push([cx, 0, cz, 1, .42, 1, o.bunk[0]]); if (!o.low) S.push([cx, .82, cz, 1.06, .25, 1.06, o.bunk[1]]); }
+      else if (c === 'H') { if (wet) o.bridge(x, z, at); }
+      else if (c === 'F') S.push([cx, 0, cz, .8, .03, .8, '#ffffff']);
+      else if (c === 'g') AR.bag(x, z, TC[m]);
+      else if (c === 'f') { block[i] = 7; o.f(x, z, at); }
+      else if (c === '%') { bush[i] = 1; o.hide(x, z); }
+      else if (c === 'C' || c === 'X' || c === 't' || c === 'd') {
+        if (lowSet.includes(c)) block[i] = 7; else shut(x, z, x, z);
+        if (at(x - 1, z) !== c && at(x, z - 1) !== c) { let w = 1, h = 1; while (at(x + w, z) === c) w++; while (at(x, z + h) === c) h++; o[c](x, z, w, h, at); }
+      }
+      else if (o[c] && c.length === 1 && 'chbrTn'.includes(c)) { o[c](x, z, at); if (lowSet.includes(c)) { block[i] = 7; solid[i] = 0; } else shut(x, z, x, z); }
+      if (o.deco) o.deco(c, x, z, at);
+      if (o.edge && !block[i] && !solid[i]) for (const [dx, dz] of N4) if (at(x + dx, z + dz) === ' ') o.edge(x, z, dx, dz);
+    }
+    // a banner behind each base, so each side knows its home from afar
+    for (const t of [0, 1]) { const b = def.bases[t], x = b[0] + (t ? 3.5 : -3.5), z = b[1] - 3.5; S.push([x, 0, z, .1, 3.1, .1, '#e9e2d0'], [x + (t ? -.55 : .55), 2.35, z, 1, .7, .06, TC[t]], [x, 3.1, z, .16, .16, .16, C.gold]); }
+    if (o.extra) o.extra();
+  }
+  function paintField(key, d) {
+    const rows = PBR[key], o = PBS[key], at = (x, z) => x >= 0 && z >= 0 && x < PW && z < PH ? rows[z][x < 38 ? x : 75 - x] : ' ';
+    let fx = 0, fz = 0, road = null, via = null; const pads = [];
+    rows.forEach((r, z) => { for (let x = 0; x < 38; x++) { const c = r[x]; if (c === 'F') { fx = x; fz = z; } else if (c === 'P') pads.push([x + .5, z + .5], [75.5 - x, z + .5]); else if (c === '=') { if (!road && r[x + 1] === '=' && r[x + 2] === '=') road = [[x + .5, z + .5], [x + 2.5, z + .5]]; if (x === 37 && !via) via = [38, z + .5]; } } });
+    return Object.assign({
+      arena: 1, seed: 37, size: [PW, PH], land: { pow: 12, noise: 0, flat: o.flat }, goal: { x: -30, z: -30 }, halfNames: ['oeste', 'este'], half: cx => cx < 38 ? 'N' : 'S',
+      homes: { N: [fx + .5, fz + .5], S: [75.5 - fx, fz + .5] }, paths: { N: road }, bases: [[fx + .5, fz + .5], [75.5 - fx, fz + .5]], pads, via, mini: o.mini,
+      col: { path: o.path, bed: o.bed || '#c8b27a', dirt: o.dirt || ['#845430', '#8d5b34'], dirtRock: '#868a97', stone: o.stone || STONE, plaza: '#b5ae9a', rock: (h, a) => a ? '#a3a7b3' : '#969aa7', grass: (x, z, i, a) => { const c = at(x, z); return c === 'A' || c === 'F' ? (a ? TC : TD)[x < 38 ? 0 : 1] : o.ground(c, x, z, a); } },
+      build() { paintBuild(this, at, o); }, extras: o.extras
+    }, d);
+  }
 
   const MAPS = G.MAPS = {
     /* ================= arenas for "Otros juegos" (they never show among the maps) ================= */
@@ -378,62 +774,11 @@
       },
       extras(grp, anim) { for (const [x, z] of this.gates) portalGlow(grp, anim, x, z, 0xff7a3a); }
     },
-    // Paintball: a big field, the same from both ends, with houses, bunkers, a river and tall grass to hide in.
-    arena_paint: {
-      arena: 1, name: 'El Campo', sky: ['#5cc4ff', '#dff5ff'], sun: [0xfff3da, 2.6], hemi: [0xeaf6ff, 0x8aa070, 1.6], cloud: 0xffffff, seed: 37, size: [64, 40], land: { pow: 12, noise: .02 }, force: [[1, 1, 62, 38]],
-      goal: { x: -30, z: -30 }, homes: { N: [8.5, 20.5], S: [55.5, 20.5] }, halfNames: ['oeste', 'este'], half: cx => cx < 32 ? 'N' : 'S',
-      paths: { N: [[9.5, 19.5], [30.5, 19.5]], S: [[33.5, 19.5], [54.5, 19.5]] },
-      bases: [[6, 20], [58, 20]], pads: [[27.5, 20], [36.5, 20], [32, 9.5], [32, 30.5], [14.5, 5.5], [49.5, 5.5], [14.5, 34.5], [49.5, 34.5]],
-      liquid: { type: 'water', col: ['#3fa9f5', '#4ab3fb'], cells() { const o = []; PB.forEach((r, z) => { for (let x = 0; x < 32; x++) if (r[x] === '~') o.push([x, z], [63 - x, z]); }); return o; } },
-      col: AR.col((x, z, i, a) => { const b = MAPS.arena_paint.bush && MAPS.arena_paint.bush[i] ? (a ? [70, 160, 70] : [64, 152, 66]) : a ? [104, 204, 84] : [94, 194, 76], n = (noise(x * .5 + 9, z * .5 + 3) - .5) * 22; return `rgb(${Math.round(b[0] + n)},${Math.round(b[1] + n)},${Math.round(b[2] + n * .5)})`; }, ['#e9dfc6', '#f1e8d2']),
-      build() {
-        const TC = ['#4f8dff', '#ff5fa2'], TD = ['#2f6fd9', '#d9418a'], CON = ['#d9483b', '#2f8fb0', '#e8a020', '#3f9a4a'], bush = this.bush = new Uint8Array(N);
-        const at = (x, z) => inb(x, z) ? PB[z][x < 32 ? x : 63 - x] : '.', isW = c => c === '#' || c === 'W' || c === 'D';
-        // the three houses: the cream one, the blue one by the river and the red barn
-        const hcol = (x, z) => { const mx = x < 32 ? x : 63 - x; return z > 30 ? ['#b5533c', '#f4efe4'] : mx > 21 ? ['#cfe3ee', '#3b6fd9'] : ['#f1e6cf', '#c96a4a']; };
-        for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
-          const c = at(x, z); if (c === '.' || c === '~') continue;
-          const m = x < 32 ? 0 : 1, mx = m ? 63 - x : x, i = I(x, z), cx = x + .5, cz = z + .5, a = (x + z) & 1;
-          if (!kind[i]) kind[i] = K.GRASS;
-          if (c === '=') kind[i] = K.PATH;
-          else if (c === 'H') { kind[i] = K.PATH; bridge[i] = 1; }
-          else if (c === 'A') S.push([cx, 0, cz, 1, .03, 1, a ? TC[m] : TD[m]]);
-          else if (c === '_') S.push([cx, 0, cz, 1, .03, 1, a ? '#b08a5a' : '#a67f50']);
-          else if (c === '#') { const k = hcol(x, z); shut(x, z, x, z); S.push([cx, 0, cz, 1, 1.15, 1, k[0]], [cx, 1.15, cz, 1.06, .12, 1.06, k[1]]); }
-          else if (c === 'D' || c === 'W') {
-            const k = hcol(x, z), ew = isW(at(x - 1, z)) || isW(at(x + 1, z));     // the wall it sits in runs east-west
-            S.push([cx, 0, cz, 1, .03, 1, '#8a6a48']);
-            if (c === 'W') { block[i] = 7; S.push([cx, 0, cz, ew ? 1 : .8, .5, ew ? .8 : 1, k[0]], [cx, .5, cz, ew ? 1 : .9, .06, ew ? .9 : 1, k[1]]); }
-            for (const d of [-.44, .44]) S.push([cx + (ew ? d : 0), 0, cz + (ew ? 0 : d), .12, 1.27, .12, k[1]]);
-            S.push([cx, 1.15, cz, ew ? 1 : .2, .12, ew ? .2 : 1, k[1]]);
-          }
-          else if (c === 'B') { shut(x, z, x, z); S.push([cx, 0, cz, 1, .95, 1, '#9aa0aa'], [cx, .95, cz, 1.06, .12, 1.06, '#7d828c']); }
-          else if (c === 'S') { block[i] = 7; S.push([cx, 0, cz, 1, .42, 1, '#9aa0aa'], [cx, .82, cz, 1.06, .25, 1.06, '#7d828c']); }
-          else if (c === 'c') AR.crate(x, z);
-          else if (c === 'h') AR.hay(x, z);
-          else if (c === 'b') AR.barrel(x, z);
-          else if (c === 'r') AR.rock(x, z);
-          else if (c === 'g') AR.bag(x, z, TC[m]);
-          else if (c === 'n') AR.bag(x, z, '#ffc83d');
-          else if (c === 'T') deco(R() < .5 ? M.pine((R() * 2) | 0) : M.tree(R() < .5 ? C.leaf : C.leafD, C.leafL, (R() * 2) | 0), cx, cz, .12 + R() * .02, (R() * 4) | 0, 2);
-          else if (c === 'C') { const k = CON[mx < 14 ? 0 : z < 8 ? 1 : z < 27 ? 2 : 3], d = VOX.mixC(k, '#000000', .3); shut(x, z, x, z); S.push([cx, 0, cz, 1, 1.25, 1, k], [cx, .12, cz, 1.03, .08, 1.03, d], [cx, 1.05, cz, 1.03, .08, 1.03, d], [cx, 1.25, cz, .94, .04, .94, VOX.mixC(k, '#ffffff', .3)]); }
-          else if (c === 't') { shut(x, z, x, z); S.push([cx, 0, cz, .8, .28, .8, '#1c1c22'], [cx, .28, cz, .72, .26, .72, '#2a2b33'], [cx, .54, cz, .8, .28, .8, '#1c1c22'], [cx, .82, cz, .4, .03, .4, '#3a3d46']); }
-          else if (c === 'f') {
-            block[i] = 7; S.push([cx, 0, cz, .14, .72, .14, C.woodD]);
-            for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(x + dx, z + dz) === 'f') for (const y of [.26, .5]) S.push([cx + dx * .25, y, cz + dz * .25, dx ? .5 : .07, .08, dz ? .5 : .07, C.wood]);
-          }
-          else if (c === '%') { bush[i] = 1; for (let k = 0; k < 4; k++) S.push([x + .18 + R() * .64, 0, z + .18 + R() * .64, .3, .4 + R() * .32, .3, k & 1 ? '#3f9a4a' : '#2f8a45']); }
-          else if (c === 'X') shut(x, z, x, z);
-        }
-        // the paint tank in the middle of the square, half of each colour
-        S.push([32, 0, 20, 1.92, .3, 1.92, '#8a8f9c'], [32, .3, 20, 1.72, 1.5, 1.72, '#e9ebef'], [32, 1.8, 20, 1.92, .16, 1.92, '#8a8f9c'], [31.56, 1.96, 20, .8, .12, 1.5, TC[0]], [32.44, 1.96, 20, .8, .12, 1.5, TC[1]],
-          [31.13, 1.2, 19.6, .04, .6, .3, TC[0]], [32.87, 1.3, 20.4, .04, .5, .3, TC[1]], [31.6, 1, 20.87, .3, .8, .04, TC[0]], [32.4, 1.1, 19.13, .3, .7, .04, TC[1]], [32, .3, 20.87, .5, .5, .04, '#ffc83d']);
-        // a banner behind each base, so each side knows its home from afar
-        for (const m of [0, 1]) { const x = m ? 60.5 : 3.5; S.push([x, .84, 20, .1, 2.3, .1, '#e9e2d0'], [x, 2.35, 20, .06, .7, 1.2, TC[m]], [x, 3.14, 20, .16, .16, .16, C.gold]); }
-        for (let x = 1; x < W - 1; x++) for (const z of [.6, H - .6]) if (kind[I(x, Math.floor(z))]) S.push([x + .5, 0, z, .08, .42, .08, C.woodD], [x + .5, .3, z, 1, .06, .05, x % 2 ? TC[0] : TC[1]]);
-        for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) { const i = I(x, z); if (kind[i] !== K.GRASS || block[i] || at(x, z) !== '.') continue; if (R() < .045) deco(M.flower(FL[(R() * 5) | 0]), x + .2 + R() * .6, z + .2 + R() * .6, .055, 0, 0); }
-      }
-    },
+    // Paintball: four big fields shaped like a U, the same from both ends. The flags do not face each other.
+    arena_paint: paintField('campo', { name: 'El Campo', sky: ['#5cc4ff', '#dff5ff'], sun: [0xfff3da, 2.6], hemi: [0xeaf6ff, 0x8aa070, 1.6], cloud: 0xffffff, liquid: { type: 'water', col: ['#3fa9f5', '#4ab3fb'], cells: () => [] } }),
+    arena_paint2: paintField('wallst', { name: 'Wall Street', sky: ['#3d4f9a', '#ffc79a'], sun: [0xffe0b8, 2.5], hemi: [0xd8deff, 0x6a6272, 1.8], cloud: 0xf6cdc4, seed: 51, liquid: { type: 'water', col: ['#2f7fb8', '#3789c2'], opacity: .88, cells: () => [] } }),
+    arena_paint3: paintField('oficina', { name: 'El Corporativo', sky: ['#78aee3', '#eef5fb'], sun: [0xfffaf0, 2.2], hemi: [0xf4f8ff, 0x8a8f9c, 1.75], cloud: 0xffffff, seed: 91 }),
+    arena_paint4: paintField('olimpo', { name: 'El Olimpo', sky: ['#3a8fe0', '#ffe9c4'], sun: [0xfff0d0, 2.6], hemi: [0xeaf4ff, 0xb9a070, 1.6], cloud: 0xffffff, seed: 77 }),
     // Duelo de castillos: one castle at each end, two roads between them and a gold mine in the middle.
     arena_duelo: {
       arena: 1, name: 'El Duelo', sky: ['#62bbff', '#d9f1ff'], sun: [0xfff0d2, 2.5], hemi: [0xe6f3ff, 0x9a8460, 1.55], cloud: 0xffffff, seed: 53, size: [40, 22], land: { pow: 9, noise: .03 },
@@ -1345,7 +1690,7 @@
     for (let z = Math.floor(g.z - 2.25); z <= Math.floor(g.z + 2.24); z++) for (let x = Math.floor(g.x - 2.25); x <= Math.floor(g.x + 2.24); x++) if (inb(x, z) && kind[I(x, z)] !== K.PATH) { block[I(x, z)] = 1; solid[I(x, z)] = 1; }
     for (const k in def.homes) { const h = def.homes[k], i = I(Math.floor(h[0]), Math.floor(h[1])); if (kind[i] === K.GRASS) block[i] = 4; }
     def.build();
-    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (bridge[I(x, z)]) {
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (bridge[I(x, z)] === 1) {   // (2: a field draws its own)
       for (let i = 0; i < 4; i++) S.push([x + .125 + i * .25, -.12, z + .5, .23, .12, 1.14, lq.type === 'lava' ? (i & 1 ? '#2a2529' : '#3a3338') : i & 1 ? C.wood : C.woodL]);
       for (const dz of [-.56, .56]) S.push([x + .5, .3, z + .5 + dz, 1, .07, .07, C.woodD], [x + .08, -.1, z + .5 + dz, .1, .5, .1, C.woodD], [x + .92, -.1, z + .5 + dz, .1, .5, .1, C.woodD]);
     }
