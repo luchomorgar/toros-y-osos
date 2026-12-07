@@ -1,22 +1,23 @@
 'use strict';
-/* Maps. Every map fills the same 36x24 grid with its own land, roads, scenery and rules; G.loadMap rebuilds the scene. */
+/* Maps. A map fills a grid of up to 48x32 tiles (36x24 unless it sets its own size) with its own land, roads, scenery and rules; G.loadMap rebuilds the scene. */
 (() => {
-  const T = THREE, W = 36, H = 24, M = VOX.M, C = VOX.C;
+  const T = THREE, MW = 48, MH = 32, M = VOX.M, C = VOX.C;
+  let W = 36, H = 24;                         // size of the map being played; the arrays keep a fixed row length (MW)
   const K = { VOID: 0, GRASS: 1, PATH: 2, WATER: 3 };
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const hash = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return n - Math.floor(n); };
   function noise(x, z) { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf); const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
-  const I = (x, z) => z * W + x, inb = (x, z) => x >= 0 && z >= 0 && x < W && z < H, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const kind = new Uint8Array(W * H), hgt = new Uint8Array(W * H), block = new Uint8Array(W * H), bridge = new Uint8Array(W * H), rocky = new Uint8Array(W * H), solid = new Uint8Array(W * H), mark = new Uint8Array(W * H);
-  const tower = new Array(W * H).fill(null), paths = {};
+  const I = (x, z) => z * MW + x, inb = (x, z) => x >= 0 && z >= 0 && x < W && z < H, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), N = MW * MH;
+  const kind = new Uint8Array(N), hgt = new Uint8Array(N), block = new Uint8Array(N), bridge = new Uint8Array(N), rocky = new Uint8Array(N), solid = new Uint8Array(N), mark = new Uint8Array(N);
+  const tower = new Array(N).fill(null), paths = {};
   const mkPath = pts => { const p = pts.map(a => ({ x: a[0], z: a[1] })), cum = [0]; for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z)); return { pts: p, cum, len: cum[cum.length - 1] }; };
   const buildable = (x, z) => inb(x, z) && kind[I(x, z)] === K.GRASS && !hgt[I(x, z)] && !block[I(x, z)] && !tower[I(x, z)];
   const walkable = (x, z) => inb(x, z) && (kind[I(x, z)] === K.GRASS || kind[I(x, z)] === K.PATH) && !hgt[I(x, z)] && !solid[I(x, z)] && !tower[I(x, z)];
   G.W = W; G.H = H;
-  G.world = { W, H, K, kind, hgt, block, tower, paths, I, inb, buildable, walkable, noise };
+  G.world = { W, H, SW: MW, K, kind, hgt, block, tower, paths, I, inb, buildable, walkable, noise };
 
   /* ----- helpers shared by the map builders (they write into the lists of the map being loaded) ----- */
-  let R, S, GL, LQ, TK, FIRE, def;            // random, static boxes, glowing boxes, liquid boxes, ticker boxes, current map
+  let R, S, GL, LQ, TK, FIRE, GLS, def;       // random, static boxes, glowing boxes, liquid boxes, ticker boxes, fire boxes, glass boxes, current map
   const force = (x0, z0, x1, z1) => { for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (inb(x, z) && !kind[I(x, z)]) kind[I(x, z)] = K.GRASS; };
   const near = (x, z, r, k) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (inb(x + i, z + j) && kind[I(x + i, z + j)] === k) return true; return false; };
   const P1 = (x, z) => near(x, z, 1, K.PATH), L1 = (x, z) => near(x, z, 1, K.WATER);
@@ -33,6 +34,82 @@
   const curse = (x, z) => clamp(1 - Math.hypot(x + .5 - 1.5, z + .5 - 19.5) / 5.5, 0, 1);
   const STONE = ['#7d7f8c', '#747684', '#5f6170'];
   const portalGlow = (grp, anim, x, z, col) => { const glow = new T.Mesh(new T.PlaneGeometry(1.25, 1.75), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .75, side: T.DoubleSide })); glow.rotation.y = Math.PI / 2; glow.position.set(x, .9, z); const pl = new T.PointLight(col, 6, 5); pl.position.set(x + .65, 1, z); grp.add(glow, pl); anim.push(t => { glow.material.opacity = .6 + Math.sin(t * 3 + z) * .18; }); };
+
+  /* ----- text panels for signs and screens: a canvas drawn once (or again with paint) on a flat plane ----- */
+  const FONT = '"Baloo 2", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+  function panel(w, h, draw, k = 128) {
+    const cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    const ctx = cv.getContext('2d'), tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+    const mesh = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, transparent: true }));
+    let cur = draw;
+    const paint = f => { if (f) cur = f; if (!cur) return; ctx.clearRect(0, 0, cv.width, cv.height); cur(ctx, cv.width, cv.height); tex.needsUpdate = true; };
+    paint();
+    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load(`800 20px ${FONT}`), document.fonts.load(`700 20px ${FONT}`)]).then(() => paint(), () => {});
+    return { mesh, paint };
+  }
+  // a rounded sign with a big title and a smaller joke underneath
+  const signDraw = o => (c, w, h) => {
+    const r = h * .16, m = o.edge ? h * .04 : 0;
+    c.beginPath(); c.moveTo(m + r, m); c.lineTo(w - m - r, m); c.quadraticCurveTo(w - m, m, w - m, m + r); c.lineTo(w - m, h - m - r); c.quadraticCurveTo(w - m, h - m, w - m - r, h - m); c.lineTo(m + r, h - m); c.quadraticCurveTo(m, h - m, m, h - m - r); c.lineTo(m, m + r); c.quadraticCurveTo(m, m, m + r, m); c.closePath();
+    c.fillStyle = o.bg; c.fill(); if (o.edge) { c.lineWidth = h * .05; c.strokeStyle = o.edge; c.stroke(); }
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = o.ink; c.font = `800 ${Math.round(h * (o.sub ? .34 : .5))}px ${FONT}`; c.fillText(o.title, w / 2, h * (o.sub ? .38 : .54), w * .9);
+    if (o.sub) { c.fillStyle = o.ink2 || o.ink; c.font = `700 ${Math.round(h * .2)}px ${FONT}`; c.fillText(o.sub, w / 2, h * .75, w * .92); }
+  };
+
+  /* ----- office furniture for El Corporativo: voxel units of 1/10 tile, the front looks to +z ----- */
+  const sc = (boxes, k) => k === 1 ? boxes : boxes.map(b => [b[0] * k, b[1] * k, b[2] * k, b[3] * k, b[4] * k, b[5] * k, b[6]]);
+  const OFF = {
+    // an office chair; whoever sits on it looks to -z (the back rest is on +z)
+    chair: (col, k = 1) => sc([[0, 0, 0, 3, .4, .6, '#2a2d36'], [0, 0, 0, .6, .4, 3, '#2a2d36'], [0, .4, 0, .5, 2, .5, '#55575f'], [0, 2.4, 0, 3.4, .7, 3.2, col], [0, 3.1, 1.6, 3.4, 3.6, .6, col], [-1.85, 3.1, -.2, .3, .9, 2, '#2a2d36'], [1.85, 3.1, -.2, .3, .9, 2, '#2a2d36']], k),
+    plant: () => [[0, 0, 0, 3, 2.8, 3, '#e9e2d2'], [0, 2.8, 0, 2.6, .3, 2.6, '#5a3d22'], [0, 3.1, 0, .8, 2.6, .8, '#3a7a3a'], [0, 4.4, 0, 4.4, 2.6, 4.4, '#3fae4a'], [1.1, 6.6, -.6, 2.2, 2, 2.2, '#5cc85a'], [-1, 6.2, 1, 2.2, 1.8, 2.2, '#2f9a36'], [.2, 8.2, .2, 1.4, 1.2, 1.4, '#4cc04a']],
+    cooler: () => [[0, 0, 0, 3, 6.4, 3, '#e9ebef'], [0, 6.4, 0, 2.6, 3.6, 2.6, '#7cc7f2'], [0, 10, 0, 1.2, .6, 1.2, '#3b6fd9'], [-.6, 4.6, 1.55, .5, .5, .4, '#3b6fd9'], [.6, 4.6, 1.55, .5, .5, .4, '#e0433a'], [0, 3.4, 1.4, 2.2, .3, .9, '#9aa0aa']],
+    bin: () => [[0, 0, 0, 1.8, 2.4, 1.8, '#55575f'], [0, 2.4, 0, 2, .2, 2, '#3a3d46'], [.3, 2.4, .2, .8, .5, .8, '#ffffff'], [-.4, 2.5, -.3, .7, .4, .6, '#f4e7c5']],
+    clock: () => [[0, 0, 0, 1.2, 6, 1.2, '#6b6f7a'], [0, 0, 0, 3, .4, 3, '#55575f'], [0, 6, 0, 3.6, 3.8, 2.2, '#d9dce3'], [0, 7.3, 1.12, 2.4, 2.1, .1, '#fdfdf8'], [0, 8.25, 1.18, .2, .9, .05, '#16161b'], [.35, 8.25, 1.18, .7, .2, .05, '#16161b'], [0, 6.35, 1.12, 1.8, .35, .12, '#2a2d36'], [2.4, 4.6, 0, 1.2, 4.4, .8, '#9aa0aa'], [2.4, 5.6, .45, .9, 2.8, .1, '#f4e7c5']],
+    coffee: () => [[0, 0, 0, 19, 4.2, 6, '#c9b79a'], [-6.3, .6, 3.02, 5.8, 3.2, .1, '#b8a689'], [0, .6, 3.02, 5.8, 3.2, .1, '#b8a689'], [6.3, .6, 3.02, 5.8, 3.2, .1, '#b8a689'], [-4, 3.2, 3.1, 1.2, .3, .2, '#7a6a52'], [2.3, 3.2, 3.1, 1.2, .3, .2, '#7a6a52'], [0, 4.2, 0, 19.4, .5, 6.4, '#f2efe8'],
+      [-5.6, 4.7, -.6, 4, 5, 3.8, '#2a2d36'], [-5.6, 8.6, .9, 3, .5, .2, '#ff3b30'], [-5.6, 4.7, 1.7, 2, 2.2, 1.2, '#5a3a22'], [-5.6, 6.9, 1.7, 2.2, .3, 1.4, '#16161b'],
+      [5.4, 4.7, -.4, 6.4, 3.4, 4.4, '#e9ebef'], [4.8, 5.3, 1.85, 4, 2.2, .1, '#1c2333'], [7.6, 5.3, 1.85, 1, 2.2, .1, '#55575f'],
+      [-1.6, 4.7, 1.2, .9, 1.1, .9, '#e0433a'], [-.3, 4.7, 1.8, .9, 1.1, .9, '#ffffff'], [1, 4.7, 1, .9, 1.1, .9, '#4f8dff'], [-.6, 4.7, -1.4, 1.2, 1.8, 1.2, '#e9e2d2'],
+      [0, 9.5, -2, 19, 3.6, 2, '#d8c8aa'], [-4.8, 10, -.94, 8.6, 2.6, .1, '#cbb995'], [4.8, 10, -.94, 8.6, 2.6, .1, '#cbb995']],
+    fridge: () => [[0, 0, 0, 5, 11, 4.6, '#e9ebef'], [0, 7, 2.31, 5, .12, .04, '#c3c7cf'], [-1.9, 7.6, 2.4, .3, 2.4, .3, '#9aa0aa'], [-1.9, 3, 2.4, .3, 2.8, .3, '#9aa0aa'], [1, 8.4, 2.32, 1.2, 1.2, .04, '#ffe14a'], [.8, 4.5, 2.32, .8, .8, .04, '#e0433a'], [1.4, 3.2, 2.32, 1, 1.3, .04, '#ffffff']],
+    // a break room table with two stools
+    table: col => [[0, 0, 0, 3, .3, 3, '#55575f'], [0, .3, 0, .8, 3.3, .8, '#55575f'], [0, 3.5, 0, 6.6, .15, 6.6, col], [0, 3.6, 0, 6.4, .4, 6.4, '#f4f4ee'], [1.2, 4, .8, .8, 1, .8, '#ffffff'], [-1.4, 4, -.6, 1.8, .2, 2.4, '#f4e7c5'],
+      [-4.6, 0, 0, .6, 2.6, .6, '#55575f'], [-4.6, 2.6, 0, 2.2, .5, 2.2, col], [4.6, 0, 0, .6, 2.6, .6, '#55575f'], [4.6, 2.6, 0, 2.2, .5, 2.2, col]],
+    copier: () => [[0, 0, 0, 7, 5, 5.4, '#e9ebef'], [0, 1.2, 2.71, 6.6, .1, .04, '#aeb4bf'], [0, 2.6, 2.71, 6.6, .1, .04, '#aeb4bf'], [0, 5, -.3, 6.6, 1, 4.8, '#d3d6dc'], [0, 6, -.3, 6.6, .3, 4.8, '#aeb4bf'],
+      [-2.2, 6, 1.8, 3, .5, 1.4, '#2a2d36'], [-1.6, 6.5, 1.8, .9, .05, .6, '#7dc4ff'], [3.9, 3.4, 0, 1.6, .3, 3.6, '#c9ccd4'], [3.9, 3.7, 0, 1.4, .2, 3, '#ffffff'], [2.6, 5, 2.3, 1.6, .5, 1, '#ffffff']],
+    cabinet: () => { const b = [[0, 0, 0, 4, 8.4, 4, '#9aa0aa'], [0, 8.4, 0, 4.2, .2, 4.2, '#8a909a']]; for (let k = 0; k < 4; k++) b.push([0, .3 + k * 2.05, 2.01, 3.6, 1.8, .06, '#aeb4bf'], [0, 1.2 + k * 2.05, 2.06, 1.4, .3, .15, '#55575f'], [0, 1.6 + k * 2.05, 2.05, .9, .35, .04, '#ffffff']); return b; },
+    boxes: () => [[0, 0, 0, 4, 2.6, 3.4, '#c79f74'], [0, 2.6, 0, .7, .03, 3.4, '#e8d4a8'], [.4, 2.6, -.2, 3.2, 2.2, 2.8, '#b88f62'], [.4, 4.8, -.2, .6, .03, 2.8, '#e8d4a8'], [.4, 3.4, 1.21, 1.4, .8, .04, '#ffffff']],
+    // a cubicle desk with its chair; the worker looks to -z, so the screen faces the camera
+    desk: (screen, chair) => [[0, 0, -4.3, 8.6, 4.2, .4, '#9aa0aa'], [-4.4, 0, -2.4, .4, 4.2, 4.4, '#aeb4bf'], [4.4, 0, -2.4, .4, 4.2, 4.4, '#aeb4bf'], [0, 4.2, -2.4, 9.4, .5, 4.6, '#e8e2d6'],
+      [0, 4.7, -3.6, .6, 1.2, .6, '#2a2d36'], [0, 4.7, -3.6, 2, .2, 1.4, '#2a2d36'], [0, 5.6, -3.6, 4.4, 2.8, .4, '#22252e'], [0, 5.9, -3.35, 4, 2.2, .1, screen],
+      [0, 4.7, -1.6, 3.4, .2, 1.2, '#3a3d46'], [2.9, 4.7, -1.4, .8, 1, .8, '#ffffff'], [-3, 4.7, -2, 1.8, .3, 2.4, '#f4f4ee'], [-3.4, 4.7, -3.8, 1, 1.4, .1, '#ffe14a'],
+      [0, 0, 2.4, 3, .4, .6, '#2a2d36'], [0, 0, 2.4, .6, .4, 3, '#2a2d36'], [0, .4, 2.4, .5, 2, .5, '#55575f'], [0, 2.4, 2.4, 3.4, .7, 3.2, chair], [0, 3.1, 4, 3.4, 3.4, .6, chair]],
+    // the TV of the wellness corner; the screen itself is a text panel placed in front of it
+    tv: () => [[0, 0, .4, 14, 2.6, 3, '#7a5a3e'], [0, 2.6, .4, 14.2, .2, 3.2, '#6b4a2e'], [0, 2.8, -.2, 1.2, 1.1, .6, '#2a2d36'], [0, 3.9, -.2, 16, 8.8, .6, '#16161b'], [-4.5, 2.8, 1, 1.6, 1.6, 1.6, '#3fae4a'], [4.5, 2.8, 1, 2.6, .5, 1.6, '#c0392b']],
+    // a sofa: the back rest is on -z, so it looks to +z
+    sofa: col => [[-7, 0, 0, .8, .8, 5, '#2a2d36'], [7, 0, 0, .8, .8, 5, '#2a2d36'], [0, .8, 0, 16, 1.6, 6, col], [-3.9, 2.4, .6, 7.6, 1.1, 4.8, col], [3.9, 2.4, .6, 7.6, 1.1, 4.8, col], [0, 2.4, -2.3, 16, 4.4, 1.6, col], [-7.4, 2.4, .2, 1.6, 2.4, 5.8, col], [7.4, 2.4, .2, 1.6, 2.4, 5.8, col], [-4.6, 3.5, -1, 2.6, 2.2, .8, '#ffc83d'], [4.4, 3.5, -1, 2.6, 2.2, .8, '#ff6fae']],
+    beanbag: col => [[0, 0, 0, 4.4, 1.6, 4.4, col], [0, 1.6, .2, 3.8, 1.1, 3.6, col], [0, 2.7, -1.2, 3.2, 1.6, 1.6, col]],
+    pingpong: () => [[-7, 0, -3.5, .6, 3.6, .6, '#2a2d36'], [7, 0, -3.5, .6, 3.6, .6, '#2a2d36'], [-7, 0, 3.5, .6, 3.6, .6, '#2a2d36'], [7, 0, 3.5, .6, 3.6, .6, '#2a2d36'], [0, 3.6, 0, 17, .4, 9, '#1f6fb0'],
+      [0, 4, 0, 17, .02, .2, '#ffffff'], [0, 4, -4.4, 17, .02, .2, '#ffffff'], [0, 4, 4.4, 17, .02, .2, '#ffffff'], [-8.4, 4, 0, .2, .02, 9, '#ffffff'], [8.4, 4, 0, .2, .02, 9, '#ffffff'],
+      [0, 4, 0, .2, 1.2, 9.6, '#f4f4ee'], [0, 4, -4.9, .3, 1.4, .3, '#2a2d36'], [0, 4, 4.9, .3, 1.4, .3, '#2a2d36'], [-5, 4, 1.5, 1.6, .15, 2, '#e0433a'], [5.2, 4, -2, 1.6, .15, 2, '#16161b'], [-2, 4.6, -1, .4, .4, .4, '#ff8a3d']],
+    foosball: () => { const b = [[-5, 0, -2.6, .7, 2.6, .7, '#3a2a22'], [5, 0, -2.6, .7, 2.6, .7, '#3a2a22'], [-5, 0, 2.6, .7, 2.6, .7, '#3a2a22'], [5, 0, 2.6, .7, 2.6, .7, '#3a2a22'], [0, 2.6, 0, 12, 2.6, 7, '#7a5a3e'], [0, 5.2, 0, 11, .05, 6, '#2f9a36'], [0, 5.25, 0, .15, .02, 6, '#ffffff']];
+      [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2].forEach((x, k) => { b.push([x, 5.9, 0, .25, .25, 9.4, '#c3c7cf'], [x, 5.6, (k & 1 ? 4.9 : -4.9), .7, .9, 1.1, '#2a2d36']); for (const z of [-1.6, 1.6]) b.push([x, 5.25, z, .6, 1.2, .6, k & 1 ? '#e0433a' : '#3b6fd9']); }); return b; },
+    // the manager's desk: wood, a laptop that faces the boss and a golden name plate that faces the visitors (-z)
+    bigDesk: () => [[-7.6, 0, 0, .8, 4.2, 6.4, '#6b4a2e'], [7.6, 0, 0, .8, 4.2, 6.4, '#6b4a2e'], [0, .8, -2.9, 15.2, 3.4, .4, '#6b4a2e'], [0, 4.2, 0, 17, .5, 7, '#7a5a3e'],
+      [-2, 4.7, .9, 4, .25, 2.8, '#c3c7cf'], [-2, 4.95, -.5, 4, 2.6, .25, '#aeb4bf'], [-2, 5.2, -.35, 3.6, 2.1, .05, '#7dc4ff'],
+      [3, 4.7, -2.7, 3, .9, .5, '#e8b84a'], [3, 4.95, -2.96, 2.2, .3, .02, '#3a2a22'], [5.8, 4.7, 1.4, .9, 1.1, .9, '#ffffff'], [-6, 4.7, .4, 2.2, .7, 2.8, '#f4f4ee'], [6.2, 4.7, -1.2, .8, 1.6, .8, '#ffc83d'], [6.2, 6.3, -1.2, 1.4, .3, 1.4, '#ffc83d']],
+    // a whiteboard on legs; its chart is a text panel in front of it
+    board: () => [[0, 4.1, 0, 18, 9.6, .4, '#9aa0aa'], [-8.4, 0, 0, .5, 4.1, .5, '#9aa0aa'], [8.4, 0, 0, .5, 4.1, .5, '#9aa0aa'], [-8.4, 0, 0, .6, .3, 3.4, '#9aa0aa'], [8.4, 0, 0, .6, .3, 3.4, '#9aa0aa'],
+      [0, 4.1, .4, 10, .3, .6, '#c3c7cf'], [-3, 4.4, .4, 1, .25, .25, '#e23d3d'], [-1.5, 4.4, .4, 1, .25, .25, '#1f8a4c'], [0, 4.4, .4, 1, .25, .25, '#3b6fd9'], [-6, 13.7, 0, .3, 1.2, .3, '#9aa0aa'], [6, 13.7, 0, .3, 1.2, .3, '#9aa0aa']],
+    vending: () => { const b = [[0, 0, 0, 6, 10, 4.4, '#c0392b'], [-.8, 3.4, 2.22, 3.8, 5.8, .1, '#1c2333'], [2, 5, 2.22, 1.2, 3, .1, '#2a2d36'], [2, 7.4, 2.26, .6, .6, .06, '#ffe14a'], [-.8, 1, 2.22, 3.8, 1.4, .1, '#16161b'], [0, 9, 2.22, 5.4, .7, .06, '#ffffff']], SN = ['#ffc83d', '#4f8dff', '#5fd24a', '#ff6fae', '#ff8a3d', '#ffffff'];
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) b.push([-2 + k * 1.2, 3.8 + r * 1.4, 2.3, .8, .7, .06, SN[(r * 3 + k) % 6]]); return b; },
+    // the HR reception: visitors stand on +z, the receptionist sits on -z
+    reception: () => [[0, 0, -.2, 16, 4.4, 3.6, '#f4f4ee'], [0, 0, 1.9, 16.4, 5.4, .8, '#1f2a52'], [0, 4, 2.32, 16.4, .4, .06, '#ffc83d'], [0, 4.4, -.2, 16.4, .4, 4, '#f4f4ee'], [0, 5.4, 1.9, 16.8, .4, 1.4, '#e9e2d2'],
+      [-4, 4.8, -1.2, .6, 1, .6, '#2a2d36'], [-4, 5.6, -1.2, 3.6, 2.4, .4, '#22252e'], [-4, 5.9, -1.45, 3.2, 1.8, .05, '#7dc4ff'], [3, 5.8, 1.9, .9, .5, .9, '#ffc83d'], [6.2, 5.8, 1.9, 1.1, 1.3, .8, '#e0433a'], [-7, 4.8, -.6, 1.6, .5, 2.2, '#f4e7c5'], [1, 4.8, -1, .8, 1, .8, '#ffffff']],
+    // the complaint box: so full that the complaints are falling out
+    complaints: () => [[0, 0, 0, .8, 4, .8, '#9aa0aa'], [0, 0, 0, 2.4, .3, 2.4, '#9aa0aa'], [0, 4, 0, 3, 3, 3, '#c0392b'], [0, 6, 1.52, 2, .3, .06, '#16161b'], [0, 4.7, 1.52, 2.4, .8, .04, '#ffffff'],
+      [0, 7, 0, 2.6, .4, 2.6, '#ffffff'], [.4, 7.4, .2, 1.8, .3, 1.6, '#f4f4ee'], [-.5, 7.4, -.4, 1.4, .6, .2, '#ffffff'], [.2, 6.1, 1.62, 1.2, .9, .05, '#ffffff'], [2, 0, 1.5, 1.8, .05, 2.4, '#ffffff'], [-1.6, 0, 2.4, 2, .05, 1.6, '#f4f4ee'], [.6, 0, 3, 1.6, .05, 1.8, '#ffffff']]
+  };
 
   const MAPS = G.MAPS = {
     /* ================= Valle Verde ================= */
@@ -191,23 +268,25 @@
       }
     },
 
-    /* ================= Wall Street: a city with a market that changes every wave ================= */
+    /* ================= Wall Street: the two subway lines cross downtown and meet on the avenue of the Exchange ================= */
     wallstreet: {
-      name: 'Wall Street', tag: 'Con mercado', stars: 3, desc: 'El mercado cambia en cada oleada: interés, ofertas y algún crash.',
+      name: 'Wall Street', tag: 'Con mercado', stars: 3, size: [44, 28], desc: 'Las dos líneas del metro se cruzan en pleno centro y se juntan frente a la Bolsa. El mercado cambia en cada oleada.',
       sky: ['#262a66', '#f2a476'], sun: [0xffd2a6, 2.1], hemi: [0xb6c4ff, 0x4a4252, 1.45], cloud: 0xf6cdc4, seed: 51, land: { pow: 5, noise: .1 },
-      goal: { x: 31, z: 12 }, homes: { N: [27.5, 10.2], S: [27.5, 13.8] }, halfNames: ['norte', 'sur'], laneNames: { N: 'el norte', S: 'el sur' },
-      force: [[0, 2, 3, 6], [0, 17, 3, 21]], fit: [[5, 6.2, 0], [31, 6.4, 1], [1, 6, 12], [33, 6, 22]],
+      goal: { x: 39, z: 14 }, homes: { N: [35.5, 12.2], S: [35.5, 15.8] }, halfNames: ['norte', 'sur'], laneNames: { N: 'el norte', S: 'el sur' },
+      force: [[0, 2, 3, 6], [0, 21, 3, 25]], fit: [[5, 6.2, 0], [39, 6.4, 1], [1, 6, 14], [42, 6, 26]],
       paths: {
-        N: [[1.4, 4.5], [10.5, 4.5], [10.5, 9.5], [19.5, 9.5], [19.5, 3.5], [25.5, 3.5], [25.5, 11.5], [28.9, 11.5]],
-        S: [[1.4, 19.5], [7.5, 19.5], [7.5, 14.5], [13.5, 14.5], [13.5, 20.5], [22.5, 20.5], [22.5, 12.5], [28.9, 12.5]]
+        N: [[1.4, 4.5], [9.5, 4.5], [9.5, 9.5], [20.5, 9.5], [20.5, 20.5], [29.5, 20.5], [29.5, 14.5], [36.9, 14.5]],
+        S: [[1.4, 23.5], [7.5, 23.5], [7.5, 18.5], [16.5, 18.5], [16.5, 15.5], [25.5, 15.5], [25.5, 6.5], [32.5, 6.5], [32.5, 13.5], [36.9, 13.5]]
       },
-      swap: { s: 'oz', g: 'es', w: ['lc', 'be'], o: 'ar', b: 'in', h: 'bc', S: 'bu', t: 'au', B: 'WB', T: 'WT', K: 'WK', R: 'WR' }, tune: { hp: .95, fly: .8 }, market: true,
+      swap: { s: 'oz', g: 'es', w: ['lc', 'be'], o: 'tf', b: 'in', h: 'bc', S: 'bu', t: 'au', B: 'WB', T: 'WT', K: 'WK', R: 'WR' }, tune: { hp: 1.1, fly: .8 }, market: 'stock',
       col: {
         path: ['#383b43', '#3d4048'], bed: '#444', dirt: ['#6a625c', '#726a63'], dirtRock: '#777', stone: STONE, plaza: '#cfc8b8', rock: () => '#888888',
         grass(x, z, i, a) { if (mark[i]) { const v = ((noise(x * .5 + 9, z * .5 + 3) - .5) * 22) | 0; return `rgb(${(a ? 96 : 86) + v},${(a ? 186 : 176) + v},${(a ? 78 : 70) + v})`; } return a ? '#b9bcc4' : '#aeb1ba'; }
       },
+      // the park in the block inside the crossing, the plaza with the bull beside the Exchange
+      park: [10, 11, 18, 14], plaza: [31, 16, 35, 19], bull: [33, 18],
       build() {
-        const park = [15, 11, 20, 18], plaza = [23, 14, 27, 19];
+        const gx = this.goal.x, gz = this.goal.z, park = this.park, plaza = this.plaza, [bx, bz] = this.bull;
         for (let z = park[1]; z <= park[3]; z++) for (let x = park[0]; x <= park[2]; x++) if (kind[I(x, z)] === K.GRASS) mark[I(x, z)] = 1;
         eachPathCell((x, z, sx, sz, end) => { if (!end && (x + z) & 1) S.push([x + .5, -.058, z + .5, sx ? .5 : .08, .012, sx ? .08 : .5, '#e8c84a']); });
         // the exchange: steps, columns and a pediment facing the streets (unit 0.25)
@@ -215,25 +294,25 @@
           [-6.6, 10.2, 0, 1.8, 1, 14, CR], [-6.6, 11.2, 0, 1.8, 1, 10, CR], [-6.6, 12.2, 0, 1.8, 1, 6, CR], [-6.6, 13.2, 0, 1.8, .8, 2.4, CR], [-5.45, 1, 0, .2, 5.4, 3, '#2b2f45'],
           [1, 10.8, 7.3, 10, 5.4, .6, '#15171d'], [1, 10.8, 7.3, 10.6, .4, .9, '#2a2d36'], [-8.4, 0, 6.6, .3, 10, .3, '#8a8f9c'], [-8.4, 0, -6.6, .3, 10, .3, '#8a8f9c'], [-8.4, 8.4, 5.6, .15, 1.5, 2, C.red], [-8.4, 8.4, -7.6, .15, 1.5, 2, C.blue]];
         for (let k = 0; k < 6; k++) { const z = -6 + k * 2.4; ex.push([-6.6, 1, z, 1.2, 8, 1.2, CL], [-6.6, 8.4, z, 1.6, .6, 1.6, CD], [-6.6, 1, z, 1.6, .5, 1.6, CD]); }
-        VOX.put(S, ex, 31, 0, 12, .25, 0);
-        for (const z of [-4.2, 4.2]) GL.push([31 - 5.45 * .25, .5, 12 + z * .25, .04, 1, .4, '#ffe9a8']);
-        for (let k = 0; k < 5; k++) GL.push([31 + (1 - 4 + k * 2) * .25, 1, 12 + 7.5 * .25 + .01, .3, .9, .03, k & 1 ? '#ffe9a8' : '#ffd27a']);
-        TK.push([31 - 6.4 * .25 - .31, 9.3 * .25, 12, .03, .18, 3.6, '#ffffff']);
+        VOX.put(S, ex, gx, 0, gz, .25, 0);
+        for (const z of [-4.2, 4.2]) GL.push([gx - 5.45 * .25, .5, gz + z * .25, .04, 1, .4, '#ffe9a8']);
+        for (let k = 0; k < 5; k++) GL.push([gx + (1 - 4 + k * 2) * .25, 1, gz + 7.5 * .25 + .01, .3, .9, .03, k & 1 ? '#ffe9a8' : '#ffd27a']);
+        TK.push([gx - 6.4 * .25 - .31, 9.3 * .25, gz, .03, .18, 3.6, '#ffffff']);
         // subway entrances where the enemies come out
-        for (const z of [4.5, 19.5]) { deco([[0, 0, -4, 1.2, 7, 1, '#1d5c3a'], [0, 0, 4, 1.2, 7, 1, '#1d5c3a'], [0, 7, 0, 4.4, 1, 10, '#1f8a4c'], [-1.8, 0, 0, .6, 7, 9, '#16181d'], [0, 0, 0, 3.4, .3, 7, '#2a2d36']], 1.05, z, .14, 0, 0); shut(1, Math.floor(z) - 1, 1, Math.floor(z) - 1); shut(1, Math.floor(z) + 1, 1, Math.floor(z) + 1); GL.push([1.38, 1.02, z, .05, .18, .9, '#eaf7ee'], [1.05, 1.16, z - .62, .16, .16, .16, '#5dff8a'], [1.05, 1.16, z + .62, .16, .16, .16, '#5dff8a']); }
+        for (const p of [this.paths.N[0], this.paths.S[0]]) { const z = p[1]; deco([[0, 0, -4, 1.2, 7, 1, '#1d5c3a'], [0, 0, 4, 1.2, 7, 1, '#1d5c3a'], [0, 7, 0, 4.4, 1, 10, '#1f8a4c'], [-1.8, 0, 0, .6, 7, 9, '#16181d'], [0, 0, 0, 3.4, .3, 7, '#2a2d36']], 1.05, z, .14, 0, 0); shut(1, Math.floor(z) - 1, 1, Math.floor(z) - 1); shut(1, Math.floor(z) + 1, 1, Math.floor(z) + 1); GL.push([1.38, 1.02, z, .05, .18, .9, '#eaf7ee'], [1.05, 1.16, z - .62, .16, .16, .16, '#5dff8a'], [1.05, 1.16, z + .62, .16, .16, .16, '#5dff8a']); }
         // park fountain and the plaza with the bull statue (the bull itself is added in extras)
-        deco([[0, 0, 0, 6, 1.4, 6, C.st], [0, 1.4, 0, 4.6, .2, 4.6, '#4ab3fb'], [0, 1.4, 0, 1.2, 2.6, 1.2, C.stL], [0, 4, 0, 2.2, .4, 2.2, C.stL]], 17.5, 14.5, .14, 0, 2);
-        shut(24, 16, 25, 17); S.push([25, 0, 17, 1.7, .45, 1.7, '#8a8f9c'], [25, .45, 17, 1.4, .1, 1.4, '#a3a7b3']);
+        deco([[0, 0, 0, 6, 1.4, 6, C.st], [0, 1.4, 0, 4.6, .2, 4.6, '#4ab3fb'], [0, 1.4, 0, 1.2, 2.6, 1.2, C.stL], [0, 4, 0, 2.2, .4, 2.2, C.stL]], (park[0] + park[2] + 1) / 2, (park[1] + park[3] + 1) / 2, .14, 0, 2);
+        shut(bx - 1, bz - 1, bx, bz); S.push([bx, 0, bz, 1.7, .45, 1.7, '#8a8f9c'], [bx, .45, bz, 1.4, .1, 1.4, '#a3a7b3']);
         const taxi = [[0, .6, 0, 3.4, 1.6, 7, '#f5c518'], [0, 2.2, -.3, 3, 1.4, 3.6, '#f5c518'], [0, 2.3, -.3, 3.1, 1, 3, '#2b3a55'], [1.7, 0, 2.2, .6, 1.2, 1.4, '#111111'], [-1.7, 0, 2.2, .6, 1.2, 1.4, '#111111'], [1.7, 0, -2.2, .6, 1.2, 1.4, '#111111'], [-1.7, 0, -2.2, .6, 1.2, 1.4, '#111111'], [0, 3.6, -.3, 1, .3, .6, '#ffffff'], [1, 1.3, 3.52, .7, .5, .1, '#fff6c0'], [-1, 1.3, 3.52, .7, .5, .1, '#fff6c0']];
-        deco(taxi, 26.5, 18.5, .11, 1, 2); deco(taxi, 23.5, 15.5, .11, 0, 2); deco(re(taxi, { '#f5c518': '#3b6fd9' }), 9.5, 12.5, .11, 1, 2);
+        deco(taxi, plaza[0] + .5, plaza[3] - .4, .11, 1, 2); deco(taxi, plaza[2], plaza[1] + 1.5, .11, 0, 2); deco(re(taxi, { '#f5c518': '#3b6fd9' }), 4.5, 14.5, .11, 1, 2);
         // buildings: tall only where they hide nothing that matters
         const GLASS = ['#3a4a6b', '#4a5d82', '#2f3d5c', '#55657f', '#6b7a99', '#405878'], BRICK = ['#a8574a', '#c0825a', '#8a6a5a', '#d9c7a8', '#7d6f8a'], AWN = [C.red, '#1f8a4c', C.blue, '#e8842c'];
-        const keep = new Uint8Array(W * H); for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const i = I(x, z); keep[i] = kind[i] === K.PATH || solid[i] || block[i] === 4 || near(x, z, 2, K.PATH) ? 1 : 0; }
-        const busy = (x, z) => inb(x, z) && keep[I(x, z)];
+        const keep = new Uint8Array(N); for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const i = I(x, z); keep[i] = kind[i] === K.PATH || solid[i] || block[i] === 4 || near(x, z, 2, K.PATH) ? 1 : 0; }
+        const busy = (x, z) => inb(x, z) && keep[I(x, z)], pz = [plaza[0] - 1, plaza[1] - 1, plaza[2] + 1, plaza[3] + 1];
         for (let z = 0; z < H - 1; z += 2) for (let x = (z & 2) ? 1 : 0; x < W - 1; x += 2) {
           let ok = true; const gap = hash(x, z) < .5 ? 1 : 2;
           for (let j = 0; j < 2 && ok; j++) for (let i = 0; i < 2; i++) { const c = I(x + i, z + j); if (kind[c] !== K.GRASS || block[c] || mark[c] || near(x + i, z + j, gap, K.PATH)) ok = false; }
-          if (!ok || zone(x, z, [22, 13, 28, 20]) || zone(x + 1, z + 1, [22, 13, 28, 20]) || hash(x + 9, z + 5) < .14) continue;
+          if (!ok || zone(x, z, pz) || zone(x + 1, z + 1, pz) || hash(x + 9, z + 5) < .14) continue;
           let dN = 9; for (let j = 1; j <= 8; j++) for (let i = -1; i <= 5; i++) if (busy(x + i, z - j)) dN = Math.min(dN, j);
           const maxH = dN >= 9 ? 6.5 : Math.min(4.6, (dN - 1) / 1.15), tall = maxH >= 2.6, hU = tall ? Math.min(maxH, 2.6 + hash(x, z + 3) * 4) : clamp(maxH, .9, 1.2 + hash(x, z + 3) * .8);
           const cx = x + 1, cz = z + 1, w = 1.8, col = (tall ? GLASS : BRICK)[(hash(x + 2, z) * (tall ? 6 : 5)) | 0];
@@ -257,17 +336,180 @@
         }
       },
       extras(grp, anim) {
+        const gx = this.goal.x, gz = this.goal.z, [bx, bz] = this.bull;
         // gold bull on its pedestal
         const gold = { '#7a3f24': '#e0a528', '#5a2c18': '#b9831a', '#c99a78': '#f2c34a', '#efe6cf': '#ffe08a', '#ff3b30': '#ffe9a8', '#111': '#8a6212', '#3a1a14': '#8a6212', '#1c1612': '#b9831a' };
-        const bull = VOX.withPal(gold, () => VOX.ENEMY.bull(false)); bull.scale.setScalar(.95); bull.position.set(25, .55, 17); bull.rotation.y = -1.9; grp.add(bull);
+        const bull = VOX.withPal(gold, () => VOX.ENEMY.bull(false)); bull.scale.setScalar(.95); bull.position.set(bx, .55, bz); bull.rotation.y = -1.9; grp.add(bull);
         // tickers and the big board follow the market
         const tick = new T.Mesh(VOX.geo(TK), new T.MeshBasicMaterial({ color: 0x38e06a })); grp.add(tick);
         const arrowBoxes = [[0, -2.2, 0, 1.3, 2.4, .2, '#ffffff'], [0, .2, 0, 4, .8, .2, '#ffffff'], [0, 1, 0, 2.8, .8, .2, '#ffffff'], [0, 1.8, 0, 1.4, .8, .2, '#ffffff']];
-        const arrow = new T.Mesh(VOX.geo(arrowBoxes, .25), new T.MeshBasicMaterial({ color: 0x38e06a })); arrow.position.set(31 + .25, 13.6 * .25, 12 + 7.75 * .25); grp.add(arrow);
+        const arrow = new T.Mesh(VOX.geo(arrowBoxes, .25), new T.MeshBasicMaterial({ color: 0x38e06a })); arrow.position.set(gx + .25, 13.6 * .25, gz + 7.75 * .25); grp.add(arrow);
         const COL = { flat: 0xffc83d, bull: 0x38e06a, bear: 0xff8a3d, bubble: 0x7dff9a, crash: 0xff2a2a }; let state = 'flat';
         this.fx = { market(k) { state = k; const c = COL[k] || COL.flat; tick.material.color.set(c); arrow.material.color.set(c); arrow.rotation.z = k === 'bear' || k === 'crash' ? Math.PI : k === 'flat' ? Math.PI / 2 : 0; } };
         this.fx.market('flat');
         anim.push(t => { const b = state === 'crash' ? (Math.sin(t * 14) > 0 ? 1 : .25) : state === 'bubble' ? .8 + Math.sin(t * 8) * .2 : .88 + Math.sin(t * 2) * .12; tick.material.color.set(COL[state] || COL.flat).multiplyScalar(b); });
+      }
+    },
+
+    /* ================= El Corporativo: an office floor where every problem walks to Human Resources ================= */
+    corporativo: {
+      name: 'El Corporativo', tag: 'Godínez', stars: 3, size: [44, 30], isNew: 1,
+      desc: 'Correos urgentes, fechas límite y juntas eternas bajan de los elevadores rumbo a Recursos Humanos. Cada oleada trae su clima laboral.',
+      sky: ['#78aee3', '#eef5fb'], sun: [0xfffaf0, 2.2], hemi: [0xf4f8ff, 0x8a8f9c, 1.75], cloud: 0xffffff, seed: 91, land: { pow: 10, noise: .03, flat: 1 },
+      goal: { x: 22, z: 25 }, goalH: 2.4, startH: 2, homes: { N: [18.5, 21.5], S: [25.5, 21.5] }, halfNames: ['ala oeste', 'ala este'],
+      laneNames: { N: 'el elevador oeste', S: 'el elevador este' }, laneShort: { N: 'Oeste', S: 'Este' }, half: cx => cx < 22 ? 'N' : 'S',
+      force: [[6, 0, 13, 3], [30, 0, 37, 3]], fit: [[9.5, 2.2, -.7], [34.5, 2.2, -.7], [22, 2.4, 27.4]],
+      paths: {
+        N: [[9.5, .7], [9.5, 5.5], [3.5, 5.5], [3.5, 12.5], [14.5, 12.5], [14.5, 7.5], [19.5, 7.5], [19.5, 18.5], [21.5, 18.5], [21.5, 22.9]],
+        S: [[34.5, .7], [34.5, 5.5], [40.5, 5.5], [40.5, 12.5], [29.5, 12.5], [29.5, 7.5], [24.5, 7.5], [24.5, 18.5], [22.5, 18.5], [22.5, 22.9]]
+      },
+      flyTo: { N: [21.4, 22.6], S: [22.6, 22.6] },
+      swap: { s: 'ml', g: ['bk', 'vi'], w: 'dl', o: 'br', b: 'ch', h: ['mc', 'rt'], S: 'pe', t: 'pr', B: 'OB', T: 'TE', K: 'OD', R: 'TC' }, tune: { hp: 1.3, fly: .85 },
+      market: 'office', meeting: { every: 24, n: 2, t: 6 },
+      col: {
+        path: ['#e6e8ec', '#d8dbe1'], bed: '#888888', dirt: ['#5d7ea8', '#55769f'], dirtRock: '#5d7ea8', stone: ['#c3c7cf', '#bcc0c8', '#4f6f99'], plaza: '#c79f74', rock: () => '#9aa0aa',
+        grass(x, z, i, a) {
+          const m = mark[i], v = ((noise(x * .6 + 9, z * .6 + 3) - .5) * 10) | 0;
+          if (m === 1) return a ? '#43507a' : '#3d4970';            // meeting room carpet
+          if (m === 2) return a ? '#efe9dc' : '#e1dacb';            // break room tiles
+          if (m === 3) return a ? '#a8835e' : '#9c7853';            // the manager's parquet
+          if (m === 4) return a ? '#7aa36a' : '#729b62';            // the wellness rug
+          return `rgb(${(a ? 98 : 92) + v},${(a ? 112 : 106) + v},${(a ? 138 : 131) + v})`;   // carpet tiles
+        }
+      },
+      build() {
+        const g = this.goal, rooms = [], room = (a, m) => { rooms.push(a); for (let z = a[1]; z <= a[3]; z++) for (let x = a[0]; x <= a[2]; x++) if (inb(x, z) && kind[I(x, z)] === K.GRASS) { if (m) mark[I(x, z)] = m; } shut(a[0], a[1], a[2], a[3]); };
+        const glassWall = (x0, z0, x1, z1, gap) => { // a low wall with glass on top, from (x0,z0) to (x1,z1), with an optional door gap [a, b] along it
+          const along = x1 !== x0, a0 = along ? x0 : z0, a1 = along ? x1 : z1, segs = gap ? [[a0, gap[0]], [gap[1], a1]] : [[a0, a1]];
+          for (const [p, q] of segs) { if (q - p < .05) continue; const m = (p + q) / 2, L = q - p, cx = along ? m : x0, cz = along ? z0 : m, w = along ? L : .1, d = along ? .1 : L;
+            S.push([cx, 0, cz, w + (along ? 0 : .02), .32, d + (along ? .02 : 0), '#c9ccd4'], [cx, 1.12, cz, w + .04, .07, d + .04, '#9aa0aa']); GLS.push([cx, .32, cz, along ? L : .06, .8, along ? .06 : L, '#bfe6ff']); }
+          for (const p of [a0, a1]) S.push([along ? p : x0, 0, along ? z0 : p, .1, 1.19, .1, '#9aa0aa']);
+        };
+        const wall = (x0, x1, z, h = 1.7, col = '#e9e7e1') => S.push([(x0 + x1) / 2, 0, z, x1 - x0, h, .14, col], [(x0 + x1) / 2, h, z, x1 - x0 + .04, .06, .2, '#c9ccd4']);
+        // ---- the elevators where the trouble comes out ----
+        for (const p of [this.paths.N[0], this.paths.S[0]]) {
+          const ex = p[0], cx = Math.floor(ex);
+          S.push([ex, -3, -.27, 2.5, 4.95, .9, '#d3d6dc'], [ex, 1.95, -.27, 2.7, .14, 1.04, '#aeb4bf'], [ex - .86, 0, .26, .5, 1.52, .14, '#aeb4bf'], [ex + .86, 0, .26, .5, 1.52, .14, '#aeb4bf'], [ex, 1.5, .26, 2.22, .3, .14, '#aeb4bf'], [ex, 0, .19, 1.24, 1.5, .02, '#2a2d36'], [ex, -.06, .45, 1.3, .02, .5, '#9aa0aa']);
+          GL.push([ex, 1.56, .34, .5, .18, .03, '#ffb13d'], [ex + .86, .74, .34, .12, .18, .03, '#ffe9a8']);
+          shut(cx - 1, 0, cx - 1, 0); shut(cx + 1, 0, cx + 1, 0);
+        }
+        deco(OFF.clock(), 11.5, .38, .1, 0, 2);
+        // ---- the meeting room: glass walls, a long table and a TV on the back wall ----
+        room([18, 0, 25, 3], 1);
+        wall(18, 26, .07, 2.3, '#e3e1da'); glassWall(18, 4, 26, 4, [21.4, 22.6]); glassWall(18, 0, 18, 4); glassWall(26, 0, 26, 4);
+        S.push([22, 0, 1.9, .3, .42, .9, '#55575f'], [22, .42, 1.9, 5.6, .07, 1.5, '#7a5a3e'], [22, .49, 1.9, 5.2, .01, 1.1, '#6b4a2e']);
+        for (const x of [19.9, 21.3, 22.7, 24.1]) for (const [z, r] of [[.95, 2], [2.85, 0]]) deco(OFF.chair('#2a2d36'), x, z, .1, r, 0);
+        for (const [x, z] of [[19.9, 1.6], [21.3, 2.2], [22.7, 1.6], [24.1, 2.2]]) S.push([x, .49, z, .26, .02, .34, '#f4f4ee']);
+        for (const [x, z, c] of [[20.6, 1.5, '#ffffff'], [23.4, 2.3, '#e0433a'], [24.6, 1.6, '#4f8dff']]) S.push([x, .49, z, .09, .1, .09, c]);
+        deco(OFF.plant(), 25.45, .55, .12, 0, 0); deco(OFF.plant(), 18.55, .55, .1, 0, 0);
+        S.push([22, .33, .16, 2.4, 1.34, .1, '#16161b']);
+        // ---- break room in the north-west corner ----
+        room([0, 0, 7, 2], 2); for (let x = 0; x <= 7; x++) if (kind[I(x, 3)] === K.GRASS) mark[I(x, 3)] = 2;
+        wall(1, 8, .07, 1.9, '#efe6d2');
+        deco(OFF.coffee(), 2, .42, .1, 0, 0); deco(OFF.fridge(), 3.75, .4, .1, 0, 0); deco(OFF.cooler(), 4.7, .4, .1, 0, 0); deco(OFF.plant(), 6.5, .5, .1, 0, 0); deco(OFF.bin(), 7.5, .35, .1, 0, 0);
+        deco(OFF.table('#ff8a3d'), 2, 1.9, .1, 0, 0); deco(OFF.table('#4f8dff'), 5.4, 1.8, .1, 0, 0);
+        // ---- printers and the archive in the north-east corner ----
+        room([36, 0, 43, 2]); wall(36, 43, .07, 1.9, '#e3e1da');
+        deco(OFF.copier(), 37.4, .5, .1, 0, 0); deco(OFF.copier(), 39, .5, .1, 0, 0); for (const x of [40.45, 41.25, 42.05]) deco(OFF.cabinet(), x, .32, .1, 0, 0);
+        deco(OFF.boxes(), 37.3, 1.9, .1, 0, 0); deco(OFF.boxes(), 38.3, 2.1, .1, 1, 0); deco(OFF.bin(), 36.4, .35, .1, 0, 0);
+        for (let k = 0; k < 9; k++) S.push([38.2 + hash(k, 1) * 1.8, .01 + k * .004, 1.1 + hash(k, 2) * 1.2, .26, .01, .34, '#ffffff']);
+        // ---- cubicles: rows of desks behind low partitions ----
+        const SCR = ['#7dc4ff', '#8fe39a', '#e9f1ff', '#ffd27a', '#7dc4ff', '#b9a8ff'];
+        const pods = (x0, x1, rows) => { for (const z of rows) { for (let x = x0; x <= x1; x++) deco(OFF.desk(SCR[(hash(x, z) * 6) | 0], hash(z, x) < .3 ? '#3b4a6b' : '#2a2d36'), x + .5, z + .5, .1, 0, 0); S.push([(x0 + x1 + 1) / 2, 0, z + .03, x1 - x0 + 1, .62, .06, '#8e9bb3'], [(x0 + x1 + 1) / 2, .62, z + .03, x1 - x0 + 1.04, .04, .1, '#c9ccd4']); for (const x of [x0, x1 + 1]) S.push([x, 0, z + .5, .06, .62, 1, '#8e9bb3']); } };
+        room([12, 0, 16, 3]); wall(11, 17, .07, 1.7); pods(12, 16, [1, 3]);
+        room([27, 0, 31, 3]); wall(27, 33, .07, 1.7); pods(27, 31, [1, 3]); deco(OFF.cooler(), 32.5, .4, .1, 0, 2);
+        room([6, 7, 11, 10]); pods(6, 11, [7, 9]);
+        room([32, 7, 37, 10]); pods(32, 37, [7, 9]);
+        // ---- the wellness corner, ping-pong and table football ----
+        room([1, 15, 7, 19], 4);
+        deco(OFF.tv(), 4, 15.35, .1, 0, 0); deco(OFF.sofa('#4f6dc9'), 4, 17.7, .1, 2, 0); deco(OFF.beanbag('#ff6fae'), 1.8, 16.6, .1, 1, 0); deco(OFF.beanbag('#ffc83d'), 6.3, 16.4, .1, 3, 0); deco(OFF.plant(), 1.5, 18.9, .12, 0, 0); deco(OFF.plant(), 6.6, 18.9, .12, 0, 0);
+        room([11, 15, 13, 16]); deco(OFF.pingpong(), 12.5, 16, .1, 0, 0);
+        room([30, 15, 31, 16]); deco(OFF.foosball(), 31, 16, .1, 0, 0);
+        // ---- the manager's glass office, close to the camera ----
+        room([9, 23, 16, 27], 3); glassWall(9, 23, 17, 23, [12.4, 13.6]); glassWall(9, 23, 9, 28); glassWall(17, 23, 17, 28); glassWall(9, 28, 17, 28);
+        deco(OFF.bigDesk(), 13, 25.6, .1, 0, 0); deco(OFF.chair('#1a1a20', 1.25), 13, 26.65, .1, 0, 0); deco(OFF.chair('#55575f'), 12.3, 24.55, .1, 2, 0); deco(OFF.chair('#55575f'), 13.7, 24.55, .1, 2, 0);
+        deco(OFF.plant(), 9.6, 27.4, .14, 0, 0); deco(OFF.plant(), 16.4, 23.6, .12, 0, 0); deco(OFF.cabinet(), 16.5, 26.8, .1, 3, 0); deco(OFF.cabinet(), 16.5, 27.35, .1, 3, 0);
+        // ---- mandatory training, and the waiting room for job interviews ----
+        room([34, 15, 41, 19]); deco(OFF.board(), 37.5, 15.25, .1, 0, 0);
+        for (let r = 0; r < 3; r++) for (let k = 0; k < 5; k++) deco(OFF.chair(['#e23d3d', '#4f8dff', '#ffc83d'][(k + r) % 3], .8), 35.4 + k * 1.05, 16.6 + r * 1.05, .1, 0, 0);
+        room([27, 23, 34, 27]); glassWall(27, 23, 35, 23, [30.4, 31.6]); glassWall(27, 23, 27, 28); glassWall(35, 23, 35, 28); glassWall(27, 28, 35, 28);
+        for (let k = 0; k < 6; k++) deco(OFF.chair(k & 1 ? '#3b4a6b' : '#55575f', .9), 28 + k * .95, 26.9, .1, 0, 0);
+        deco(OFF.vending(), 34.2, 24.2, .1, 3, 0); deco(OFF.cooler(), 34.3, 25.5, .1, 3, 0); deco(OFF.plant(), 27.6, 23.7, .12, 0, 0); S.push([29.6, 0, 25.4, 1.4, .3, .7, '#c9a46a'], [29.6, .3, 25.4, 1.5, .05, .8, '#b38a55'], [29.3, .35, 25.3, .4, .02, .3, '#e23d3d'], [29.9, .35, 25.5, .4, .02, .3, '#4f8dff']);
+        // ---- Human Resources: an open-roof glass office with the reception desk ----
+        glassWall(20, 23, 25, 23, [21, 23]); glassWall(20, 23, 20, 28); glassWall(25, 23, 25, 28); glassWall(20, 28, 25, 28);
+        S.push([22, 1.12, 23, 2.2, .1, .14, '#9aa0aa'], [21, 0, 23, .12, 1.22, .12, '#9aa0aa'], [23, 0, 23, .12, 1.22, .12, '#9aa0aa'], [22, -.055, 22.55, 1.7, .01, .7, '#c0392b']);
+        deco(OFF.reception(), 22.3, 24.4, .1, 2, 0); deco(OFF.chair('#ff5fa2'), 22.3, 25.2, .1, 0, 0);
+        for (const z of [24.6, 25.4, 26.2]) deco(OFF.chair('#55575f', .9), 20.45, z, .1, 3, 0);
+        deco(OFF.plant(), 24.45, 27.45, .13, 0, 0); deco(OFF.cooler(), 24.6, 23.6, .1, 3, 0); deco(OFF.cabinet(), 21.6, 27.6, .1, 2, 0); deco(OFF.cabinet(), 22.05, 27.6, .1, 2, 0); deco(OFF.cabinet(), 22.5, 27.6, .1, 2, 0);
+        deco(OFF.complaints(), 24.5, 25.5, .1, 3, 0); deco(OFF.plant(), 20.5, 27.45, .12, 0, 0);
+        S.push([20.45, 1.25, 23, .1, .7, .1, '#2a2d36'], [23.55, 1.25, 23, .1, .7, .1, '#2a2d36']);
+        const post = (x, z, h) => S.push([x, 0, z, .08, h, .08, '#9aa0aa']);
+        post(2.35, 14.95, 1.95); post(5.65, 14.95, 1.95); post(11.7, 23.05, 1.85); post(14.3, 23.05, 1.85); post(29.4, 23.05, 1.85); post(32.6, 23.05, 1.85); post(27.95, 23.42, 1.4); post(29.05, 23.42, 1.4);
+        // ---- a glass railing around the open sides of the floor ----
+        for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+          const i = I(x, z); if (!kind[i]) continue;
+          for (const [dx, dz] of [[-1, 0], [1, 0], [0, 1]]) { const nx = x + dx, nz = z + dz; if (inb(nx, nz) && kind[I(nx, nz)]) continue;
+            const ax = dx ? x + .5 + dx * .46 : x + .5, az = dz ? z + .5 + dz * .46 : z + .5;
+            GLS.push([ax, 0, az, dx ? .05 : 1, .55, dx ? 1 : .05, '#cfeaff']); S.push([ax, .55, az, dx ? .07 : 1.01, .04, dx ? 1.01 : .07, '#aeb4bf']); }
+        }
+        // ---- plants, bins and boxes in the leftover corners, never right next to a corridor ----
+        for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+          const i = I(x, z); if (kind[i] !== K.GRASS || block[i] || solid[i] || near(x, z, 1, K.PATH) || rooms.some(a => zone(x, z, [a[0] - 1, a[1] - 1, a[2] + 1, a[3] + 1]))) continue;
+          if (x >= 20 && x <= 23 && z <= 18) continue;       // the strip between both lanes stays free for towers
+          const r = R(), jx = x + .5 + (R() - .5) * .3, jz = z + .5 + (R() - .5) * .3;
+          if (r < .07) deco(OFF.plant(), jx, jz, .1 + R() * .03, 0, 2); else if (r < .09) deco(OFF.bin(), jx, jz, .1, 0, 1); else if (r < .1) deco(OFF.boxes(), jx, jz, .1, (R() * 4) | 0, 2);
+        }
+        // the corridors get a soft line along the walls so they read as hallways
+        eachPathCell((x, z, sx, sz, end) => { if (end) return; for (const s of [-1, 1]) { const ox = sz ? s * .47 : 0, oz = sx ? s * .47 : 0; const nx = x + Math.sign(ox), nz = z + Math.sign(oz); if (inb(nx, nz) && kind[I(nx, nz)] === K.PATH) continue; S.push([x + .5 + ox, -.059, z + .5 + oz, sx ? 1 : .05, .012, sx ? .05 : 1, '#b9bec8']); } });
+      },
+      extras(grp, anim) {
+        const def = this, P = def.paths;
+        // the elevator doors slide open while a wave is coming out
+        const doorMat = new T.MeshLambertMaterial({ color: 0xc3c9d3 }), doors = [];
+        for (const p of [P.N[0], P.S[0]]) for (const s of [-1, 1]) { const m = new T.Mesh(new T.BoxGeometry(.62, 1.5, .06), doorMat); m.position.set(p[0] + s * .31, .75, .24); m.castShadow = true; m.userData = { x: p[0], s }; grp.add(m); doors.push(m); }
+        let open = 0;
+        anim.push((t, dt) => { const S = G.S, want = S && S.mode === 'play' && S.waveActive ? 1 : 0; open += (want - open) * Math.min(1, dt * 3); for (const m of doors) m.position.x = m.userData.x + m.userData.s * (.31 + open * .6); });
+        // signs with office jokes; they face the camera
+        const sign = (o, x, y, z, w, h, tilt = 0) => { const s = panel(w, h, signDraw(o)); s.mesh.position.set(x, y, z); s.mesh.rotation.x = -tilt; grp.add(s.mesh); return s; };
+        const NAVY = '#1f2a52', GOLD = '#ffc83d';
+        sign({ title: 'RECURSOS HUMANOS', sub: 'Atendemos quejas de 9:00 a 9:15', bg: NAVY, ink: GOLD, ink2: '#ffffff', edge: GOLD }, 22, 1.62, 23.06, 3.6, .74, .28);
+        sign({ title: 'SALA DE JUNTAS', sub: 'Esta junta pudo ser un correo', bg: '#ffffff', ink: NAVY, ink2: '#55607a' }, 22, 1.95, .16, 2.8, .56);
+        sign({ title: 'CAFETERÍA', sub: 'Lava tu taza. Tu mamá no trabaja aquí.', bg: '#ffffff', ink: '#8a4a1a', ink2: '#55607a' }, 3.4, 1.45, .16, 3.2, .62);
+        sign({ title: 'IMPRESIONES', sub: 'Sí, otra vez se atascó', bg: '#ffffff', ink: '#c0392b', ink2: '#55607a' }, 39.6, 1.45, .16, 2.8, .6);
+        sign({ title: '¡AQUÍ SOMOS UNA FAMILIA!', sub: 'Por eso nadie se va a las 6', bg: '#ff6fae', ink: '#ffffff', ink2: '#ffe3ef' }, 14, 1.15, .16, 4.2, .66);
+        sign({ title: 'PONTE LA CAMISETA', sub: '(la talla única es CH)', bg: '#3b6fd9', ink: '#ffffff', ink2: '#dfe8ff' }, 30, 1.15, .16, 4, .66);
+        sign({ title: 'ZONA DE BIENESTAR', sub: 'Prohibido descansar en horario laboral', bg: '#2f7a4a', ink: '#ffffff', ink2: '#d9f5e2' }, 4, 1.62, 14.95, 3.4, .62, .2);
+        sign({ title: 'GERENCIA', sub: 'Mi puerta siempre está abierta', bg: '#3a2a22', ink: GOLD, ink2: '#f1e2cf' }, 13, 1.55, 23.1, 2.8, .58, .25);
+        sign({ title: 'CAPACITACIÓN OBLIGATORIA', sub: 'Hoy: cómo hacer juntas más largas', bg: '#ffffff', ink: '#c0392b', ink2: '#55607a' }, 37.5, 1.74, 15.18, 3.4, .6, .2);
+        sign({ title: 'SALA DE ESPERA', sub: 'Llegue 15 min antes y espere 2 horas', bg: '#ffffff', ink: NAVY, ink2: '#55607a' }, 31, 1.55, 23.1, 3.4, .58, .25);
+        const emp = panel(1.1, .9, (c, w, h) => { c.fillStyle = '#e8b84a'; c.fillRect(0, 0, w, h); c.fillStyle = '#fffdf6'; c.fillRect(w * .06, h * .07, w * .88, h * .86); c.fillStyle = NAVY; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${h * .13}px ${FONT}`; c.fillText('EMPLEADO DEL MES', w / 2, h * .17, w * .84);
+          c.fillStyle = '#9fd3ff'; c.fillRect(w * .32, h * .27, w * .36, h * .42); c.fillStyle = '#e0b48f'; c.fillRect(w * .4, h * .36, w * .2, h * .2); c.fillStyle = '#4f8dff'; c.fillRect(w * .36, h * .56, w * .28, h * .13); c.fillStyle = '#16161b'; c.fillRect(w * .43, h * .42, w * .03, h * .04); c.fillRect(w * .54, h * .42, w * .03, h * .04);
+          c.fillStyle = '#55607a'; c.font = `600 ${h * .11}px ${FONT}`; c.fillText('El becario (otra vez)', w / 2, h * .82, w * .84); });
+        emp.mesh.position.set(28.5, .95, 23.4); emp.mesh.rotation.x = -.15; grp.add(emp.mesh);
+        const relax = panel(1.5, .84, (c, w, h) => { c.fillStyle = '#1b3a2a'; c.fillRect(0, 0, w, h); c.fillStyle = '#7dffa8'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${h * .2}px ${FONT}`; c.fillText('PAUSA ACTIVA', w / 2, h * .3, w * .9); c.fillStyle = '#ffffff'; c.font = `600 ${h * .13}px ${FONT}`; c.fillText('Estírate… y regresa a trabajar', w / 2, h * .62, w * .9); c.fillStyle = '#7dffa8'; c.fillRect(w * .15, h * .8, w * .7 * .35, h * .06); c.strokeStyle = '#7dffa8'; c.lineWidth = 2; c.strokeRect(w * .15, h * .8, w * .7, h * .06); });
+        relax.mesh.position.set(4, .84, 15.39); grp.add(relax.mesh);
+        const board = panel(1.7, .9, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.strokeStyle = '#9aa0aa'; c.lineWidth = 3; c.strokeRect(1, 1, w - 2, h - 2); c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `700 ${h * .11}px ${FONT}`;
+          const line = (col, pts, label, ly) => { c.strokeStyle = col; c.lineWidth = h * .035; c.beginPath(); pts.forEach(([x, y], k) => k ? c.lineTo(w * x, h * y) : c.moveTo(w * x, h * y)); c.stroke(); c.fillStyle = col; c.fillText(label, w * .08, h * ly); };
+          line('#e23d3d', [[.1, .8], [.3, .7], [.5, .55], [.7, .38], [.92, .15]], 'Juntas', .1); line('#1f8a4c', [[.1, .3], [.3, .4], [.5, .5], [.7, .7], [.92, .86]], 'Productividad', .93); });
+        board.mesh.position.set(37.5, .89, 15.29); grp.add(board.mesh);
+        // the TV in the meeting room shows the office mood of the wave
+        const MOOD = { dia: ['Día normal', '#ffc83d', 'Nada fuera de lo común. Por ahora.'], lunes: ['Lunes', '#ff9a5a', 'Nadie quería venir'], viernes: ['¡Viernes!', '#5fd24a', 'Todos se quieren ir temprano'], quincena: ['Quincena', '#5fd24a', '¡Cayó el pago!'],
+          cafe: ['Café recién hecho', '#5fd24a', 'Todos trabajan más rápido'], sincafe: ['Se acabó el café', '#ff9a5a', 'Nadie está de humor'], home: ['Home office', '#7dc4ff', '¿Me escuchan? Estás en mute'], cierre: ['Cierre de mes', '#ffe14a', 'Dicen que esta vez sí cierran a tiempo'], auditoria: ['¡AUDITORÍA!', '#ff4a4a', 'Nadie cerró a tiempo'] };
+        const tv = panel(2.24, 1.22, null); tv.mesh.position.set(22, 1, .225); grp.add(tv.mesh);
+        let mood = 'dia', meetT = 0;
+        const drawTv = () => tv.paint((c, w, h) => {
+          const m = MOOD[mood] || MOOD.dia, meet = meetT > 0; c.fillStyle = meet ? '#3a1420' : '#10162c'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillStyle = '#9fb0d9'; c.font = `700 ${h * .11}px ${FONT}`; c.fillText(meet ? 'AHORA MISMO' : 'HOY EN LA OFICINA', w / 2, h * .17);
+          c.fillStyle = meet ? '#ff6a6a' : m[1]; c.font = `800 ${h * .25}px ${FONT}`; c.fillText(meet ? 'JUNTA URGENTE' : m[0], w / 2, h * .45, w * .9);
+          c.fillStyle = '#ffffff'; c.font = `600 ${h * .1}px ${FONT}`; c.fillText(meet ? 'Tus torres dejan de trabajar' : m[2], w / 2, h * .72, w * .92);
+          c.fillStyle = meet ? '#ff6a6a' : m[1]; c.fillRect(w * .1, h * .86, w * .8, h * .03);
+        });
+        drawTv();
+        this.fx = { market(k) { mood = k; meetT = 0; drawTv(); }, meeting() { meetT = 5; drawTv(); } };
+        anim.push((t, dt) => { if (meetT > 0 && (meetT -= dt) <= 0) drawTv(); });
+        // a few things that blink: the coffee machine, a jammed printer and the screens of the meeting room
+        const blink = new T.Mesh(new T.BoxGeometry(.05, .05, .02), new T.MeshBasicMaterial({ color: 0xff3b30 })); blink.position.set(38.74, .66, .71); grp.add(blink);
+        anim.push(t => { blink.visible = Math.sin(t * 6) > 0; });
       }
     },
 
@@ -346,17 +588,26 @@
 
   /* ----- scene ----- */
   let scene, camera, renderer, hemi, sun, cmat, mapGroup, baseAnim = [], canvasEl;
+  function placeSun() {
+    if (!sun) return;
+    const k = Math.max(W / 36, H / 24), sc = sun.shadow.camera;
+    sun.position.set(W / 2 - 15 * k, 28 * k, H / 2 + 13 * k); sun.target.position.set(W / 2, 0, H / 2); sun.target.updateMatrixWorld();
+    sc.left = -24 * k; sc.right = 24 * k; sc.top = 20 * k; sc.bottom = -20 * k; sc.far = 80 * k; sc.updateProjectionMatrix();
+  }
   G.loadMap = function (key) {
     if (!MAPS[key]) key = 'valle';
-    def = MAPS[key]; def.key = key; def.fx = null; if (!def.half) def.half = (cx, cz) => cz <= 11 ? 'N' : 'S';
-    G.map = def; G.mapFx = null;
+    def = MAPS[key]; def.key = key; def.fx = null; if (!def.half) def.half = (cx, cz) => cz < H / 2 ? 'N' : 'S';
+    W = def.size ? def.size[0] : 36; H = def.size ? def.size[1] : 24; G.W = G.world.W = W; G.H = G.world.H = H;
+    G.map = def; G.mapFx = null; placeSun();
     kind.fill(0); hgt.fill(0); block.fill(0); bridge.fill(0); rocky.fill(0); solid.fill(0); mark.fill(0); tower.fill(null);
-    R = rng(def.seed || 11); S = []; GL = []; LQ = []; TK = []; FIRE = [];
+    R = rng(def.seed || 11); S = []; GL = []; LQ = []; TK = []; FIRE = []; GLS = [];
     const g = def.goal, P = def.paths, m = def.land || {}, pw = m.pow || 3.2, na = m.noise === undefined ? .24 : m.noise, lq = def.liquid, c = def.col;
     for (const k in paths) delete paths[k];
     paths.N = mkPath(P.N); paths.S = P.S ? mkPath(P.S) : paths.N;
-    paths.FN = mkPath([P.N[0], [g.x - 2.1, g.z - (P.S ? .4 : 0)]]); paths.FS = P.S ? mkPath([P.S[0], [g.x - 2.1, g.z + .4]]) : paths.FN;
-    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const dx = Math.abs(x + .5 - 18) / 18.4, dz = Math.abs(z + .5 - 12) / 12.5; if (dx ** pw + dz ** pw + (noise(x * .33, z * .33) - .5) * na < 1) kind[I(x, z)] = K.GRASS; }
+    const ft = def.flyTo;                     // where the flyers head to (straight over everything)
+    paths.FN = mkPath([P.N[0], ft ? ft.N : [g.x - 2.1, g.z - (P.S ? .4 : 0)]]); paths.FS = P.S ? mkPath([P.S[0], ft ? ft.S : [g.x - 2.1, g.z + .4]]) : paths.FN;
+    const hw = W / 2, hh = H / 2;
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const dx = Math.abs(x + .5 - hw) / (hw + .4), dz = Math.abs(z + .5 - hh) / (hh + .5); if (dx ** pw + dz ** pw + (noise(x * .33, z * .33) - .5) * na < 1) kind[I(x, z)] = K.GRASS; }
     for (const f of def.force || []) force(f[0], f[1], f[2], f[3]);
     force(Math.floor(g.x - 4), Math.floor(g.z - 4), Math.floor(g.x + 3), Math.floor(g.z + 3));
     eachPathCell((x, z) => { force(x - 1, z - 1, x + 1, z + 1); kind[I(x, z)] = K.PATH; });
@@ -369,7 +620,7 @@
       for (const dz of [-.56, .56]) S.push([x + .5, .3, z + .5 + dz, 1, .07, .07, C.woodD], [x + .08, -.1, z + .5 + dz, .1, .5, .1, C.woodD], [x + .92, -.1, z + .5 + dz, .1, .5, .1, C.woodD]);
     }
     // terrain columns that taper underneath like a floating island
-    const de = new Int16Array(W * H).fill(99), q = [];
+    const de = new Int16Array(N).fill(99), q = [], fl = m.flat;
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { if (!kind[I(x, z)]) continue; let e = x === 0 || z === 0 || x === W - 1 || z === H - 1; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inb(x + a, z + b) && !kind[I(x + a, z + b)]) e = true; if (e) { de[I(x, z)] = 0; q.push([x, z]); } }
     while (q.length) { const [x, z] = q.shift(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, nz = z + b; if (inb(nx, nz) && kind[I(nx, nz)] && de[I(nx, nz)] > de[I(x, z)] + 1) { de[I(nx, nz)] = de[I(x, z)] + 1; q.push([nx, nz]); } } }
     const px0 = Math.floor(g.x - 2), px1 = Math.floor(g.x + 2), pz0 = Math.floor(g.z - 2), pz1 = Math.floor(g.z + 2);
@@ -378,16 +629,17 @@
       const wet = k === K.WATER || bridge[i], h = hgt[i], top = wet ? -.5 : k === K.PATH ? -.06 : h * .5, a = (x + z) & 1;
       const col = wet ? c.bed : k === K.PATH ? c.path[a] : rocky[i] ? c.rock(h, a, x, z) : x >= px0 && x <= px1 && z >= pz0 && z <= pz1 ? c.plaza : c.grass(x, z, i, a);
       S.push([x + .5, top - .28, z + .5, 1, .28, 1, col]);
-      const d = 1.5 + Math.min(de[i], 6) * .9 + noise(x * .4 + 20, z * .4 + 20) * 1.8 + (hash(x + 3, z + 9) > .9 ? 1.6 : 0), yd = -Math.min(d, .9 + noise(x * .7, z * .7) * .7);
+      const d = fl ? 3 : 1.5 + Math.min(de[i], 6) * .9 + noise(x * .4 + 20, z * .4 + 20) * 1.8 + (hash(x + 3, z + 9) > .9 ? 1.6 : 0), yd = fl ? -1.05 : -Math.min(d, .9 + noise(x * .7, z * .7) * .7);
       S.push([x + .5, yd, z + .5, 1, top - .28 - yd, 1, rocky[i] ? c.dirtRock : c.dirt[a]]);
-      if (d > -yd) { const mid = (yd - d) / 2; S.push([x + .5, mid, z + .5, 1, yd - mid, 1, c.stone[a]], [x + .5, -d, z + .5, 1, mid + d, 1, c.stone[2]]); }
+      if (d > -yd) { const mid = fl ? -2.1 : (yd - d) / 2; S.push([x + .5, mid, z + .5, 1, yd - mid, 1, c.stone[a]], [x + .5, -d, z + .5, 1, mid + d, 1, c.stone[2]]); }
       if (wet) LQ.push([x + .5, -.5, z + .5, 1, .34, 1, lq.col[a]]);
     }
     // meshes
-    if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== VOX.MAT && o.material.dispose) o.material.dispose(); }); }
+    if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); if (o.material && o.material !== VOX.MAT && o.material.dispose) o.material.dispose(); }); }
     const grp = mapGroup = new T.Group(); scene.add(grp); grp.add(VOX.mesh(S, 1));
     const anim = G.anim = baseAnim.slice();
     if (GL.length) grp.add(new T.Mesh(VOX.geo(GL), new T.MeshBasicMaterial({ vertexColors: true })));
+    if (GLS.length) { const gm = new T.Mesh(VOX.geo(GLS), new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .32, depthWrite: false })); gm.renderOrder = 2; grp.add(gm); }
     if (LQ.length) {
       const lava = lq.type === 'lava', mat = lava ? new T.MeshBasicMaterial({ vertexColors: true }) : new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: lq.opacity || .84 });
       const mesh = new T.Mesh(VOX.geo(LQ), mat); mesh.receiveShadow = !lava; grp.add(mesh);
@@ -421,7 +673,7 @@
     sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035;
     camera = new T.PerspectiveCamera(26, 1, 1, 400);
     G.renderer = renderer; G.scene = scene; G.camera = camera; G.sun = sun; G.mobile = mobile;
-    G.cam = { yaw: -0.32, pitch: 0.84, zoom: 1, tx: W / 2, tz: H / 2 + .4, base: 60, shake: 0, homeZ: H / 2 + .4 };
+    G.cam = { yaw: -0.32, pitch: 0.84, zoom: 1, tx: W / 2, ty: 0, tz: H / 2 + .4, base: 60, shake: 0, homeZ: H / 2 + .4 };
     // clouds below and behind the island
     cmat = new T.MeshLambertMaterial({ color: 0xffffff }); const clouds = [];
     for (let i = 0; i < 20; i++) {
@@ -434,15 +686,16 @@
     G.updateCamera = function () {
       const c = G.cam, d = c.base * c.zoom, cp = Math.cos(c.pitch);
       const sx = c.shake ? (Math.random() - .5) * c.shake : 0, sy = c.shake ? (Math.random() - .5) * c.shake : 0;
-      camera.position.set(c.tx + d * Math.sin(c.yaw) * cp + sx, d * Math.sin(c.pitch) + sy, c.tz + d * Math.cos(c.yaw) * cp);
-      camera.lookAt(c.tx + sx, sy, c.tz); camera.updateMatrixWorld();
+      camera.position.set(c.tx + d * Math.sin(c.yaw) * cp + sx, (c.ty || 0) + d * Math.sin(c.pitch) + sy, c.tz + d * Math.cos(c.yaw) * cp);
+      camera.lookAt(c.tx + sx, (c.ty || 0) + sy, c.tz); camera.updateMatrixWorld();
     };
     const v = new T.Vector3(); let homeZ = H / 2 + .4;
-    const pts = () => [[1, 0, 1], [W - 1, 0, 1], [1, 0, H], [W - 1, 0, H], [1, 3.4, def.paths.N[0][1]], [def.goal.x, 5.6, def.goal.z]].concat(def.fit || []);
+    const pts = G.fitPts = () => { const P = def.paths, o = [[1, 0, 1], [W - 1, 0, 1], [1, 0, H], [W - 1, 0, H], [def.goal.x, def.goalH || 5.6, def.goal.z]]; for (const k of ['N', 'S']) if (P[k]) o.push([P[k][0][0], def.startH || 3.4, P[k][0][1]]); return o.concat(def.fit || []); };
     function fitOnce() {
       const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+      if (camera.view && camera.view.enabled) camera.clearViewOffset();   // the menu shifts the view; fitting uses the plain one
       renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-      const c = G.cam, z0 = c.zoom, tx = c.tx, tz = c.tz, yaw = c.yaw; c.zoom = 1; c.tx = W / 2; c.tz = homeZ; c.yaw = -0.32;
+      const c = G.cam, z0 = c.zoom, tx = c.tx, tz = c.tz, yaw = c.yaw, pitch = c.pitch, ty = c.ty; c.zoom = 1; c.tx = W / 2; c.tz = homeZ; c.yaw = -0.32; c.pitch = .84; c.ty = 0;
       const top = 1 - 2 * (h < 500 ? 40 : 52) / h, bot = -1 + 2 * (h < 500 ? 62 : 104) / h, P = pts();
       let lo = 12, hi = 320;
       for (let k = 0; k < 22; k++) {
@@ -450,17 +703,17 @@
         for (const [x, y, z] of P) { v.set(x, y, z).project(camera); if (Math.abs(v.x) > .97 || v.y > top || v.y < bot) ok = false; }
         if (ok) hi = c.base; else lo = c.base;
       }
-      c.base = hi; c.zoom = z0; c.tx = tx; c.tz = tz; c.yaw = yaw; G.updateCamera();
+      c.base = hi; c.zoom = z0; c.tx = tx; c.tz = tz; c.yaw = yaw; c.pitch = pitch; c.ty = ty; G.updateCamera();
       return [top, bot];
     }
     G.fitCamera = function () {
-      const c = G.cam, keep = [c.zoom, c.tx, c.tz, c.yaw], P = pts(); c.homeZ = H / 2 + .4;
+      const c = G.cam, keep = [c.zoom, c.tx, c.tz, c.yaw, c.pitch, c.ty], P = pts(); c.homeZ = H / 2 + .4;
       for (let k = 0; k < 3; k++) {
-        homeZ = c.homeZ; const [top, bot] = fitOnce(); c.zoom = 1; c.tx = W / 2; c.tz = c.homeZ; c.yaw = -0.32; G.updateCamera();
+        homeZ = c.homeZ; const [top, bot] = fitOnce(); c.zoom = 1; c.tx = W / 2; c.tz = c.homeZ; c.yaw = -0.32; c.pitch = .84; c.ty = 0; G.updateCamera();
         let lo = 9, hi = -9; for (const [x, y, z] of P) { v.set(x, y, z).project(camera); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); }
         c.homeZ -= ((hi + lo) / 2 - (top + bot) / 2) * c.base * Math.tan(13 * Math.PI / 180) / Math.sin(c.pitch) * .9;
       }
-      homeZ = c.homeZ; fitOnce(); c.zoom = keep[0]; c.tx = keep[1]; c.tz = keep[2]; c.yaw = keep[3]; G.updateCamera();
+      homeZ = c.homeZ; fitOnce(); c.zoom = keep[0]; c.tx = keep[1]; c.tz = keep[2]; c.yaw = keep[3]; c.pitch = keep[4]; c.ty = keep[5]; G.updateCamera();
     };
     G.loadMap('valle'); G.cam.tz = G.cam.homeZ; G.updateCamera();
   };

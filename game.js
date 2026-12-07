@@ -1,7 +1,7 @@
 'use strict';
 /* Rules: towers, enemies, waves, the two heroes, projectiles and effects. */
 (() => {
-  const T = THREE, Wd = G.world, W = G.W, H = G.H, I = Wd.I;
+  const T = THREE, Wd = G.world, I = Wd.I;   // the map size changes per map: always read G.W / G.H
   // Online: the host plays the real game and records what the guest has to see or hear (NET.out); the guest only mirrors.
   const NET = G.NET = { role: null, me: 0, out: [], cmd: false };
   const host = () => NET.role === 'host', guest = () => NET.role === 'guest';
@@ -66,7 +66,7 @@
   V('w', { k: 'be', name: 'Becerro', desc: 'Toro joven: de pronto embiste y acelera.', hp: 72, spd: 1.8, charge: [5, 2.3], sc: .45, make: () => E.bull(false), col: '#7a3f24' });
   V('g', { k: 'es', name: 'Especulador', desc: 'Si llega a la Bolsa, además de la vida se lleva 15 de oro.', steal: 15, hp: 44, make: () => E.suit({ shades: 1, item: a => a.push([0, -8, .4, 1.2, 2.8, 3.8, '#6b4423'], [0, -5.3, .4, .5, .5, 1.6, '#3b2a18']) }), col: '#2b3247' });
   V('w', { k: 'lc', name: 'Lobo de corbata', desc: 'Huele el dinero y corre hacia él.', hp: 66, make: P({ '#7d8597': '#4a4f5c', '#a9b0c0': '#f4f4ee', '#5b6274': '#2e323c' }, E.wolf, [[[0, 1.2, 6.35, 1, 2.8, .5, '#c0392b'], [0, 3.8, 6.35, 1.7, .8, .6, '#f4f4ee']], .06]), col: '#4a4f5c' });
-  V('o', { k: 'ar', name: 'Arancel', desc: 'Una barrera con piernas: muy blindada y el hielo no la frena.', armor: .55, noslow: 1, make: P({ '#4c8a3a': '#c9ccd4', [C.steel]: '#2b3a55', [C.steelD]: '#1f2a40', '#efe6cf': '#f5c518', [C.redD]: '#f4f4ee', [C.red]: '#f5c518' }, E.orc), col: '#2b3a55' });
+  V('o', { k: 'tf', name: 'Arancel', desc: 'Una barrera con piernas: muy blindada y el hielo no la frena.', armor: .55, noslow: 1, make: P({ '#4c8a3a': '#c9ccd4', [C.steel]: '#2b3a55', [C.steelD]: '#1f2a40', '#efe6cf': '#f5c518', [C.redD]: '#f4f4ee', [C.red]: '#f5c518' }, E.orc), col: '#2b3a55' });
   V('b', { k: 'in', name: 'Inflación', desc: 'Un globo que vuela a la Bolsa y no deja de crecer. Entre más tarde en caer, más vida tiene.', hp: 46, spd: 1.25, grow: .03, make: E.balloon, col: '#e23d3d' });
   V('h', { k: 'bc', name: 'Banquero central', desc: 'Imprime billetes y con eso cura a los enemigos cercanos.', make: () => E.suit({ hat: 1, jacket: '#1d1f2b', tie: '#1f8a4c', item: a => a.push([0, -6.8, .8, 2.6, 1.6, 3.2, '#5dd67a'], [0, -5.2, .8, 2.2, .5, 2.8, '#3fae4a']) }), col: '#5dd67a' });
   V('S', { k: 'bu', name: 'Burbuja', desc: 'Al reventar suelta cuatro burbujitas rápidas.', split: 4, child: 'mb', make: () => { const g = E.slime('#ff9fd0', '#ffd9ee', .125); g.H = .9; return g; }, col: '#ff9fd0' });
@@ -77,6 +77,23 @@
   V('T', { k: 'WT', name: 'Toro Desbocado' });
   V('K', { k: 'WK', name: 'La Gran Recesión', desc: 'Jefe final. Si entra a la Bolsa, se acabó.' });
   V('R', { k: 'WR', name: 'El Toro Dorado', desc: 'Jefe final, igual de fuerte que La Gran Recesión. Embiste sin descanso.', make: P({ '#2a2326': '#e0a528', '#18141a': '#b9831a', '#6b5a55': '#f2c34a', '#efe6cf': '#ffe08a' }, () => E.bull(true)), col: '#e0a528' });
+  // El Corporativo: office troubles; the bosses are a bear and a bull in a tie
+  const tie = (z, y, col, s) => [[[0, y, z, 1.2, 2.7, .3, col], [0, y + 2.2, z + .05, 1.7, .6, .35, col], [-.95, y + 2.45, z - .05, 1.4, .6, .3, '#f4f4ee'], [.95, y + 2.45, z - .05, 1.4, .6, .3, '#f4f4ee']], s];
+  V('s', { k: 'ml', name: 'Correo urgente', desc: 'Llegan en montón y nadie los quiere abrir.', hp: 30, make: () => E.mail(), col: '#f4f4ee' });
+  V('g', { k: 'bk', name: 'Becario', desc: 'Corre con el café de todos. Rápido y con mucha energía.', hp: 42, spd: 1.65, make: () => E.suit({ casual: 1, short: 1, tie: 0, jacket: '#4f8dff', pants: '#2b3350', lanyard: '#e23d3d', smile: 1, item: a => a.push([0, -6.8, 1.1, 1.4, 1.8, 1.4, '#ffffff'], [0, -6.2, 1.1, 1.5, .6, 1.5, '#c79f74'], [0, -5, 1.1, 1.5, .35, 1.5, '#6b4423']) }), col: '#4f8dff' });
+  V('g', { k: 'vi', name: 'Viáticos', desc: 'Si llega a Recursos Humanos, además de la vida se lleva 15 de oro.', steal: 15, hp: 44, make: () => E.suit({ jacket: '#c9a46a', pants: '#8a6a4a', tie: '#3b6fd9', shades: 1, item: a => a.push([0, -8.2, .4, 1.4, 3, 4, '#3b6fd9'], [0, -5.3, .4, .5, .5, 1.8, '#2a2d36'], [.75, -7, .4, .1, .9, 1.4, '#ffc83d']) }), col: '#c9a46a' });
+  V('w', { k: 'dl', name: 'Fecha límite', desc: 'Siempre llega antes de lo que esperas. El hielo la frena.', hp: 66, spd: 2.6, make: E.clock, col: '#d9483b' });
+  V('o', { k: 'br', name: 'Burócrata', desc: 'Lo protege el reglamento: para la mitad del daño de flechas y cañones. La magia y la ballesta sí le hacen daño.', make: () => E.suit({ s: .07, jacket: '#55575f', tie: '#2b3a55', glasses: 1, hair: '#6b6f7a', back: (b, L) => b.push([1.9, L + .3, 0, 2.2, 4, 3.8, '#8a8f9c'], [-1.9, L + .3, 0, 2.2, 4, 3.8, '#8a8f9c']), item: a => a.push([0, -6.4, .6, .8, 1.4, .8, '#3a2a22'], [0, -7.4, .6, 1.8, 1, 1.8, '#c0392b']) }), col: '#55575f' });
+  V('b', { k: 'ch', name: 'Chisme', desc: 'Un avión de papel que vuela directo a Recursos Humanos. El cañón no lo alcanza.', hp: 48, make: () => E.plane(), col: '#ffffff' });
+  V('h', { k: 'mc', name: 'Coach motivacional', desc: 'Grita frases positivas que curan a los enemigos cercanos. Elimínalo primero.', make: () => E.suit({ casual: 1, tie: 0, jacket: '#ff8a3d', pants: '#2b3350', smile: 1, headset: 1, item: a => a.push([0, -6.8, 1.4, 1.2, 1.2, 2.6, '#ffc83d'], [0, -7, 2.9, 1.8, 1.8, .4, '#ffc83d']) }), col: '#ff8a3d' });
+  V('h', { k: 'rt', name: 'Responder a todos', desc: 'No cura, pero cada tanto manda dos correos urgentes nuevos.', heal: false, summon: [7, 'ml', 2], make: () => E.suit({ jacket: '#3b6fd9', tie: '#ffc83d', glasses: 1, item: a => a.push([0, -6.4, 1, .4, 2.6, 3.6, '#2a2d36'], [.25, -6.2, 1, .1, 2.2, 3.2, '#7dc4ff']) }), col: '#3b6fd9' });
+  V('S', { k: 'pe', name: 'Pila de pendientes', desc: 'Al terminarla salen tres correos urgentes.', split: 3, child: 'ml', make: () => E.stack(), col: '#ffe36e' });
+  V('t', { k: 'pr', name: 'Impresora atascada', desc: 'Escupe hojas atoradas que dejan tus torres sin disparar.', rockKind: 'paper', make: E.printer, col: '#c3c7cf' });
+  V('B', { k: 'OB', name: 'Oso Godínez', make: P({}, () => E.bear(false), tie(6.2, 3.8, '#c0392b', .1)) });
+  V('T', { k: 'TE', name: 'Toro Ejecutivo', make: P({}, () => E.bull(false), tie(6.15, 3.4, '#1f2a52', .1)) });
+  V('K', { k: 'OD', name: 'El Oso Director', desc: 'Jefe final. Si llega a Recursos Humanos, se acabó.', make: P({}, () => E.bear(true), tie(6.2, 3.8, '#e8b84a', .125)) });
+  V('R', { k: 'TC', name: 'Toro del Consejo', desc: 'Jefe final, igual de fuerte que El Oso Director. Embiste sin descanso.', make: P({}, () => E.bull(true), tie(6.15, 3.4, '#c0392b', .125)) });
+  EN.jf = { name: 'El jefe de tu jefe', desc: 'Llega con la auditoría. Aguanta muchísimo y nada lo frena.', hp: 420, spd: 1.05, gold: 60, lives: 3, armor: .2, noslow: 1, melee: 20, big: 1, make: () => E.suit({ s: .08, jacket: '#15151a', tie: '#e8b84a', glasses: 1, hair: '#9aa0ad' }), col: '#15151a' };
   // El Asedio de Valdoro
   const armor = [[[0, 10.6, -1, 6.4, 1, 8, '#55575f'], [0, 11.6, -1, 3, .8, 6, '#3a3c44'], [0, 12.6, 7.4, 4.4, 1, 3.4, '#55575f'], [1.8, 13.6, 7.4, .6, 1.4, .6, '#8a8f9c'], [-1.8, 13.6, 7.4, .6, 1.4, .6, '#8a8f9c'], [0, 5, -1, 8.6, 3, 9, '#7a1c1c']], .1];
   V('s', { k: 'sk', name: 'Esqueleto', desc: 'Débil y lento, pero llegan en montón.', hp: 30, make: E.skeleton, col: '#e8e4d6' });
@@ -94,13 +111,36 @@
   V('R', { k: 'DR', name: 'Dragón Carmesí', desc: 'Jefe final, igual de fuerte que El Nigromante. Vuela directo a la ciudad y su aliento de fuego aturde tus torres.', fly: true, charge: 0, spd: .5, roar: [2.6, 2.6], roarMsg: '¡El aliento del dragón aturdió tus torres!', fire: 1, make: E.dragon, col: '#7a1f1f' });
   // How the market behaves on Wall Street. It is announced before each wave and lasts until that wave ends.
   const MARKET = G.MARKET = {
-    flat: { key: 'flat', name: 'Lateral', desc: 'Sin cambios.', gold: 1, spd: 1, hp: 1, cost: 1 },
-    bull: { key: 'bull', name: 'Alcista', desc: '+30% de oro por enemigo, pero corren 12% más rápido.', gold: 1.3, spd: 1.12, hp: 1, cost: 1 },
-    bear: { key: 'bear', name: 'Bajista', desc: 'Torres y mejoras 20% más baratas, pero los enemigos aguantan 20% más.', gold: 1, spd: 1, hp: 1.2, cost: .8 },
-    bubble: { key: 'bubble', name: 'Euforia', desc: '+50% de oro por enemigo. Dicen que esta vez es diferente…', gold: 1.5, spd: 1.1, hp: 1, cost: 1 },
-    crash: { key: 'crash', name: 'Crash', desc: 'La burbuja reventó: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1 }
+    flat: { key: 'flat', name: 'Lateral', desc: 'Sin cambios.', gold: 1, spd: 1, hp: 1, cost: 1, quiet: 1, tone: '' },
+    bull: { key: 'bull', name: 'Alcista', desc: '+30% de oro por enemigo, pero corren 12% más rápido.', gold: 1.3, spd: 1.12, hp: 1, cost: 1, tone: 'up' },
+    bear: { key: 'bear', name: 'Bajista', desc: 'Torres y mejoras 20% más baratas, pero los enemigos aguantan 20% más.', gold: 1, spd: 1, hp: 1.2, cost: .8, tone: 'down' },
+    bubble: { key: 'bubble', name: 'Euforia', desc: '+50% de oro por enemigo. Dicen que esta vez es diferente…', gold: 1.5, spd: 1.1, hp: 1, cost: 1, rush: 'crash', tone: 'hot' },
+    crash: { key: 'crash', name: 'Crash', desc: 'La burbuja reventó: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1, alarm: 1, tone: 'alarm' },
+    // El Corporativo: the office mood of each wave (fire = how fast the towers shoot)
+    dia: { key: 'dia', office: 1, quiet: 1, name: 'Día normal', desc: 'Nada fuera de lo común. Por ahora.', gold: 1, spd: 1, hp: 1, cost: 1, tone: '' },
+    lunes: { key: 'lunes', office: 1, name: 'Lunes', desc: 'Todos llegan de malas: enemigos 15% más lentos, pero aguantan 20% más.', gold: 1, spd: .85, hp: 1.2, cost: 1, tone: 'down' },
+    viernes: { key: 'viernes', office: 1, name: 'Viernes', desc: 'Todos se quieren ir temprano: enemigos 15% más rápidos y +25% de oro.', gold: 1.25, spd: 1.15, hp: 1, cost: 1, tone: 'up' },
+    quincena: { key: 'quincena', office: 1, name: 'Quincena', desc: '¡Cayó el pago! +40% de oro por enemigo.', gold: 1.4, spd: 1, hp: 1, cost: 1, tone: 'up' },
+    cafe: { key: 'cafe', office: 1, name: 'Café recién hecho', desc: 'Tus torres disparan 25% más rápido.', gold: 1, spd: 1, hp: 1, cost: 1, fire: 1.25, tone: 'up' },
+    sincafe: { key: 'sincafe', office: 1, name: 'Se acabó el café', desc: 'Tus torres disparan 20% más lento. Nadie está de humor.', gold: 1, spd: 1, hp: 1, cost: 1, fire: .8, tone: 'down' },
+    home: { key: 'home', office: 1, name: 'Home office', desc: 'Torres y mejoras 25% más baratas, pero disparan 10% más lento.', gold: 1, spd: 1, hp: 1, cost: .75, fire: .9, tone: 'down' },
+    cierre: { key: 'cierre', office: 1, name: 'Cierre de mes', desc: '+50% de oro por enemigo. Dicen que esta vez sí cierran a tiempo…', gold: 1.5, spd: 1.1, hp: 1, cost: 1, rush: 'auditoria', tone: 'hot' },
+    auditoria: { key: 'auditoria', office: 1, alarm: 1, name: '¡Auditoría!', desc: 'Llegó la auditoría sorpresa: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1, tone: 'alarm' }
   };
-  G.marketAt = n => { const p = S.plan; if (!p) return MARKET.flat; if (!p[n]) { let seed = S.seed + n * 7919; seed = (seed * 16807) % 2147483647; const r = seed / 2147483647; p[n] = n % 6 === 1 && n > 20 ? 'bubble' : r < .36 ? 'bull' : r < .72 ? 'bear' : 'flat'; } return MARKET[p[n]]; };
+  // What pours out when a bubble bursts (Wall Street) or the month does not close in time (El Corporativo).
+  const RUSH = {
+    crash: { title: ['¡CRASH!', 'La burbuja reventó'], fast: 'oz', mid: 'be', big: 'cn' },
+    auditoria: { title: ['¡AUDITORÍA!', 'Nadie cerró a tiempo'], fast: 'ml', mid: 'dl', big: 'jf' }
+  };
+  G.marketAt = n => {
+    const p = S.plan; if (!p) return MARKET.flat;
+    if (!p[n]) {
+      let seed = S.seed + n * 7919; seed = (seed * 16807) % 2147483647; const r = seed / 2147483647, late = n % 6 === 1 && n > 20;
+      p[n] = S.map.market === 'office' ? (late ? 'cierre' : r < .2 ? 'viernes' : r < .35 ? 'quincena' : r < .5 ? 'cafe' : r < .62 ? 'sincafe' : r < .74 ? 'lunes' : r < .86 ? 'home' : 'dia')
+        : late ? 'bubble' : r < .36 ? 'bull' : r < .72 ? 'bear' : 'flat';
+    }
+    return MARKET[p[n]];
+  };
   function setMarket(m) { S.mk = m; if (G.mapFx && G.mapFx.market) G.mapFx.market(m.key); ui('market', m); }
   G.cost = type => Math.round(TW[type].cost * (S.mk ? S.mk.cost : 1) / 5) * 5;
   // [type, count, gap in seconds, start delay, lane]
@@ -156,12 +196,13 @@
 
   /* ---------- shared meshes ---------- */
   const unit = new T.BoxGeometry(1, 1, 1);
-  const PM = { arrow: new T.MeshLambertMaterial({ color: 0xf2e6c9 }), ball: new T.MeshLambertMaterial({ color: 0x24262e }), bolt: new T.MeshLambertMaterial({ color: 0x8a623a }), coin: new T.MeshLambertMaterial({ color: 0xffc83d, emissive: 0x7a5200 }), star: new T.MeshLambertMaterial({ color: 0xe2b6ff, emissive: 0x7a3fb0 }), rock: new T.MeshLambertMaterial({ color: 0x9da1ad }), lava: new T.MeshBasicMaterial({ color: 0xff8a2a }) };
-  const PS = { arrow: [.05, .05, .5], ball: [.2, .2, .2], bolt: [.08, .08, .95], coin: [.2, .2, .06], star: [.15, .15, .15], rock: [.36, .32, .36], lava: [.42, .42, .42] };
+  const PM = { arrow: new T.MeshLambertMaterial({ color: 0xf2e6c9 }), ball: new T.MeshLambertMaterial({ color: 0x24262e }), bolt: new T.MeshLambertMaterial({ color: 0x8a623a }), coin: new T.MeshLambertMaterial({ color: 0xffc83d, emissive: 0x7a5200 }), star: new T.MeshLambertMaterial({ color: 0xe2b6ff, emissive: 0x7a3fb0 }), rock: new T.MeshLambertMaterial({ color: 0x9da1ad }), lava: new T.MeshBasicMaterial({ color: 0xff8a2a }), paper: new T.MeshLambertMaterial({ color: 0xffffff }) };
+  const PS = { arrow: [.05, .05, .5], ball: [.2, .2, .2], bolt: [.08, .08, .95], coin: [.2, .2, .06], star: [.15, .15, .15], rock: [.36, .32, .36], lava: [.42, .42, .42], paper: [.34, .04, .26] };
   const barGeo = new T.PlaneGeometry(1, 1), barFgGeo = new T.PlaneGeometry(1, 1); barFgGeo.translate(.5, 0, 0);
   const barBg = new T.MeshBasicMaterial({ color: 0x15151c, depthTest: false, transparent: true, opacity: .8 }), barFg = new T.MeshBasicMaterial({ color: 0x6fe04a, depthTest: false, transparent: true }), barBoss = new T.MeshBasicMaterial({ color: 0xff5a4a, depthTest: false, transparent: true });
   const boltMat = new T.MeshBasicMaterial({ color: 0xfff27a }), starMat = new T.MeshBasicMaterial({ color: 0xffe14a });
   const ringGeo = new T.RingGeometry(.94, 1, 72), discGeo = new T.CircleGeometry(1, 72);
+  const bubbleMat = new T.MeshBasicMaterial({ color: 0xffffff }), dotMat = new T.MeshBasicMaterial({ color: 0x2a2d36 });
   const iceMat = new T.MeshLambertMaterial({ color: 0xbfeeff, transparent: true, opacity: .55, emissive: 0x2a6f8f }), plateN = new T.MeshLambertMaterial({ color: 0x4f8dff }), plateS = new T.MeshLambertMaterial({ color: 0xff6fae });
 
   /* ---------- particles ---------- */
@@ -245,9 +286,10 @@
   }
   function leak(e) {
     e.alive = false; removeEnemy(e); S.lives = Math.max(0, S.lives - e.def.lives); G.cam.shake = .35; sfx('leak');
-    const gl = S.map.goal; ui('float', '−' + Math.min(e.def.lives, 20), gl.x - 2.4, 1.6, gl.z, 'life'); burst(gl.x - 2.3, .6, gl.z, '#ff5a4a', 14, 3);
-    if (e.def.steal && S.gold > 0) { const g = Math.min(S.gold, e.def.steal); S.gold -= g; ui('float', '−' + g + ' de oro', gl.x - 2.4, 2.3, gl.z, 'life'); }
-    if (S.lives <= 0 && S.mode === 'play') { S.mode = 'over'; sfx('lose'); save(); ui('end', false); }
+    const pe = e.path.pts[e.path.pts.length - 1]; S.waveLost = (S.waveLost || 0) + e.def.lives;
+    ui('float', '−' + Math.min(e.def.lives, 20), pe.x, 1.6, pe.z, 'life'); burst(pe.x + .1, .6, pe.z, '#ff5a4a', 14, 3);
+    if (e.def.steal && S.gold > 0) { const g = Math.min(S.gold, e.def.steal); S.gold -= g; ui('float', '−' + g + ' de oro', pe.x, 2.3, pe.z, 'life'); }
+    if (S.lives <= 0 && S.mode === 'play') { S.mode = 'over'; sfx('lose'); save(); tally(false); ui('end', false); }
   }
   // Ice block around a frozen enemy (shared by host and guest).
   function iceFx(e, on) {
@@ -288,8 +330,8 @@
       // special moves
       e.cd -= dt;
       if (d.heal && e.cd <= 0) { e.cd = 3; let any = false; for (const o of G.enemies) if (o.alive && o !== e && o.hp < o.max && d2(o.x, o.z, e.x, e.z) < 5.3) { o.hp = Math.min(o.max, o.hp + o.max * .09 + 8); burst(o.x, o.y + .5, o.z, '#5dff8a', 4, 1.2, .08, -2); any = true; } if (any) { ringFx(e.x, e.z, 2.3, 0x5dff8a, .5); sfx('heal'); } }
-      if (d.rock && e.cd <= 0) { let best = null, bd = 18; for (const t of G.towers) { const dd = d2(t.x, t.z, e.x, e.z); if (dd < bd && t.stun <= 0 && t.type !== 'mine') { bd = dd; best = t; } } if (best) { e.cd = 5.5; shoot('rock', e.x, e.y + 1.2, e.z, null, 0, null, { tower: best, ex: best.x, ey: best.g.top, ez: best.z, T: .8, arc: 1.6 }); sfx('throw'); } else e.cd = 1; }
-      if (d.roar && e.cd <= 0) { e.cd = 9; const r = d.roar[0]; let any = false; for (const t of G.towers) if (t.type !== 'mine' && d2(t.x, t.z, e.x, e.z) < r * r) { t.stun = d.roar[1]; any = true; } ringFx(e.x, e.z, r, 0xff5a4a, .7); if (d.fire) { burst(e.x, e.y, e.z, '#ff7a1a', 30, 3.4, .16, 3); flashFx(e.x, .5, e.z, r, 0xff8a2a, .4); } G.cam.shake = .3; sfx('roar'); if (any) ui('toast', d.roarMsg || '¡El rugido aturdió tus torres!', 'bad'); }
+      if (d.rock && e.cd <= 0) { let best = null, bd = 18; for (const t of G.towers) { const dd = d2(t.x, t.z, e.x, e.z); if (dd < bd && t.stun <= 0 && t.type !== 'mine') { bd = dd; best = t; } } if (best) { e.cd = 5.5; shoot(d.rockKind || 'rock', e.x, e.y + 1.2, e.z, null, 0, null, { tower: best, ex: best.x, ey: best.g.top, ez: best.z, T: .8, arc: 1.6 }); sfx('throw'); } else e.cd = 1; }
+      if (d.roar && e.cd <= 0) { e.cd = 9; const r = d.roar[0]; let any = false; for (const t of G.towers) if (t.type !== 'mine' && d2(t.x, t.z, e.x, e.z) < r * r) { t.stun = d.roar[1]; t.meet = 0; any = true; } ringFx(e.x, e.z, r, 0xff5a4a, .7); if (d.fire) { burst(e.x, e.y, e.z, '#ff7a1a', 30, 3.4, .16, 3); flashFx(e.x, .5, e.z, r, 0xff8a2a, .4); } G.cam.shake = .3; sfx('roar'); if (any) ui('toast', d.roarMsg || '¡El rugido aturdió tus torres!', 'bad'); }
       if (d.summon && e.cd <= 0) { e.cd = d.summon[0]; for (let i = 0; i < d.summon[2]; i++) { const o = spawn(d.summon[1], e.lane, Math.max(0, e.d - .5 - i * .4)); if (o) { o.hp = o.max = o.max * .7; } } ringFx(e.x, e.z, 1.6, 0x9b6cff, .6); burst(e.x, .3, e.z, '#9b6cff', 18, 2.4, .12); sfx('summon'); }
       if (d.charge && e.cd <= 0) { e.cd = d.charge[0]; e.dash = 1.3; e.slowT = 0; ringFx(e.x, e.z, d.boss ? 1.2 : .6, 0xff7a3a, .4); if (d.boss) { G.cam.shake = .2; sfx('charge'); } }
       if (d.melee && (e.atk -= dt) <= 0) { for (const h of G.heroes) if (h.ko <= 0 && d2(h.x, h.z, e.x, e.z) < (e.dash > 0 ? 1.4 : .85)) { e.atk = 1; heroHurt(h, d.melee * (1 + S.wave * .04) * (e.dash > 0 ? 1.5 : 1)); break; } }
@@ -312,14 +354,14 @@
     if (!G.canBuild(type, cx, cz, h)) return null;
     const def = TW[type], cost = G.cost(type); S.gold -= cost;
     const t = { type, def, lv: 0, cx, cz, x: cx + .5, z: cz + .5, cd: .4, stun: 0, buff: 0, spent: cost, kills: 0, g: null, earned: 0, owner: h ? h.idx : -1 };
-    setModel(t); Wd.tower[I(cx, cz)] = t; G.towers.push(t); burst(t.x, .2, t.z, '#d8c9a0', 14, 2.4, .12); sfx('build');
+    setModel(t); Wd.tower[I(cx, cz)] = t; G.towers.push(t); S.built = (S.built || 0) + 1; burst(t.x, .2, t.z, '#d8c9a0', 14, 2.4, .12); sfx('build');
     for (const o of G.heroes) if (o.path.length) G.moveHero(o, o.dest.x, o.dest.z, true);
     return t;
   };
   G.upgradeCost = t => t.lv < 2 ? Math.round(t.def.up[t.lv] * S.mk.cost / 5) * 5 : 0;
   G.upgrade = function (t) { const c = G.upgradeCost(t); if (!c || S.gold < c) return false; S.gold -= c; t.spent += c; t.lv++; setModel(t); burst(t.x, 1, t.z, '#ffc83d', 18, 2.6, .1); sfx('upgrade'); return true; };
   G.sellValue = t => Math.round(t.spent * .7);
-  G.sell = function (t) { S.gold += G.sellValue(t); scene.remove(t.g); Wd.tower[I(t.cx, t.cz)] = null; G.towers.splice(G.towers.indexOf(t), 1); burst(t.x, .4, t.z, '#b9bdc8', 16, 2.6, .12); sfx('sell'); };
+  G.sell = function (t) { S.gold += G.sellValue(t); meetFx(t, false); scene.remove(t.g); Wd.tower[I(t.cx, t.cz)] = null; G.towers.splice(G.towers.indexOf(t), 1); burst(t.x, .4, t.z, '#b9bdc8', 16, 2.6, .12); sfx('sell'); };
   function pick(t, range) {
     let best = null, bs = -1e9; const r2 = range * range;
     for (const e of G.enemies) { if (!e.alive || (e.fly && !t.def.air) || d2(e.x, e.z, t.x, t.z) > r2) continue; const s = t.def.strong ? e.hp : e.d - e.path.len + (e.fly ? 8 : 0); if (s > bs) { bs = s; best = e; } }
@@ -332,9 +374,9 @@
       const g = t.g, def = t.def, lv = t.lv;
       popTower(t, dt);
       if (t.type === 'mine') continue;
-      if (t.stun > 0) { t.stun -= dt; t.stars.visible = t.stun > 0; t.stars.rotation.y += dt * 6; continue; }
+      if (t.stun > 0) { t.stun -= dt; const on = t.stun > 0; if (!on) t.meet = 0; t.stars.visible = on && !t.meet; meetFx(t, on && !!t.meet); t.stars.rotation.y += dt * 6; continue; }
       if (t.buff > 0) { t.buff -= dt; if (Math.random() < dt * 5) particle(t.x + rnd(-.3, .3), g.top, t.z + rnd(-.3, .3), 0, 1, 0, '#ffc83d', .08, .6, 0); }
-      t.cd -= dt * (t.buff > 0 ? 1.5 : 1);
+      t.cd -= dt * (t.buff > 0 ? 1.5 : 1) * (S.mk.fire || 1);
       if (g.spin) { g.head.rotation.y += dt * 1.6; if (t.type === 'frost') g.head.position.y = g.top - .2 + Math.sin(S.t * 2.4 + t.x) * .05; }
       const range = def.range[lv], e = pick(t, range); if (!e) continue;
       if (!g.spin) { const ta = Math.atan2(e.x - t.x, e.z - t.z); let da = ta - g.head.rotation.y; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; g.head.rotation.y += da * Math.min(1, dt * 12); }
@@ -353,6 +395,16 @@
     }
   }
 
+  // A tower stuck in a meeting: a speech bubble with three dots that always faces the camera.
+  function meetFx(t, on) {
+    if (on && !t.mtg) {
+      const g = t.mtg = new T.Group(), add = (m, sx, sy, sz, x, y) => { const o = new T.Mesh(unit, m); o.scale.set(sx, sy, sz); o.position.set(x, y, 0); g.add(o); };
+      add(bubbleMat, .66, .32, .06, 0, 0); add(bubbleMat, .5, .4, .06, 0, 0); add(bubbleMat, .12, .14, .05, -.14, -.2); for (let k = -1; k <= 1; k++) add(dotMat, .08, .08, .08, k * .17, 0); scene.add(g);
+    }
+    if (!on && t.mtg) { scene.remove(t.mtg); t.mtg = null; }
+    if (t.mtg) { t.mtg.position.set(t.x, t.g.top + .55 + Math.sin(S.t * 4 + t.x) * .04, t.z); t.mtg.quaternion.copy(camera.quaternion); }
+  }
+
   /* ---------- projectiles ---------- */
   function shoot(kind, x, y, z, target, dmg, dk, o) {
     const m = new T.Mesh(unit, PM[kind]), s = PS[kind]; m.scale.set(s[0], s[1], s[2]); m.position.set(x, y, z); m.castShadow = kind !== 'arrow'; scene.add(m);
@@ -367,8 +419,8 @@
         if (k >= 1) {
           done = true;
           if (p.kind === 'ball') { for (const e of G.enemies) if (e.alive && !e.fly && d2(e.x, e.z, p.ex, p.ez) <= p.splash * p.splash) hurt(e, p.dmg, 'phys', p.src); burst(p.ex, .2, p.ez, '#ff9d2e', 12, 3, .13); burst(p.ex, .2, p.ez, '#55575f', 8, 2, .12); flashFx(p.ex, .3, p.ez, p.splash * 1.3, 0xffb84a); ringFx(p.ex, p.ez, p.splash, 0xffd27a, .3); sfx('boom'); }
-          else if (p.kind === 'rock') { if (G.towers.includes(p.tower)) { p.tower.stun = 3.5; burst(p.ex, p.ey, p.ez, '#9da1ad', 12, 2.5, .12); sfx('stun'); } }
-          else if (p.kind === 'lava') { burst(p.ex, p.ey, p.ez, '#ff7a1a', 18, 3.2, .14); flashFx(p.ex, p.ey, p.ez, 1.4, 0xff8a2a); sfx('boom'); if (G.towers.includes(p.tower)) p.tower.stun = Math.max(p.tower.stun, 4.5); }
+          else if (p.kind === 'rock' || p.kind === 'paper') { if (G.towers.includes(p.tower)) { p.tower.stun = 3.5; p.tower.meet = 0; burst(p.ex, p.ey, p.ez, p.kind === 'paper' ? '#ffffff' : '#9da1ad', 12, 2.5, .12); sfx('stun'); } }
+          else if (p.kind === 'lava') { burst(p.ex, p.ey, p.ez, '#ff7a1a', 18, 3.2, .14); flashFx(p.ex, p.ey, p.ez, 1.4, 0xff8a2a); sfx('boom'); if (G.towers.includes(p.tower)) { p.tower.stun = Math.max(p.tower.stun, 4.5); p.tower.meet = 0; } }
           else if (p.kind === 'coin') { const r = p.splash; for (const e of G.enemies) if (e.alive && d2(e.x, e.z, p.ex, p.ez) <= r * r) hurt(e, p.dmg, 'magic', p.src); burst(p.ex, .2, p.ez, '#ffc83d', 6, 2.4, .1); }
         }
       } else {
@@ -392,13 +444,16 @@
   };
   const home = half => { const p = G.map.homes[half === 'S' ? 'S' : 'N']; return { x: p[0], z: p[1] }; };
   G.outfits = { lucho: 0, yorka: 0 };
+  G.looks = { lucho: { o: 0 }, yorka: { o: 0 } };     // outfit plus colours, glasses, hat and cape (see VOX.look)
   G.heroes = [];
   G.half = (cx, cz) => G.map.half(cx, cz);
   G.heroNeed = lv => Math.round(35 * Math.pow(lv, 1.6));
   G.heroDmg = h => h.def.dmg * (1 + .14 * (h.lv - 1));
   function nearestWalk(x, z) { let best = null, bd = 99; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const cx = Math.floor(x) + i, cz = Math.floor(z) + j; if (!Wd.walkable(cx, cz)) continue; const d = Math.hypot(cx + .5 - x, cz + .5 - z); if (d < bd) { bd = d; best = { x: cx + .5, z: cz + .5 }; } } return best || { x, z }; }
+  // Models own their geometry (the material is shared), so a model that leaves for good frees it.
+  const disposeObj = G.disposeObj = o => o.traverse(m => { if (m.geometry) m.geometry.dispose(); });
   function makeHero(key, idx, half) {
-    const d = HERO[key], g = d.make(G.outfits[key] || 0); scene.add(g);
+    const d = HERO[key], g = d.make(G.looks[key] || G.outfits[key] || 0); scene.add(g);
     const p = home(half);
     return { key, def: d, idx, half, name: d.name, g, tp: 0, remote: false, rx: p.x, rz: p.z, rang: -1.2, x: p.x, z: p.z, path: [], dest: { x: p.x, z: p.z }, hp: d.hp, max: d.hp, lv: 1, xp: 0, cd: 0, ko: 0, cds: [0, 0], buff: 0, last: 9, ang: -1.2, tAng: -1.2, t: 0, swing: 0, kills: 0, combos: 0, mv: null, kb: false, sel: null };
   }
@@ -417,13 +472,13 @@
     if (!h || h.ko > 0) return false;
     let gx = Math.floor(tx), gz = Math.floor(tz); const sx = Math.floor(h.x), sz = Math.floor(h.z);
     if (!Wd.walkable(gx, gz)) { const n = nearestWalk(tx, tz); if (!Wd.walkable(Math.floor(n.x), Math.floor(n.z))) return false; tx = n.x; tz = n.z; gx = Math.floor(tx); gz = Math.floor(tz); }
-    const prev = new Int32Array(W * H).fill(-1), q = [I(sx, sz)]; prev[I(sx, sz)] = -2; let qi = 0, found = false;
+    const SW = Wd.SW, prev = new Int32Array(Wd.kind.length).fill(-1), q = [I(sx, sz)]; prev[I(sx, sz)] = -2; let qi = 0, found = false;
     while (qi < q.length) {
-      const c = q[qi++], cx = c % W, cz = (c / W) | 0; if (cx === gx && cz === gz) { found = true; break; }
+      const c = q[qi++], cx = c % SW, cz = (c / SW) | 0; if (cx === gx && cz === gz) { found = true; break; }
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nx = cx + a, nz = cz + b; if (!Wd.walkable(nx, nz) || prev[I(nx, nz)] !== -1) continue; if (a && b && (!Wd.walkable(cx + a, cz) || !Wd.walkable(cx, cz + b))) continue; prev[I(nx, nz)] = c; q.push(I(nx, nz)); }
     }
     if (!found) return false;
-    const cells = []; for (let c = I(gx, gz); c !== -2; c = prev[c]) cells.push({ x: c % W + .5, z: ((c / W) | 0) + .5 }); cells.reverse(); cells[0] = { x: h.x, z: h.z }; if (cells.length === 1) cells.push({ x: tx, z: tz }); else cells[cells.length - 1] = { x: tx, z: tz };
+    const cells = []; for (let c = I(gx, gz); c !== -2; c = prev[c]) cells.push({ x: c % SW + .5, z: ((c / SW) | 0) + .5 }); cells.reverse(); cells[0] = { x: h.x, z: h.z }; if (cells.length === 1) cells.push({ x: tx, z: tz }); else cells[cells.length - 1] = { x: tx, z: tz };
     const out = []; let i = 0; while (i < cells.length - 1) { let j = cells.length - 1; while (j > i + 1 && !los(cells[i].x, cells[i].z, cells[j].x, cells[j].z)) j--; out.push(cells[j]); i = j; }
     h.path = out; h.dest = { x: tx, z: tz }; h.kb = false;
     if (!quiet) { const m = G.markers[h.idx]; m.position.set(tx, .05, tz); m.visible = true; m.t = 0; sfx('move'); }
@@ -434,7 +489,7 @@
     const L = Math.hypot(dx, dz); if (L < .2) return false; dx /= L; dz /= L; const sp = 3.6 * dt * Math.min(1, L), stuck = !free(h.x, h.z); let moved = false;
     const nx = h.x + dx * sp; if (stuck || free(nx, h.z)) { h.x = nx; moved = true; }
     const nz = h.z + dz * sp; if (stuck || free(h.x, nz)) { h.z = nz; moved = true; }
-    h.x = Math.max(.3, Math.min(W - .3, h.x)); h.z = Math.max(.3, Math.min(H - .3, h.z)); h.tAng = Math.atan2(dx, dz); return moved;
+    h.x = Math.max(.3, Math.min(G.W - .3, h.x)); h.z = Math.max(.3, Math.min(G.H - .3, h.z)); h.tAng = Math.atan2(dx, dz); return moved;
   }
   // The tile a hero is facing. When building, it forgives a bad angle and takes the nearest free tile ahead or to the sides.
   G.frontCell = (h, forBuild) => {
@@ -476,11 +531,11 @@
       for (const e of G.enemies) if (e.alive && d2(e.x, e.z, x, z) <= r * r) { e.frozen = Math.max(e.frozen, e.def.boss ? 1.3 : tt); e.slowF = .5; e.slowT = tt + 2; hurt(e, 25 + 12 * lv, 'magic', h); }
       ringFx(x, z, r, 0x9fe3ff, .8); flashFx(x, .4, z, r * 1.4, 0xbfeeff, .35); burst(x, .4, z, '#dff6ff', 26, 2.6, .12); sfx('freeze');
     } else if (ab.id === 'inspire') {
-      let n = 0;
-      for (const t of G.towers) if (t.type !== 'mine' && d2(t.x, t.z, h.x, h.z) < 36) { t.buff = 8; t.stun = 0; t.stars.visible = false; n++; }
+      let n = 0, met = 0;
+      for (const t of G.towers) if (t.type !== 'mine' && d2(t.x, t.z, h.x, h.z) < 36) { if (t.meet && t.stun > 0) met++; t.buff = 8; t.stun = 0; t.meet = 0; t.stars.visible = false; meetFx(t, false); n++; }
       for (const o of G.heroes) if (o.ko <= 0) { o.hp = Math.min(o.max, o.hp + o.max * .3); burst(o.x, 1, o.z, '#ff8fc4', 12, 2, .09, -1); }
       h.buff = 8; ringFx(h.x, h.z, 6, 0xff8fc4, .8); burst(h.x, 1, h.z, '#ffc83d', 20, 3.2, .1); sfx('rally');
-      ui('toast', n ? '¡' + n + ' torres disparan más rápido!' : 'Héroes curados. No había torres cerca.', 'good');
+      ui('toast', met ? '¡' + h.name + ' canceló la junta! ' + n + ' torres vuelven a trabajar, y más rápido.' : n ? '¡' + n + ' torres disparan más rápido!' : 'Héroes curados. No había torres cerca.', 'good');
     }
     h.cds[i] = ab.cd; return true;
   };
@@ -523,43 +578,62 @@
     g.position.set(h.x, moving ? Math.abs(Math.sin(h.t * 13)) * .05 : Math.sin(h.t * 2.2) * .012, h.z);
   }
   function placeHeroes(list) {
-    for (const h of G.heroes) scene.remove(h.g);
+    for (const h of G.heroes) { scene.remove(h.g); disposeObj(h.g); }
     G.heroes = list.map(([k, half], i) => makeHero(k, i, half));
     for (const h of G.heroes) { h.g.position.set(h.x, 0, h.z); h.g.rotation.y = h.ang; }
   }
   G.placeHeroes = placeHeroes;
+  // A new look on the spot (the dressing room), keeping where the hero stands and faces.
+  G.restyleHero = function (key) {
+    for (const h of G.heroes) {
+      if (h.key !== key) continue;
+      const g = h.def.make(G.looks[key] || 0); g.position.copy(h.g.position); g.rotation.copy(h.g.rotation);
+      scene.remove(h.g); disposeObj(h.g); scene.add(g); h.g = g;
+    }
+  };
 
   /* ---------- waves ---------- */
   G.earlyBonus = () => S.wave > 0 && !S.waveActive && S.timer > 0 ? Math.ceil(S.timer) * 2 : 0;
   G.startWave = function () {
     if (S.waveActive || S.mode !== 'play') return;
-    const b = G.earlyBonus(); if (b) { S.gold += b; S.earned += b; ui('float', '+' + b + ' por adelantar', S.map.goal.x - 4, 1.6, S.map.goal.z, 'gold'); }
+    const b = G.earlyBonus(), pe = Wd.paths.N.pts[Wd.paths.N.pts.length - 1]; if (b) { S.gold += b; S.earned += b; ui('float', '+' + b + ' por adelantar', pe.x - 1, 1.6, pe.z, 'gold'); }
     S.wave++; S.queue = []; for (const [type, n, gap, delay, lane] of waveGroups(S.wave)) for (let i = 0; i < n; i++) S.queue.push({ t: delay + i * gap, type, lane });
-    S.queue.sort((a, b) => a.t - b.t); S.waveT = 0; S.waveActive = true; S.timer = 0; S.crashed = false; sfx('wave');
+    S.queue.sort((a, b) => a.t - b.t); S.waveT = 0; S.waveActive = true; S.timer = 0; S.crashed = false; S.waveLost = 0; sfx('wave');
     const lanes = new Set(S.queue.map(q => q.lane)), boss = S.queue.find(q => EN[q.type].boss);
-    ui('banner', 'Oleada ' + S.wave, boss ? '¡Viene ' + EN[boss.type].name + '!' : S.mk.key !== 'flat' ? 'Mercado: ' + S.mk.name.toLowerCase() : !S.map.paths.S ? 'Todos por el mismo camino' : lanes.size > 1 ? 'Atacan por ' + S.map.laneNames.N + ' y por ' + S.map.laneNames.S : 'Vienen por ' + S.map.laneNames[lanes.has('N') ? 'N' : 'S']);
+    ui('banner', 'Oleada ' + S.wave, boss ? '¡Viene ' + EN[boss.type].name + '!' : !S.mk.quiet ? (S.mk.office ? 'Hoy: ' : 'Mercado: ') + S.mk.name.toLowerCase() : !S.map.paths.S ? 'Todos por el mismo camino' : lanes.size > 1 ? 'Atacan por ' + S.map.laneNames.N + ' y por ' + S.map.laneNames.S : 'Vienen por ' + S.map.laneNames[lanes.has('N') ? 'N' : 'S']);
     for (const q of S.queue) if (!S.seen[q.type]) { S.seen[q.type] = 1; ui('newEnemy', q.type); }
   };
   function endWave() {
     S.waveActive = false; const bonus = 25 + S.wave * 5; S.gold += bonus; S.earned += bonus; let inc = 0;
     for (const t of G.towers) if (t.type === 'mine') { const g = t.def.income[t.lv]; inc += g; t.earned += g; ui('float', '+' + g, t.x, 1.2, t.z, 'gold'); burst(t.x, .8, t.z, '#ffc83d', 8, 2, .09); }
-    let int = 0; if (S.map.market) { int = Math.min(120, Math.floor(S.gold * .05)); if (int) ui('float', '+' + int + ' de interés', S.map.goal.x - 3, 2.6, S.map.goal.z, 'gold'); }
-    S.gold += inc + int; S.earned += inc + int; sfx('clear'); save();
-    if (S.maxW && S.wave === S.maxW && !S.endless) { S.mode = 'win'; sfx('win'); ui('end', true); return; }
-    ui('toast', 'Oleada superada: +' + (bonus + inc + int) + ' de oro' + (int ? ' (' + int + ' de interés)' : ''), 'good'); S.timer = 20;
+    let int = 0; if (S.map.market === 'stock') { int = Math.min(120, Math.floor(S.gold * .05)); if (int) ui('float', '+' + int + ' de interés', S.map.goal.x - 3, 2.6, S.map.goal.z, 'gold'); }
+    // the office hands out a performance review after every wave
+    let rev = 0, revT = '';
+    if (S.map.market === 'office') { const lost = S.waveLost || 0; if (!lost) { rev = 15 + 2 * S.wave; revT = 'Excelente'; } else if (lost <= 2) { rev = 5 + S.wave; revT = 'Cumple expectativas'; } else revT = 'Área de oportunidad'; ui('float', revT + (rev ? ' +' + rev : ''), S.map.goal.x, 3, S.map.goal.z, rev ? 'gold' : 'life'); }
+    S.gold += inc + int + rev; S.earned += inc + int + rev; sfx('clear'); save();
+    if (S.maxW && S.wave === S.maxW && !S.endless) { S.mode = 'win'; sfx('win'); tally(true); ui('end', true); return; }
+    ui('toast', 'Oleada superada: +' + (bonus + inc + int + rev) + ' de oro' + (int ? ' (' + int + ' de interés)' : '') + (revT ? '. Evaluación de desempeño: ' + revT.toLowerCase() : ''), 'good'); S.timer = 20;
     if (S.map.market) setMarket(G.marketAt(S.wave + 1));
   }
   function updWave(dt) {
-    if (S.waveActive) { S.waveT += dt; while (S.queue.length && S.queue[0].t <= S.waveT) { const q = S.queue.shift(); spawn(q.type, q.lane); } if (!S.queue.length && !G.enemies.length) endWave(); else if (S.mk.key === 'bubble' && !S.crashed && S.waveT > 9) crash(); }
+    if (S.waveActive) { S.waveT += dt; while (S.queue.length && S.queue[0].t <= S.waveT) { const q = S.queue.shift(); spawn(q.type, q.lane); } if (!S.queue.length && !G.enemies.length) endWave(); else if (S.mk.rush && !S.crashed && S.waveT > 9) crash(); }
     else if (S.wave > 0 && S.timer > 0) { S.timer -= dt; if (S.timer <= 0) G.startWave(); }
   }
-  // The bubble bursts: everything speeds up and a panic wave pours out of both entrances.
+  // The bubble bursts (or the month does not close): everything speeds up and a panic wave pours out of both entrances.
   function crash() {
-    S.crashed = true; setMarket(MARKET.crash); G.cam.shake = .7; sfx('crash'); ui('banner', '¡CRASH!', 'La burbuja reventó');
+    const key = S.mk.rush, r = RUSH[key], two = !!S.map.paths.S;
+    S.crashed = true; setMarket(MARKET[key]); G.cam.shake = .7; sfx('crash'); ui('banner', r.title[0], r.title[1]);
     const n = 1 + Math.floor(S.wave / 8), t0 = S.waveT + 1.5;
-    for (const lane of ['N', 'S']) { for (let i = 0; i < 7; i++) S.queue.push({ t: t0 + i * .4, type: 'oz', lane }); for (let i = 0; i < 3; i++) S.queue.push({ t: t0 + 3 + i * .7, type: 'be', lane }); }
-    for (let i = 0; i < n; i++) S.queue.push({ t: t0 + 2 + i * 2.5, type: 'cn', lane: i & 1 ? 'S' : 'N' });
-    S.queue.sort((a, b) => a.t - b.t); for (const k of ['cn', 'oz', 'be']) if (!S.seen[k]) { S.seen[k] = 1; if (k === 'cn') ui('newEnemy', k); }
+    for (const lane of two ? ['N', 'S'] : ['N']) { for (let i = 0; i < 7; i++) S.queue.push({ t: t0 + i * .4, type: r.fast, lane }); for (let i = 0; i < 3; i++) S.queue.push({ t: t0 + 3 + i * .7, type: r.mid, lane }); }
+    for (let i = 0; i < n; i++) S.queue.push({ t: t0 + 2 + i * 2.5, type: r.big, lane: i & 1 && two ? 'S' : 'N' });
+    S.queue.sort((a, b) => a.t - b.t); for (const k of [r.big, r.fast, r.mid]) if (!S.seen[k]) { S.seen[k] = 1; if (k === r.big) ui('newEnemy', k); }
+  }
+  // Office: a last-minute meeting pulls a few towers away from work for a while. Yorka's Inspirar cancels it.
+  function meeting() {
+    const m = S.map.meeting, pool = G.towers.filter(t => t.type !== 'mine' && t.stun <= 0); if (!pool.length) return;
+    const n = Math.min(pool.length, m.n + (S.wave >= 12 ? 1 : 0));
+    for (let i = 0; i < n; i++) { const t = pool.splice((Math.random() * pool.length) | 0, 1)[0]; t.stun = m.t; t.meet = 1; t.stars.visible = false; ringFx(t.x, t.z, 1, 0xff6a6a, .8, .12); burst(t.x, t.g.top + .3, t.z, '#ffffff', 8, 1.6, .08, 2); }
+    sfx('meeting'); ui('meeting'); ui('toast', '¡Junta de última hora! ' + (n === 1 ? 'Una torre dejó' : n + ' torres dejaron') + ' de trabajar. (Pudo ser un correo.)', 'bad');
   }
   // The volcano throws lava bombs at a few towers; a red ring warns where they will land.
   function erupt() {
@@ -567,14 +641,23 @@
     G.cam.shake = .45; sfx('roar'); ui('toast', '¡Erupción! Lava sobre tus torres', 'bad'); burst(e.x, e.y, e.z, '#ff7a1a', 40, 6, .2);
     for (let i = 0; i < e.n && pool.length; i++) { const t = pool.splice((Math.random() * pool.length) | 0, 1)[0]; ringFx(t.x, t.z, 1.1, 0xff3b1a, 1.7, .12); shoot('lava', e.x, e.y, e.z, null, 0, null, { tower: t, ex: t.x, ey: t.g.top, ez: t.z, T: 1.7 + i * .15, arc: 6 }); }
   }
-  const bestKey = (coop, d) => 'toros-osos-best-' + (G.map.key === 'valle' ? '' : G.map.key + '-') + (coop ? 'coop-' : '') + d;
-  function save() { try { const k = bestKey(S.coop, S.diffKey), b = +localStorage.getItem(k) || 0, w = S.mode === 'over' ? S.wave - 1 : S.wave; if (w > b) localStorage.setItem(k, w); } catch (e) { } }
-  G.best = (coop, k) => { try { return +localStorage.getItem(bestKey(coop, k)) || 0; } catch (e) { return 0; } };
+  const bestKey = (map, coop, d) => 'toros-osos-best-' + (map === 'valle' ? '' : map + '-') + (coop ? 'coop-' : '') + d;
+  function save(mirror) { if (S.mirror && !mirror) return; try { const k = bestKey(G.map.key, S.coop, S.diffKey), b = +localStorage.getItem(k) || 0, w = S.mode === 'over' ? S.wave - 1 : S.wave; if (w > b) localStorage.setItem(k, w); } catch (e) { } }
+  G.bestFor = (map, coop, k) => { try { return +localStorage.getItem(bestKey(map, coop, k)) || 0; } catch (e) { return 0; } };
+  G.best = (coop, k) => G.bestFor(G.map.key, coop, k);
+  // Lifetime numbers for the records screen: games, wins, enemies, gold and towers.
+  const STATS = 'toros-osos-stats';
+  G.stats = () => { try { return JSON.parse(localStorage.getItem(STATS) || '{}') || {}; } catch (e) { return {}; } };
+  function tally(win) {
+    if (S.tallied) return; S.tallied = 1;
+    try { const s = G.stats(); s.games = (s.games || 0) + 1; if (win) s.wins = (s.wins || 0) + 1; s.kills = (s.kills || 0) + (S.kills || 0); s.gold = (s.gold || 0) + (S.earned || 0); s.towers = (s.towers || 0) + (S.built || 0); s.wave = Math.max(s.wave || 0, S.wave || 0); localStorage.setItem(STATS, JSON.stringify(s)); } catch (e) { }
+  }
+  G.resetRecords = () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('toros-osos-best') || k === STATS) localStorage.removeItem(k); } catch (e) { } };
 
   /* ---------- game flow ---------- */
   function clear() {
     for (const id in projMesh) { scene.remove(projMesh[id]); delete projMesh[id]; }
-    for (const e of G.enemies) removeEnemy(e); for (const t of G.towers) { scene.remove(t.g); Wd.tower[I(t.cx, t.cz)] = null; } for (const p of G.projs) scene.remove(p.m); for (const f of G.fx) scene.remove(f.m);
+    for (const e of G.enemies) removeEnemy(e); for (const t of G.towers) { meetFx(t, false); scene.remove(t.g); Wd.tower[I(t.cx, t.cz)] = null; } for (const p of G.projs) scene.remove(p.m); for (const f of G.fx) scene.remove(f.m);
     G.enemies = []; G.towers = []; G.projs = []; G.fx = [];
   }
   // rules: { gold: extra starting gold, lives: 'normal' | 'double' | 'one', waves: 10 | 20 | 0 (no end) }
@@ -586,14 +669,16 @@
     placeHeroes(coop ? [['lucho', 'N'], ['yorka', 'S']] : [[heroKey || 'lucho', 'ALL']]);
     for (const h of G.heroes) h.remote = NET.role === 'host' && h.idx !== NET.me;
     for (const mk of G.markers) mk.visible = false;
-    if (m.market) { const a = 7 + ((Math.random() * 3) | 0), b = 13 + ((Math.random() * 4) | 0); S.plan = { 1: 'flat', [a]: 'bubble', [b]: 'bubble', 19: 'bubble', 10: 'bear', 20: 'bear' }; }
+    if (m.market) { const a = 7 + ((Math.random() * 3) | 0), b = 13 + ((Math.random() * 4) | 0); S.plan = m.market === 'office' ? { 1: 'dia', [a]: 'cierre', [b]: 'cierre', 19: 'cierre', 10: 'lunes', 20: 'home' } : { 1: 'flat', [a]: 'bubble', [b]: 'bubble', 19: 'bubble', 10: 'bear', 20: 'bear' }; }
+    S.meet = 14;
     setMarket(G.marketAt(1));
   };
-  G.toMenu = function () { clear(); S = G.S = { mode: 'menu', map: G.map, mk: MARKET.flat, speed: 1, paused: false, wave: 0, gold: 0, lives: 0, t: 0, diff: DIFF.normal }; if (G.mapFx && G.mapFx.market) G.mapFx.market('flat'); placeHeroes([['lucho', 'N'], ['yorka', 'S']]); G.heroes[0].ang = G.heroes[0].g.rotation.y = -1.9; G.heroes[1].ang = G.heroes[1].g.rotation.y = -1.2; for (const m of G.markers) m.visible = false; };
+  G.toMenu = function () { if (S.mode === 'play' && S.wave > 0) tally(false); clear(); S = G.S = { mode: 'menu', map: G.map, mk: MARKET.flat, speed: 1, paused: false, wave: 0, gold: 0, lives: 0, t: 0, diff: DIFF.normal }; if (G.mapFx && G.mapFx.market) G.mapFx.market('flat'); placeHeroes([['lucho', 'N'], ['yorka', 'S']]); G.heroes[0].ang = G.heroes[0].g.rotation.y = -1.9; G.heroes[1].ang = G.heroes[1].g.rotation.y = -1.2; for (const m of G.markers) m.visible = false; };
   G.continueEndless = function () { S.endless = true; S.mode = 'play'; S.timer = 15; };
   G.step = function (dt) {
     if (S.mode !== 'play') return; S.t += dt;
     if (S.map.eruption && S.waveActive && (S.erupt -= dt) <= 0) { S.erupt = S.map.eruption.every; erupt(); }
+    if (S.map.meeting && S.waveActive && (S.meet -= dt) <= 0) { S.meet = S.map.meeting.every; meeting(); }
     updWave(dt); updEnemies(dt); updTowers(dt); for (const h of G.heroes) updHero(h, dt); updProjs(dt);
     if (G.enemies.some(e => !e.alive)) G.enemies = G.enemies.filter(e => e.alive);
     tickFx(dt);
@@ -605,14 +690,14 @@
   }
 
   /* ---------- online mirror ---------- */
-  const PK = ['arrow', 'ball', 'bolt', 'coin', 'star', 'rock', 'lava'];
+  const PK = ['arrow', 'ball', 'bolt', 'coin', 'star', 'rock', 'lava', 'paper'];
   // Host: everything the guest needs to draw this moment.
   G.snapshot = function () {
     return {
       S: [S.gold, S.lives, S.wave, S.waveActive ? 1 : 0, S.queue ? S.queue.length : 0, r1(S.timer || 0), S.mk.key, S.endless ? 1 : 0, S.mode, S.speed, S.paused ? 1 : 0, S.kills, S.earned, S.maxW, r1(G.cam.shake)],
       h: G.heroes.map(h => [r2(h.x), r2(h.z), r2(h.ang), Math.round(h.hp), Math.round(h.max), h.lv, Math.round(h.xp), r1(h.ko), r1(h.cds[0]), r1(h.cds[1]), h.buff > 0 ? 1 : 0, h.combos, h.kills, h.tp, h.swing > .5 ? 1 : 0]),
       e: G.enemies.filter(e => e.alive).map(e => [e.id, e.type, r2(e.x), r2(e.z), r2(e.ang), Math.round(e.hp), Math.round(e.max), e.frozen > 0 ? 1 : 0, r2(e.sc), e.slowT > 0 ? 1 : 0, e.dash > 0 ? 1 : 0]),
-      t: G.towers.map(t => [t.cx, t.cz, t.type, t.lv, t.g.head && !t.g.spin ? r2(t.g.head.rotation.y) : 0, t.stun > 0 ? 1 : 0, t.buff > 0 ? 1 : 0, t.kills, t.earned, t.spent]),
+      t: G.towers.map(t => [t.cx, t.cz, t.type, t.lv, t.g.head && !t.g.spin ? r2(t.g.head.rotation.y) : 0, t.stun > 0 ? (t.meet ? 2 : 1) : 0, t.buff > 0 ? 1 : 0, t.kills, t.earned, t.spent]),
       p: G.projs.map(p => [p.id, PK.indexOf(p.kind), r2(p.m.position.x), r2(p.m.position.y), r2(p.m.position.z)])
     };
   };
@@ -633,17 +718,19 @@
     const s = sn.S, prevMk = S.mk && S.mk.key;
     Object.assign(S, { gold: s[0], lives: s[1], wave: s[2], waveActive: !!s[3], timer: s[5], mk: MARKET[s[6]] || MARKET.flat, endless: !!s[7], mode: s[8], speed: s[9], paused: !!s[10], kills: s[11], earned: s[12], maxW: s[13] });
     S.queue = { length: s[4] }; if (s[14] > G.cam.shake) G.cam.shake = s[14];
+    if (S.mode === 'play' && !S.waveActive && S.wave > (S.savedW || 0)) { S.savedW = S.wave; save(1); }
+    if ((S.mode === 'over' || S.mode === 'win') && !S.tallied) { save(1); tally(S.mode === 'win'); }
     if (S.mk.key !== prevMk && G.mapFx && G.mapFx.market) G.mapFx.market(S.mk.key);
     // towers
     const seenT = new Set();
     for (const a of sn.t) {
       const [cx, cz, type, lv] = a, i = I(cx, cz); let t = Wd.tower[i]; seenT.add(i);
-      if (t && t.type !== type) { scene.remove(t.g); G.towers.splice(G.towers.indexOf(t), 1); t = null; }
+      if (t && t.type !== type) { meetFx(t, false); scene.remove(t.g); G.towers.splice(G.towers.indexOf(t), 1); t = null; }
       if (!t) { t = { type, def: TW[type], lv, cx, cz, x: cx + .5, z: cz + .5, stun: 0, buff: 0, kills: 0, earned: 0, spent: 0, g: null }; setModel(t); Wd.tower[i] = t; G.towers.push(t); for (const o of G.heroes) if (o.path.length) G.moveHero(o, o.dest.x, o.dest.z, true); }
       else if (t.lv !== lv) { t.lv = lv; setModel(t); }
       t.hr = a[4]; t.stun = a[5]; t.buff = a[6]; t.kills = a[7]; t.earned = a[8]; t.spent = a[9];
     }
-    for (const t of G.towers.slice()) { const i = I(t.cx, t.cz); if (!seenT.has(i)) { scene.remove(t.g); Wd.tower[i] = null; G.towers.splice(G.towers.indexOf(t), 1); } }
+    for (const t of G.towers.slice()) { const i = I(t.cx, t.cz); if (!seenT.has(i)) { meetFx(t, false); scene.remove(t.g); Wd.tower[i] = null; G.towers.splice(G.towers.indexOf(t), 1); } }
     // enemies
     const byId = new Map(G.enemies.map(e => [e.id, e])), keep = [];
     for (const a of sn.e) {
@@ -693,7 +780,7 @@
       animEnemy(e, dt, e.def.spd * (e.sl ? .6 : 1) * (e.dsh ? 2.5 : 1));
     }
     for (const t of G.towers) {
-      popTower(t, dt); const g = t.g; t.stars.visible = !!t.stun; if (t.stun) t.stars.rotation.y += dt * 6;
+      popTower(t, dt); const g = t.g; t.stars.visible = t.stun === 1; meetFx(t, t.stun === 2); if (t.stun) t.stars.rotation.y += dt * 6;
       if (t.buff && Math.random() < dt * 5) particle(t.x + rnd(-.3, .3), g.top, t.z + rnd(-.3, .3), 0, 1, 0, '#ffc83d', .08, .6, 0);
       if (!g.head) continue;
       if (g.spin) { if (!t.stun) g.head.rotation.y += dt * 1.6; if (t.type === 'frost') g.head.position.y = g.top - .2 + Math.sin(S.t * 2.4 + t.x) * .05; }
@@ -764,14 +851,18 @@
   };
 
   // Small pictures of every model for the buttons and the wave preview.
+  let TR = null;
   G.makeThumbs = function (list) {
-    const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(128, 128, false);
-    const sc = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 60), out = {}, box = new T.Box3(), c = new T.Vector3(), sz = new T.Vector3();
-    sc.add(new T.HemisphereLight(0xffffff, 0xa09078, 1.7)); const dl = new T.DirectionalLight(0xffffff, 2.2); dl.position.set(-2, 5, 4); sc.add(dl);
+    if (!TR) {
+      const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(128, 128, false);
+      const sc = new T.Scene(); sc.add(new T.HemisphereLight(0xffffff, 0xa09078, 1.7)); const dl = new T.DirectionalLight(0xffffff, 2.2); dl.position.set(-2, 5, 4); sc.add(dl);
+      TR = { r, sc, cam: new T.OrthographicCamera(-1, 1, 1, -1, .1, 60) };
+    }
+    const { r, sc, cam } = TR, out = {}, box = new T.Box3(), c = new T.Vector3(), sz = new T.Vector3();
     for (const it of list) {
-      sc.add(it.obj); box.setFromObject(it.obj); box.getCenter(c); box.getSize(sz); const m = Math.max(sz.x, sz.y, sz.z) * (it.zoom || .64);
+      sc.add(it.obj); box.setFromObject(it.fit || it.obj); box.getCenter(c); box.getSize(sz); const m = Math.max(sz.x, sz.y, sz.z) * (it.zoom || .64);
       cam.left = -m; cam.right = m; cam.top = m; cam.bottom = -m; cam.updateProjectionMatrix(); if (it.cy) c.y += it.cy; cam.position.set(c.x + 4, c.y + 3, c.z + 6); cam.lookAt(c); r.render(sc, cam); out[it.key] = r.domElement.toDataURL(); sc.remove(it.obj);
     }
-    r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); return out;
+    return out;
   };
 })();

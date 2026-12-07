@@ -118,6 +118,7 @@
       else if (d.t === 'cmd') onCmd(d.c);
       else if (d.t === 'pos') { const h = G.heroes[1 - NET.me]; if (h && h.remote && h.ko <= 0 && G.S.mode !== 'menu') { h.rx = d.x; h.rz = d.z; h.rang = d.a; } }
       else if (d.t === 'outfit') emit('outfit', d);
+      else if (d.t === 'look') emit('look', d);
       else if (d.t === 'bye') { N.connected = false; emit('lost'); }
     } else if (N.role === 'guest') {
       if (d.t === 'snap') { if (G.S.mirror) { G.applySnap(d.s); for (const ev of d.fx) G.playFx(ev); } }
