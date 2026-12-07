@@ -68,6 +68,17 @@
   // Keep the phone screen on while a game is running.
   async function keepAwake(on) { try { if (on && !wake && navigator.wakeLock && !document.hidden) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } else if (!on && wake) { const w = wake; wake = null; await w.release(); } } catch (e) { wake = null; } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && G.S.mode === 'play') keepAwake(true); });
+  // iPhone: Safari can still zoom the whole page with two fingers, and the game has no way to undo it. Stop it, and undo it if it happens anyway.
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  if (window.visualViewport) {
+    let unzoomT = 0;
+    visualViewport.addEventListener('resize', () => {
+      if (visualViewport.scale < 1.03 || Date.now() - unzoomT < 1500) return; unzoomT = Date.now();
+      const m = document.querySelector('meta[name=viewport]'), c = m.content;
+      m.content = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'; setTimeout(() => { m.content = c; }, 400);
+    });
+  }
   // Ligera: no shadows and fewer pixels. Auto starts nice and turns light by itself if the game stutters.
   function applyQuality() {
     const r = G.renderer, q = SET.quality, low = q === 'low' || (q === 'auto' && degraded);
@@ -210,7 +221,7 @@
   // The end screen's buttons depend on who runs the game, and that can change while it's open.
   function endButtons() { const S = G.S; $('#btnEndless').classList.toggle('hidden', !(S.mode === 'win' && !S.husk)); $('#btnAgain').textContent = isGuestGame() ? 'Pedir otra partida' : 'Jugar otra vez'; }
   const MAP_ORDER = ['valle', 'cabos', 'wallstreet', 'corporativo', 'valdoro', 'volcan'];
-  const mapList = () => MAP_ORDER.filter(k => G.MAPS[k]).concat(Object.keys(G.MAPS).filter(k => !MAP_ORDER.includes(k)));
+  const mapList = () => MAP_ORDER.filter(k => G.MAPS[k]).concat(Object.keys(G.MAPS).filter(k => !MAP_ORDER.includes(k) && !G.MAPS[k].arena));
   let diff = 'normal', coop = false, online = false, heroPick = 'lucho', mapKey = 'valle', rules = { gold: 0, lives: 'normal', waves: 20 };
   const lobby = { msg: '', err: '', hostHero: 'lucho' }, peer = { looks: null };
   let runBest = 0;                                   // the record when this game started, to celebrate a new one
@@ -240,7 +251,7 @@
   const ro = () => online && Net.role === 'guest';
 
   /* ----- moving between screens ----- */
-  const SCR = { home: '#scrHome', setup: '#scrSetup', looks: '#scrLooks', records: '#scrRecords', how: '#scrHow', settings: '#scrSettings' };
+  const SCR = { home: '#scrHome', setup: '#scrSetup', looks: '#scrLooks', records: '#scrRecords', how: '#scrHow', settings: '#scrSettings', more: '#scrMore' };
   let scr = 'home', lkWho = 'lucho', lkFrom = 'home';
   function go(s, quiet) {
     if (scr === 'setup' && s === 'home' && online && Net.role) Net.leave();      // leaving the online screen closes the room
@@ -250,7 +261,7 @@
     scr = s; for (const k in SCR) $(SCR[k]).classList.toggle('hidden', k !== s);
     if (!quiet) G.sfx('click');
     if (s === 'home' || s === 'setup') drawSaved();
-    if (s === 'setup') drawMenu(); else if (s === 'looks') drawLooks(); else if (s === 'records') drawRecords(); else if (s === 'how') drawHow(); else if (s === 'settings') drawSettings();
+    if (s === 'setup') drawMenu(); else if (s === 'looks') drawLooks(); else if (s === 'records') drawRecords(); else if (s === 'how') drawHow(); else if (s === 'settings') drawSettings(); else if (s === 'more' && G.arc) G.arc.drawMenu();
     const body = $(SCR[s] + ' .pb'); if (body && !quiet) body.scrollTop = 0;
   }
   $('#hPlay').onclick = () => { online = false; audioInit(); go('setup'); };
@@ -374,7 +385,7 @@
   Net.on('outfit', d => { peer.looks = Object.assign({}, peer.looks, { [d.hero]: { o: d.o || 0 } }); applyLooks(); if (G.S.mode === 'menu') { G.toMenu(); if (scr === 'setup') drawMenu(); } });
   Net.on('look', d => { peer.looks = d.looks || peer.looks; applyLooks(); if (G.S.mode === 'menu') { G.toMenu(); if (scr === 'setup') drawMenu(); } });
   Net.on('lobby', d => {
-    if (d.map !== mapKey) { mapKey = d.map; G.loadMap(mapKey); }
+    if (d.map !== mapKey) { mapKey = d.map; if (!(G.arc && G.arc.on)) G.loadMap(mapKey); }
     diff = d.diff; rules = d.rules; heroPick = other(d.hostHero); lobby.hostHero = d.hostHero; online = true; coop = true;
     peer.looks = d.looks || (d.outfits ? { lucho: { o: d.outfits.lucho || 0 }, yorka: { o: d.outfits.yorka || 0 } } : peer.looks);
     if (d.v !== PROTO) lobby.err = 'Tu pareja tiene otra versión del juego. Recarguen la página los dos.';
@@ -393,6 +404,7 @@
   function sendStart() { Net.send({ t: 'start', v: PROTO, map: G.map.key, diff, rules, me: 1 - G.NET.me, outfits: G.outfits, looks: MY, ep: Net.ep(), gid: G.S.gid, ck: G.saveState() }); }
   function startGuest(d) {
     if (d.v !== PROTO) { lobby.err = 'Tu pareja tiene otra versión del juego. Recarguen la página los dos.'; if (scr === 'setup') drawMenu(); return; }
+    if (G.arc && G.arc.on) G.arc.drop();
     audioInit(); online = true; coop = true; mapKey = d.map;
     if (G.map.key !== d.map) G.loadMap(d.map);
     const mine = d.me === 0 ? 'lucho' : 'yorka'; heroPick = mine;
@@ -696,6 +708,7 @@
   }
   // Back to the menu. Online, leaving a game takes both phones back to the room (tell=false: the partner already left).
   function toMenu(tell = true) {
+    if (G.arc && G.arc.on) G.arc.drop();                  // one of the "Otros juegos" was on: put it away first
     if (G.S.online && G.S.mode !== 'menu' && tell) { Net.quit(G.S.gid); if (Net.connected) Net.send({ t: 'menu' }); }
     if (Net.gone && Net.role === 'guest' && !Net.ours) roomClosed();   // the room's owner closed the game meanwhile
     G.toMenu(); $('#tint').classList.remove('on'); selectBuild(null); document.querySelectorAll('.hcard').forEach(c => c.remove()); for (const id of ['#end', '#pause', '#hud', '#coopHelp']) $(id).classList.add('hidden'); $('#menu').classList.remove('hidden'); keepAwake(false); go('setup', true); }
@@ -827,7 +840,7 @@
   const bump = p => { p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); };
   function cdUi(i, e, cd, max) { i.style.height = cd > 0 ? Math.min(100, cd / max * 100) + '%' : '0'; const s = cd > 0 ? Math.ceil(cd) : ''; if (e.textContent != s) e.textContent = s; }
   function hud() {
-    const S = G.S; if (S.mode === 'menu') return;
+    const S = G.S; if (S.mode === 'menu' || S.mode === 'arcade') return;
     const n = G.towers.length;
     if (S.gold !== lastGold || n !== lastN) { if (S.gold > lastGold && lastGold >= 0) bump($('#pGold')); lastGold = S.gold; lastN = n; el.gold.textContent = S.gold; for (const k of KEYS) btns[k].classList.toggle('poor', S.gold < G.cost(k) || !!maxed(k)); if (sel.tower) { if (!G.towers.includes(sel.tower)) selectTower(null); else fillPanel(); } }
     if (S.lives !== lastLives) { if (lastLives >= 0) bump($('#pLives')); lastLives = S.lives; el.lives.textContent = S.lives; }
@@ -873,6 +886,7 @@
     if (S.mode === 'menu') { menuCam(dt, tAll); for (const h of G.heroes) { h.g.position.y = Math.abs(Math.sin(tAll * 3 + h.idx)) * .04; h.g.visible = scr !== 'looks' || h.key === lkWho; } }
     else if (G.camera.view && G.camera.view.enabled) G.camera.clearViewOffset();
     if (c.shake > 0) c.shake = Math.max(0, c.shake - dt * 1.4);
+    if (S.mode === 'arcade' && G.arc) G.arc.frame(dt, tAll);
     G.updateCamera();
     if (S.mode === 'play') {
       heroGhosts();
@@ -885,6 +899,10 @@
     hud(); G.renderer.render(G.scene, G.camera);
     if (!degraded && SET.quality === 'auto' && S.mode === 'play') { frames++; if (raw > .045) slow++; if (frames >= 120) { if (slow > 70) { degraded = true; applyQuality(); } frames = 0; slow = 0; } }
   }
+  // What "Otros juegos" (otros.js) borrows from the menu.
+  G.ui.kit = { audioInit, goFull, keepAwake, buzz, touchy, SET, go, hero: () => heroPick, other, pName, mapKey: () => mapKey, setHero(k) { if (Net.role) return; heroPick = k; saveMenu(); }, toRoom() { coop = true; online = true; lobby.err = ''; go('setup'); } };
+  $('#hMore').onclick = () => { audioInit(); go('more'); }; $('#btnMoreRoom').onclick = () => go('more');
+  $('#moreBack').onclick = () => go(Net.role ? 'setup' : 'home');
   requestAnimationFrame(frame);
   // Everything is ready: lift the loading screen.
   requestAnimationFrame(() => { const sp = $('#splash'); if (sp) { sp.classList.add('out'); setTimeout(() => sp.remove(), 600); } });

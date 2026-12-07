@@ -740,6 +740,9 @@
     setMarket(G.marketAt(1));
   };
   G.toMenu = function () { if (S.mode === 'play' && S.wave > 0 && !S.suspended && !S.online) tally(false); /* online, a game left halfway waits in the room */ clear(); S = G.S = { mode: 'menu', map: G.map, mk: MARKET.flat, speed: 1, paused: false, wave: 0, gold: 0, lives: 0, t: 0, diff: DIFF.normal }; if (G.mapFx && G.mapFx.market) G.mapFx.market('flat'); placeHeroes([['lucho', 'N'], ['yorka', 'S']]); G.heroes[0].ang = G.heroes[0].g.rotation.y = -1.9; G.heroes[1].ang = G.heroes[1].g.rotation.y = -1.2; for (const m of G.markers) m.visible = false; };
+  // "Otros juegos" borrow the island, the models and the effects, and run their own rules (otros.js).
+  G.toArcade = function () { G.toMenu(); for (const h of G.heroes) { scene.remove(h.g); disposeObj(h.g); } G.heroes = []; S.mode = 'arcade'; };
+  G.fxKit = { ring: (...a) => ringFx(...a), flash: (...a) => flashFx(...a), tick: dt => tickFx(dt) };
   G.continueEndless = function () { S.endless = true; S.mode = 'play'; S.timer = 15; };
 
   /* ---------- saved games: everything needed to pick a game up again later ---------- */

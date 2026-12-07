@@ -14,7 +14,7 @@
   const buildable = (x, z) => inb(x, z) && kind[I(x, z)] === K.GRASS && !hgt[I(x, z)] && !block[I(x, z)] && !tower[I(x, z)];
   const walkable = (x, z) => inb(x, z) && (kind[I(x, z)] === K.GRASS || kind[I(x, z)] === K.PATH) && !hgt[I(x, z)] && !solid[I(x, z)] && !tower[I(x, z)];
   G.W = W; G.H = H;
-  G.world = { W, H, SW: MW, K, kind, hgt, block, tower, paths, I, inb, buildable, walkable, noise };
+  G.world = { W, H, SW: MW, K, kind, hgt, block, solid, tower, paths, I, inb, buildable, walkable, noise };
 
   /* ----- helpers shared by the map builders (they write into the lists of the map being loaded) ----- */
   let R, S, GL, LQ, TK, FIRE, GLS, def;       // random, static boxes, glowing boxes, liquid boxes, ticker boxes, fire boxes, glass boxes, current map
@@ -208,7 +208,79 @@
   const SEA = x => x <= 0 ? 20 : x === 1 ? 21 : x <= 3 ? 22 : x <= 31 ? 23 : x <= 33 ? 22 : 21;
   const POOL = (x, z) => (z === 16 && x >= 30 && x <= 33) || (z === 17 && x >= 29 && x <= 33) || (z === 18 && x >= 29 && x <= 32);
 
+  /* ----- pieces for the arenas of "Otros juegos": every obstacle fills its cell and stops heroes and shots ----- */
+  const AR = {
+    crate(x, z) { shut(x, z, x, z); S.push([x + .5, 0, z + .5, .86, .78, .86, C.wood], [x + .5, .78, z + .5, .92, .08, .92, C.woodD], [x + .5, .3, z + .5, .9, .1, .9, C.woodD]); },
+    wall(x, z, col = C.st, h = 1.05) { shut(x, z, x, z); S.push([x + .5, 0, z + .5, 1, h, 1, col], [x + .5, h, z + .5, .7, .12, .7, C.stL]); },
+    hay(x, z) { shut(x, z, x, z); S.push([x + .5, 0, z + .5, .92, .7, .92, '#e8c24a'], [x + .5, .7, z + .5, .8, .22, .8, '#f3d466']); },
+    bag(x, z, col) { shut(x, z, x, z); S.push([x + .5, 0, z + .5, .94, .5, .94, col], [x + .5, .5, z + .5, .86, .34, .86, VOX.mixC(col, '#ffffff', .25)]); },   // an inflatable bunker
+    rock(x, z) { shut(x, z, x, z); VOX.put(S, M.rock(), x + .5, 0, z + .5, .17, (R() * 4) | 0); },
+    barrel(x, z) { shut(x, z, x, z); VOX.put(S, M.barrel(), x + .5, 0, z + .5, .26, 0); },
+    rim(skip) { for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const i = I(x, z); if (kind[i] !== K.GRASS || block[i]) continue; let e = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!inb(x + a, z + b) || !kind[I(x + a, z + b)]) e = true; if (!e || (skip && skip(x, z))) continue; const r = R(); if (r < .5) deco(r < .25 ? M.pine((R() * 2) | 0) : M.tree(R() < .5 ? C.leaf : C.leafD, C.leafL, (R() * 2) | 0), x + .5, z + .5, .1 + R() * .03, (R() * 4) | 0, 2); else if (r < .75) deco(M.bush(C.leaf, C.leafL), x + .5, z + .5, .1, 0, 2); else deco(M.rock(), x + .5, z + .5, .1, (R() * 4) | 0, 2); } },
+    grass: (b0, b1) => (x, z, i, a) => { const b = a ? b0 : b1, n = (noise(x * .5 + 9, z * .5 + 3) - .5) * 22; return `rgb(${Math.round(b[0] + n)},${Math.round(b[1] + n)},${Math.round(b[2] + n * .5)})`; },
+    col: (grass, path) => ({ path, bed: '#c8b27a', dirt: ['#845430', '#8d5b34'], dirtRock: '#868a97', stone: STONE, plaza: '#b5ae9a', rock: (h, a) => a ? '#a3a7b3' : '#969aa7', grass })
+  };
+
   const MAPS = G.MAPS = {
+    /* ================= arenas for "Otros juegos" (they never show among the maps) ================= */
+    // La Horda: an old arena at sunset. The horde comes in through four portals.
+    arena_horda: {
+      arena: 1, name: 'La Arena', sky: ['#ff9d5c', '#ffe6bd'], sun: [0xffdcae, 2.5], hemi: [0xfff0dc, 0x8a6a4a, 1.55], cloud: 0xfff1de, seed: 71, size: [30, 22], land: { pow: 8, noise: .05 },
+      goal: { x: -30, z: -30 }, homes: { N: [13.5, 12.5], S: [16.5, 12.5] }, halfNames: ['', ''],
+      paths: { N: [[1.5, 11.5], [28.5, 11.5]], S: [[15.5, 1.5], [15.5, 20.5]] },
+      gates: [[1.6, 11.5, 0], [28.4, 11.5, 2], [15.5, 1.6, 3], [15.5, 20.4, 1]],
+      col: AR.col(AR.grass([150, 176, 74], [140, 166, 66]), ['#d9b676', '#e2c184']),
+      build() {
+        const st = ['#8f8a80', '#9c978c', '#7d786f'];
+        for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          const X = x => sx > 0 ? x : 29 - x, Z = z => sz > 0 ? z : 21 - z, k = () => st[(R() * 3) | 0];
+          for (const [x, z, h] of [[6, 4, 1.3], [7, 4, 1.05], [8, 4, .8], [6, 5, 1.05], [6, 6, .7], [11, 7, 1.2], [11, 8, .9]]) AR.wall(X(x), Z(z), k(), h);
+          AR.crate(X(9), Z(8)); AR.barrel(X(4), Z(8)); AR.rock(X(12), Z(3)); AR.hay(X(3), Z(3));
+        }
+        for (const [x, z, r] of this.gates) deco(M.portal(), x, z, .19, r, 0);
+        AR.rim((x, z) => (Math.abs(z - 11) < 3 && (x < 4 || x > 25)) || (Math.abs(x - 15) < 3 && (z < 4 || z > 17)));
+        for (let z = 2; z < H - 2; z++) for (let x = 2; x < W - 2; x++) { const i = I(x, z); if (kind[i] !== K.GRASS || block[i]) continue; const r = R(); if (r < .08) deco(M.flower(FL[(R() * 5) | 0]), x + .2 + R() * .6, z + .2 + R() * .6, .06, 0, 0); else if (r < .1) deco(M.mushroom(), x + .3 + R() * .4, z + .3 + R() * .4, .06, 0, 0); }
+      },
+      extras(grp, anim) { for (const [x, z] of this.gates) portalGlow(grp, anim, x, z, 0xff7a3a); }
+    },
+    // Paintball: a field that is the same from both ends, with bunkers to hide behind.
+    arena_paint: {
+      arena: 1, name: 'El Campo', sky: ['#5cc4ff', '#dff5ff'], sun: [0xfff3da, 2.6], hemi: [0xeaf6ff, 0x8aa070, 1.6], cloud: 0xffffff, seed: 37, size: [30, 18], land: { pow: 9, noise: .03 },
+      goal: { x: -30, z: -30 }, homes: { N: [3.5, 9], S: [26.5, 9] }, halfNames: ['oeste', 'este'], half: cx => cx < 15 ? 'N' : 'S',
+      paths: { N: [[5.5, 8.5], [24.5, 8.5]], S: [[5.5, 9.5], [24.5, 9.5]] },
+      bases: [[3, 9], [27, 9]], pads: [[15, 9], [15, 3], [15, 15]],
+      col: AR.col(AR.grass([104, 204, 84], [94, 194, 76]), ['#e9dfc6', '#f1e8d2']),
+      build() {
+        const A = '#4f8dff', B = '#ff5fa2', N = '#ffc83d';
+        for (const [x, z, t] of [[7, 4, 'w'], [7, 5, 'w'], [7, 12, 'w'], [7, 13, 'w'], [10, 8, 'c'], [10, 9, 'c'], [12, 2, 'h'], [12, 3, 'h'], [12, 14, 'h'], [12, 15, 'h'], [13, 6, 'b'], [13, 11, 'b'], [4, 6, 'c'], [4, 11, 'c'], [14, 5, 'n'], [14, 12, 'n']])
+          for (const m of [0, 1]) { const X = m ? 29 - x : x, c = m ? B : A; if (t === 'w') AR.bag(X, z, c); else if (t === 'c') AR.crate(X, z); else if (t === 'h') AR.hay(X, z); else if (t === 'b') AR.barrel(X, z); else AR.bag(X, z, N); }
+        for (const [bx, bz, c, e] of [[3, 9, A, '#2f6fd9'], [27, 9, B, '#d9418a']]) { for (let z = 7; z <= 10; z++) for (let x = bx - 2; x <= bx + 1; x++) S.push([x + .5, 0, z + .5, 1, .03, 1, (x + z) & 1 ? c : e]); }
+        for (let x = 1; x < W - 1; x++) for (const z of [.6, H - .6]) if (kind[I(x, Math.floor(z))]) S.push([x + .5, 0, z, .08, .42, .08, C.woodD], [x + .5, .3, z, 1, .06, .05, x % 2 ? A : B]);
+        for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) { const i = I(x, z); if (kind[i] !== K.GRASS || block[i]) continue; if (R() < .05) deco(M.flower(FL[(R() * 5) | 0]), x + .2 + R() * .6, z + .2 + R() * .6, .055, 0, 0); }
+      }
+    },
+    // Duelo de castillos: one castle at each end, two roads between them and a gold mine in the middle.
+    arena_duelo: {
+      arena: 1, name: 'El Duelo', sky: ['#62bbff', '#d9f1ff'], sun: [0xfff0d2, 2.5], hemi: [0xe6f3ff, 0x9a8460, 1.55], cloud: 0xffffff, seed: 53, size: [40, 22], land: { pow: 9, noise: .03 },
+      goal: { x: 35, z: 11 }, castles: [[5, 11], [35, 11]], mine: [20, 11], homes: { N: [8.5, 11], S: [31.5, 11] }, halfNames: ['oeste', 'este'], half: cx => cx < 20 ? 'N' : 'S',
+      paths: {
+        N: [[7.5, 10.5], [9.5, 10.5], [9.5, 4.5], [30.5, 4.5], [30.5, 10.5], [32.5, 10.5]],
+        S: [[7.5, 11.5], [9.5, 11.5], [9.5, 17.5], [30.5, 17.5], [30.5, 11.5], [32.5, 11.5]]
+      },
+      col: AR.col(AR.grass([99, 198, 60], [88, 186, 52]), ['#e3c576', '#ecd084']),
+      build() {
+        VOX.put(S, M.castle(), 35, 0, 11, .25, 0); VOX.put(S, M.castle(), 5, 0, 11, .25, 2);
+        for (let z = 8; z <= 13; z++) for (let x = 2; x <= 7; x++) if (kind[I(x, z)] !== K.PATH) { block[I(x, z)] = 1; solid[I(x, z)] = 1; }
+        for (let z = 8; z <= 13; z++) for (let x = 2; x <= 7; x++) S.push([x + .5, 0, z + .5, 1, .02, 1, '#b5ae9a']);
+        deco(M.banner('#4f8dff', '#ffc83d'), 8.3, 8.4, .16, 0, 0); deco(M.banner('#4f8dff', '#ffc83d'), 8.3, 13.6, .16, 0, 0);
+        deco(M.banner('#ff5fa2', '#ffc83d'), 31.7, 8.4, .16, 0, 0); deco(M.banner('#ff5fa2', '#ffc83d'), 31.7, 13.6, .16, 0, 0);
+        for (const [x, z] of [[14, 8], [14, 13], [17, 2], [17, 19], [19, 7], [19, 14]]) for (const m of [0, 1]) { const X = m ? 39 - x : x; if (x === 19) AR.rock(X, z); else if (x === 17) AR.hay(X, z); else AR.crate(X, z); }
+        for (let z = 10; z <= 11; z++) for (let x = 19; x <= 20; x++) S.push([x + .5, 0, z + .5, 1, .05, 1, (x + z) & 1 ? '#ffd766' : '#f2c23c']);
+        for (const [dx, dz, h] of [[-.5, -.5, .5], [.4, -.3, .34], [-.2, .5, .4], [.6, .5, .26]]) S.push([20 + dx, .05, 11 + dz, .5, h, .5, '#ffc83d'], [20 + dx, .05 + h, 11 + dz, .3, .12, .3, '#fff0a8']);
+        AR.rim((x, z) => x > 12 && x < 27 && (z < 2 || z > 19) && Math.abs(x - 19.5) < 3);
+        for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) { const i = I(x, z); if (kind[i] !== K.GRASS || block[i]) continue; if (R() < .06) deco(M.flower(FL[(R() * 5) | 0]), x + .2 + R() * .6, z + .2 + R() * .6, .055, 0, 0); }
+      }
+    },
     /* ================= Valle Verde ================= */
     valle: {
       name: 'Valle Verde', tag: 'Para empezar', stars: 1, desc: 'Dos caminos, un río y mucho espacio para construir.',

@@ -32,6 +32,14 @@ Notas:
   - las últimas partidas.
 - Cuando juegan en línea, sus celulares se pasan las partidas, para que los dos vean lo mismo.
 
+## Otros juegos (Beta)
+Abajo del menú hay un botón **Otros juegos** con tres juegos nuevos, todavía en prueba. Se juegan mejor con el celular acostado: el pulgar izquierdo camina y el derecho apunta.
+- **La Horda**: oleadas de monstruos entran por cuatro portales. Las rachas de bajas dan mejores disparos, barriles, mini torres y barricadas. Solo o en pareja.
+- **Paintball**: captura la bandera con pintura. Tres pintadas y sales unos segundos; correr sobre tu color es más rápido. Contra la máquina o uno contra uno.
+- **Duelo de castillos**: cada quien defiende su castillo con torres y manda tropas por dos caminos para tirar el del otro. A dos rondas ganadas, con una carta de mejora entre rondas. Contra la máquina o uno contra uno.
+
+Para jugar los dos, cada quien en su celular: entren primero a su sala en **Jugar en línea** y desde ahí abran **Otros juegos**. Estos juegos corren en el celular de quien los empieza; si a alguno se le apaga la pantalla, la partida espera a que vuelva.
+
 ## Servidor de salas propio (opcional)
 `server/` es un Worker de Cloudflare con Durable Objects (plan gratuito).
 - Cada sala vive ahí y guarda la partida.
@@ -54,6 +62,7 @@ Mientras `SERVER_URL` esté vacío, el juego se conecta directo entre los navega
 - `game.js` tiene las reglas, las partidas guardadas y el registro de partidas.
 - `world.js` tiene los mapas, `vox.js` los modelos y `ui.js` el menú y la pantalla.
 - `net.js` tiene el modo en línea.
+- `otros.js` y `otros.css` son la base de **Otros juegos**; `otros-horda.js`, `otros-paint.js` y `otros-duelo.js` son los tres juegos.
 - `three.min.js` y `peerjs.min.js` son librerías.
 - `server/` es el servidor de salas opcional.
 - `dev/` tiene las herramientas de prueba, y `dev/icons.py` dibuja los íconos de `icons/`.

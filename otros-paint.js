@@ -1,0 +1,205 @@
+/* Paintball (Beta): one against one, capture the flag. Three hits and you are out for a moment.
+   Every shot leaves paint: on your colour you run faster, on the other one slower. */
+(function () {
+  'use strict';
+  const A = G.arc, HERO = G.HERO, clamp = A.clamp, rnd = A.rnd, hyp = A.hyp, wrap = A.wrap, T = THREE;
+  const COL = ['#4f8dff', '#ff5fa2'], NAME = ['Lucho', 'Yorka'], WIN = 3, TIME = 240, MAG = 10;
+  const BOT = { easy: { react: .6, err: .3, sp: .82, gl: 0 }, normal: { react: .38, err: .17, sp: .93, gl: .5 }, hard: { react: .22, err: .08, sp: 1, gl: 1 } };
+  const POW = { rapid: ['Ráfaga', '#ffc83d'], shield: ['Escudo', '#7fe3ff'], turbo: ['Turbo', '#6fe04a'] };
+  let S = null, dist = null;
+
+  /* ---------- paint on the ground ---------- */
+  let cv, ctx, tex, plane, grid, GW, GH, tot, cnt;
+  const hash = (x, z) => { let h = (x * 374761393 + z * 668265263) | 0; h = (h ^ (h >> 13)) * 1274126177; return ((h ^ (h >> 16)) >>> 0) / 4294967296; };
+  function paintInit() {
+    GW = G.W * 4; GH = G.H * 4; grid = new Uint8Array(GW * GH); cnt = [0, 0]; tot = 0;
+    for (let z = 0; z < G.H; z++) for (let x = 0; x < G.W; x++) if (A.free(x, z)) tot += 16;
+    cv = document.createElement('canvas'); cv.width = GW * 2; cv.height = GH * 2; ctx = cv.getContext('2d');
+    tex = new T.CanvasTexture(cv); tex.magFilter = T.NearestFilter; tex.minFilter = T.LinearFilter; tex.generateMipmaps = false; if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+    plane = new T.Mesh(new T.PlaneGeometry(G.W, G.H), new T.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false })); plane.rotation.x = -Math.PI / 2; plane.position.set(G.W / 2, .045, G.H / 2); plane.receiveShadow = true; plane.renderOrder = 1; A.group().add(plane);
+  }
+  const SHADE = [['#4f8dff', '#3f7df2', '#6a9fff'], ['#ff5fa2', '#f24d93', '#ff7ab3']];
+  function splat(x, z, team, r) {
+    if (!grid) return; const g0 = Math.floor((x - r) * 4), g1 = Math.ceil((x + r) * 4), h0 = Math.floor((z - r) * 4), h1 = Math.ceil((z + r) * 4);
+    for (let gz = h0; gz <= h1; gz++) for (let gx = g0; gx <= g1; gx++) {
+      if (gx < 0 || gz < 0 || gx >= GW || gz >= GH || !A.free(gx >> 2, gz >> 2)) continue;
+      const d = hyp((gx + .5) / 4 - x, (gz + .5) / 4 - z), n = hash(gx, gz); if (d > r * (.72 + n * .42)) continue;
+      const i = gz * GW + gx, old = grid[i]; if (old === team + 1) continue; if (old) cnt[old - 1]--; grid[i] = team + 1; cnt[team]++;
+      ctx.fillStyle = SHADE[team][n < .33 ? 0 : n < .66 ? 1 : 2]; ctx.fillRect(gx * 2, gz * 2, 2, 2);
+    }
+    tex.needsUpdate = true;
+  }
+  const paintAt = (x, z) => { const gx = Math.floor(x * 4), gz = Math.floor(z * 4); return grid && gx >= 0 && gz >= 0 && gx < GW && gz < GH ? grid[gz * GW + gx] : 0; };
+  const pct = t => tot ? Math.round(cnt[t] / tot * 100) : 0;
+
+  /* ---------- flags and power-ups ---------- */
+  function flagMesh(team) { const g = new T.Group(), p = A.box(.07, 1.5, .07, '#e9e2d0'), c = A.box(.56, .36, .05, COL[team], team ? 0x5a1030 : 0x10305a), b = A.box(.3, .08, .3, '#8a8f9d'); p.position.y = .75; c.position.set(.3, 1.28, 0); b.position.y = .04; g.add(p, c, b); g.cloth = c; A.group().add(g); return g; }
+  function padMesh(p) { const g = new T.Group(), b = A.box(.4, .4, .4, '#ffffff'); g.add(b); g.box = b; g.position.set(p.x, .7, p.z); g.visible = false; A.group().add(g); const r = A.box(.9, .03, .9, '#f4f0e2'); r.position.set(p.x, .02, p.z); A.group().add(r); return g; }
+  const base = t => ({ x: G.map.bases[t][0], z: G.map.bases[t][1] });
+  function goHome(f) { const b = base(f.team); f.x = b.x; f.z = b.z; f.car = 0; f.away = 0; }
+  function stepFlags(dt) {
+    for (const f of S.flags) {
+      const foe = A.heroes[1 - f.team], own = A.heroes[f.team];
+      if (f.car) {
+        const c = A.heroes[f.car - 1];
+        if (!c.alive) { f.car = 0; f.away = 9; A.ev('to', 'La bandera de ' + NAME[f.team] + ' quedó tirada', ''); }
+        else { f.x = c.x; f.z = c.z; const b = base(c.team); if (hyp(c.x - b.x, c.z - b.z) < 1.25) { S.score[c.team]++; goHome(f); A.ev('bn', '¡Punto para ' + c.name + '!', S.score[0] + ' — ' + S.score[1]); A.ev('s', 'level'); A.ev('b', b.x, 1, b.z, COL[c.team], 26, 4.5, .13); A.ev('sp', b.x, b.z, c.team, 2.4); } }
+      } else {
+        if (f.away > 0) { f.away -= dt; if (f.away <= 0 || (own.alive && hyp(own.x - f.x, own.z - f.z) < .9)) { if (f.away > 0) { A.ev('to', own.name + ' recuperó su bandera', 'good'); A.ev('s', 'rally'); } goHome(f); } }
+        if (foe.alive && !f.car && hyp(foe.x - f.x, foe.z - f.z) < .85) { f.car = foe.id; f.away = 0; A.ev('to', '¡' + foe.name + ' tiene la bandera de ' + NAME[f.team] + '!', ''); A.ev('s', 'charge'); }
+      }
+    }
+  }
+  function stepPads(dt) {
+    for (const p of S.pads) {
+      if (!p.k) { if ((p.t -= dt) <= 0) { const ks = Object.keys(POW); p.k = ks[(Math.random() * 3) | 0]; A.ev('b', p.x, .7, p.z, POW[p.k][1], 6, 2, .09, 2); } continue; }
+      for (const h of A.heroes) if (h.alive && hyp(h.x - p.x, h.z - p.z) < .8) {
+        if (p.k === 'rapid') h.rapid = 6; else if (p.k === 'turbo') h.turbo = 6; else h.shield = 2;
+        A.ev('fl', POW[p.k][0], h.x, 1.6, h.z, 'gold'); A.ev('s', 'upgrade'); A.ev('r', h.x, h.z, 1.3, POW[p.k][1], .45); p.k = null; p.t = 14; break;
+      }
+    }
+  }
+
+  /* ---------- the machine ---------- */
+  function bot(h, dt) {
+    const ai = h.ai, df = BOT[A.o.diff] || BOT.normal, foe = A.heroes[1 - h.team], mine = S.flags[h.team], theirs = S.flags[1 - h.team];
+    if (!h.alive) { h.fire = false; h.go = 0; return; }
+    const ds = hyp(foe.x - h.x, foe.z - h.z), sees = foe.alive && ds < 9.5 && A.los(h.x, h.z, foe.x, foe.z);
+    ai.seen = sees ? ai.seen + dt : 0;
+    if ((ai.think -= dt) <= 0) {
+      ai.think = .3; let g;
+      if (theirs.car === h.id) g = base(h.team);
+      else if (mine.car) g = foe;
+      else if (mine.away > 0 && hyp(mine.x - h.x, mine.z - h.z) < hyp(theirs.x - h.x, theirs.z - h.z) + 4) g = mine;
+      else { const p = S.pads.find(q => q.k && hyp(q.x - h.x, q.z - h.z) < 5); g = p && h.hp < 3 ? p : theirs; }
+      ai.gx = g.x; ai.gz = g.z; A.flow([[g.x, g.z]], dist, true);
+      if (Math.random() < .25) ai.side = -ai.side;
+    }
+    let ux = 0, uz = 0;
+    if (hyp(ai.gx - h.x, ai.gz - h.z) < 1.1) { const l = hyp(ai.gx - h.x, ai.gz - h.z) || 1; ux = (ai.gx - h.x) / l; uz = (ai.gz - h.z) / l; }
+    else if (A.flowDir(dist, h.x, h.z, true)) { ux = A.fd.x; uz = A.fd.z; }
+    if (sees && ds < 6 && theirs.car !== h.id && !mine.car) { const px = -(foe.z - h.z) / ds, pz = (foe.x - h.x) / ds; ux = ux * .55 + px * ai.side * .8; uz = uz * .55 + pz * ai.side * .8; if (ds < 2.6) { ux -= (foe.x - h.x) / ds * .8; uz -= (foe.z - h.z) / ds * .8; } const l = hyp(ux, uz) || 1; ux /= l; uz /= l; }
+    const sp = h.speed * speed(h) * df.sp, x0 = h.x, z0 = h.z;
+    A.move(h, ux * sp * dt, uz * sp * dt); h.go = sp; if (ux || uz) h.fa = Math.atan2(ux, uz);
+    if (hyp(h.x - x0, h.z - z0) < sp * dt * .25) { if ((ai.stuck += dt) > .5) { ai.stuck = 0; ai.side = -ai.side; A.move(h, rnd(-.3, .3), rnd(-.3, .3)); ai.think = 0; } } else ai.stuck = 0;
+    // shoot what it sees, a little late and a little off
+    h.fire = false;
+    if (sees && ai.seen > df.react) {
+      if (h.cd <= 0 || ai.err === undefined) ai.err = rnd(-df.err, df.err);
+      const lead = ds / 13, a = Math.atan2(foe.x + (foe.vx || 0) * lead * .6 - h.x, foe.z + (foe.vz || 0) * lead * .6 - h.z) + ai.err;
+      h.ax = Math.sin(a); h.az = Math.cos(a); h.fire = true;
+      if (df.gl && h.gl <= 0 && ds > 2.5 && ds < 6.5 && Math.random() < df.gl * dt * .6) throwIt(h, foe.x, foe.z);
+    } else if (h.ammo <= 3 && h.rel <= 0 && h.ammo < MAG) h.rel = 1.1;
+    if (theirs.car === h.id && sees && ds < 5 && h.bk > 0 && Math.random() < dt * .5) bunker(h, Math.floor(h.x + (foe.x - h.x) / ds * 1.1), Math.floor(h.z + (foe.z - h.z) / ds * 1.1));
+  }
+  function speed(h) { const p = paintAt(h.x, h.z); return (p === h.team + 1 ? 1.14 : p ? .86 : 1) * (h.turbo > 0 ? 1.32 : 1) * (S.flags[1 - h.team].car === h.id ? .92 : 1); }
+
+  /* ---------- gadgets ---------- */
+  function mkThing(type, cx, cz, team, lv, id) {
+    const c = lv === 3 ? '#ffc83d' : COL[(lv || 1) - 1];
+    return A.addThing({ id, type: 'bunker', cx, cz, team: -1, lv: lv || 1, hp: 6, block: 1, wall: 1, own: 1, H: .95, born: A.t, g: VOX.mesh([[0, 0, 0, 9.2, 5, 9.2, c], [0, 5, 0, 8.4, 3.2, 8.4, VOX.mixC(c, '#ffffff', .28)], [0, 8.2, 0, 2, .5, 2, '#ffffff']], .1) });
+  }
+  function bunker(h, cx, cz) {
+    if (!h.alive || h.bk <= 0) return;
+    if (!A.canPlace(cx, cz) || S.flags.some(f => !f.car && hyp(f.x - cx - .5, f.z - cz - .5) < 1.2)) { if (h.local) { A.toast('Ahí no cabe', 'bad'); G.sfx('error'); } return; }
+    h.bk--; const mine = A.things.filter(t => t.alive && t.lv === h.team + 1); if (mine.length >= 4) mine.sort((a, b) => a.born - b.born)[0].alive = false;
+    mkThing('bunker', cx, cz, -1, h.team + 1); A.ev('s', 'build'); A.ev('b', cx + .5, .5, cz + .5, COL[h.team], 8, 2.2, .1);
+  }
+  function throwIt(h, x, z) {
+    if (!h.alive || h.gl > 0) return; h.gl = 7;
+    const d = hyp(x - h.x, z - h.z), k = d > 6 ? 6 / d : 1, tx = h.x + (x - h.x) * k, tz = h.z + (z - h.z) * k;
+    A.shoot({ k: 'bomb', x: h.x, z: h.z, y: .9, a: Math.atan2(tx - h.x, tz - h.z), sp: 8.5, team: h.team, dmg: 0, rng: 9, own: h.id, col: COL[h.team], lob: [tx, tz], h: 2 }); A.ev('s', 'cannon');
+  }
+
+  A.reg('paint', {
+    name: 'Paintball', col: '#4f8dff', map: 'arena_paint', go: '¡Por la bandera!', noHeroBar: true,
+    tag: 'Uno contra uno. Roba la bandera del otro y llévala a tu base. Tres pintadas y sales un momento. Sobre tu color corres más rápido.',
+    modes: [{ k: 'bot', name: 'Contra la máquina', sub: 'para practicar' }, { k: 'vs', name: '1 contra 1', net: 1 }],
+    how: () => ['Lucho sale del lado azul y Yorka del rosa. Gana quien lleve <b>3 banderas</b> a su base, o quien lleve más cuando se acabe el tiempo.', 'Con el pulgar derecho <b>apuntas y disparas</b>. Tienes 10 bolitas; se recargan solas al acabarse.', '<b>Tres pintadas</b> y sales 3 segundos. Si llevabas la bandera, se cae.', 'La pintura queda en el piso: sobre tu color corres más rápido y sobre el otro, más lento. Si empatan en banderas, gana quien pintó más.', '<b>Búnker</b>: un inflable para cubrirte. <b>Globo</b>: explota y pinta todo alrededor.', 'En el centro aparecen mejoras: ráfaga, escudo y turbo.', 'En compu: WASD, ratón para apuntar y disparar, R recarga, Q búnker, E globo.'],
+    record() { const r = A.rec('paint'), a = []; if (r.bot) a.push('Contra la máquina: ' + (r.bot.w || 0) + ' ganadas, ' + (r.bot.l || 0) + ' perdidas'); if (r.vs) a.push('Entre ustedes: Lucho ' + (r.vs.lucho || 0) + ' — ' + (r.vs.yorka || 0) + ' Yorka'); return a.join('<br>'); },
+    init(o) {
+      const hm = G.map.homes, bs = G.map.bases;
+      S = { score: [0, 0], time: TIME, tags: [0, 0], endT: 0, pc: [0, 0], flags: [0, 1].map(t => ({ team: t, x: bs[t][0], z: bs[t][1], car: 0, away: 0 })), pads: G.map.pads.map((p, i) => ({ x: p[0], z: p[1], k: null, t: 6 + i * 3 })) };
+      dist = dist || A.newDist(); paintInit();
+      for (const t of [0, 1]) A.addHero(t ? 'yorka' : 'lucho', t, bs[t][0] + (t ? 1.4 : -1.4), bs[t][1], { max: 3, hp: 3, speed: 4.4, ammo: MAG, rel: 0, bk: 2, bkT: 0, gl: 0, rapid: 0, turbo: 0, shield: 0, out: 0, px: 0, pz: 0, vx: 0, vz: 0 });
+      A.my = A.hero(o.me); if (o.mode === 'bot') { const b = A.heroes.find(h => h !== A.my); b.bot = true; b.ai = { think: 0, side: 1, seen: 0, stuck: 0, gx: b.x, gz: b.z }; }
+      for (const f of S.flags) f.m = flagMesh(f.team); for (const p of S.pads) p.m = padMesh(p);
+      for (const t of [0, 1]) splat(bs[t][0], bs[t][1], t, 2.1);
+      A.setActs([{ id: 'rl', name: 'Recargar', key: 'R', code: 'KeyR' }, { id: 'bk', name: 'Búnker', key: 'Q', code: 'KeyQ', cls: 'c' + A.my.team }, { id: 'gl', name: 'Globo', key: 'E', code: 'KeyE', cls: 'c' + A.my.team }]);
+    },
+    clear() { if (plane) { plane.geometry.dispose(); plane.material.dispose(); tex.dispose(); plane = null; grid = null; } },
+    mkThing, mkMob: () => null, bot, speed, state: () => S,
+    weapon(h) { return { k: 'ball', col: COL[h.team], dmg: 1, rate: h.rapid > 0 ? .13 : .27, sp: 13, rng: 9.5, assist: h.bot ? 0 : .17, jit: .025, sfx: 'arrow' }; },
+    canFire: h => h.ammo > 0 && h.rel <= 0,
+    onFire(h) { h.ammo--; if (h.ammo <= 0) h.rel = 1.35; },
+    // the phone that holds the hero counts its own reload, so the button answers at once
+    own(h, dt) { if (A.net === 'guest' && h.rel > 0) { h.rel -= dt; if (h.rel <= 0) h.ammo = MAG; } },
+    act(id) {
+      const h = A.my; if (!h.alive) return;
+      if (id === 'rl') { if (h.ammo < MAG && h.rel <= 0) { h.rel = 1.1; A.cmd('rl'); G.sfx('click'); } }
+      else if (id === 'bk') { const f = A.front(h); if (A.net === 'guest' && h.bk > 0 && !A.canPlace(f.cx, f.cz)) { A.toast('Ahí no cabe', 'bad'); G.sfx('error'); return; } A.cmd('bk', { x: f.cx, z: f.cz }); }
+      else if (id === 'gl') { if (h.gl > 0) return; const i = A.inp, d = i.gx !== undefined && !G.ui.kit.touchy ? hyp(i.gx - h.x, i.gz - h.z) : 4.5; A.cmd('gl', { x: h.x + h.ax * Math.min(6, d), z: h.z + h.az * Math.min(6, d) }); }
+    },
+    cmd(h, c, d) { if (c === 'rl') { if (h.ammo < MAG && h.rel <= 0) h.rel = 1.1; } else if (c === 'bk') bunker(h, d.x | 0, d.z | 0); else if (c === 'gl') throwIt(h, +d.x || h.x, +d.z || h.z); },
+    guard(e, dmg, src) {
+      if (e.kind !== 'hero') { A.ev('b', e.x, .6, e.z, '#ffffff', 3, 1.8, .08); return; }
+      if (e.shield > 0) { e.shield--; e.inv = .2; A.ev('r', e.x, e.z, 1, '#7fe3ff', .3); A.ev('s', 'frost'); return false; }
+      e.inv = .25; A.ev('s', 'hurt'); A.ev('b', e.x, .9, e.z, COL[1 - e.team], 9, 3, .11); A.ev('hit', e.id);
+    },
+    ev: {
+      sp: (x, z, t, r) => splat(x, z, t, r),
+      hit(id) { if (A.my && A.my.id === id) { G.cam.shake = Math.max(G.cam.shake, .25); G.ui.kit.buzz(50); } }
+    },
+    onDeath(e, src) {
+      if (e.kind === 'hero') { e.out = 3; e.fire = false; S.tags[1 - e.team]++; A.ev('s', 'ko'); A.ev('b', e.x, .9, e.z, COL[1 - e.team], 22, 4.5, .13); A.ev('sp', e.x, e.z, 1 - e.team, 1.5); A.ev('to', '¡' + NAME[1 - e.team] + ' pintó a ' + e.name + '!', ''); }
+      else { A.ev('b', e.x, .6, e.z, '#ffffff', 10, 3, .12); A.ev('s', 'sell'); }
+    },
+    onShotEnd(s, why, e) { if (s.fx || s.lob) return; const k = why === 1 ? .12 : 0; A.ev('sp', s.x - s.vx / s.sp * k, s.z - s.vz / s.sp * k, s.team, e && e.kind === 'hero' ? .75 : .52); },
+    onLand(s) {
+      if (s.fx) return; const x = s.lob[0], z = s.lob[1];
+      A.ev('sp', x, z, s.team, 2); A.ev('b', x, .5, z, COL[s.team], 26, 5, .13); A.ev('f', x, .6, z, 2, COL[s.team], .25); A.ev('s', 'boom'); A.ev('k', .3);
+      A.blast(x, z, 1.9, 0, s.team, s, (t, d) => t.kind === 'hero' ? (A.los(x, z, t.x, t.z) ? (d < .9 ? 2 : 1) : 0) : 3);
+    },
+    step(dt) {
+      for (const h of A.heroes) {
+        h.vx = (h.x - h.px) / dt; h.vz = (h.z - h.pz) / dt; h.px = h.x; h.pz = h.z;
+        if (h.rel > 0 && (h.rel -= dt) <= 0) h.ammo = MAG;
+        if (h.gl > 0) h.gl -= dt; if (h.rapid > 0) h.rapid -= dt; if (h.turbo > 0) h.turbo -= dt;
+        if (h.bk < 2 && (h.bkT += dt) >= 13) { h.bkT = 0; h.bk++; }
+        if (!h.alive && (h.out -= dt) <= 0) { const b = base(h.team); A.place(h, b.x + (h.team ? 1.4 : -1.4), b.z); h.alive = true; h.hp = h.max; h.ammo = MAG; h.rel = 0; h.inv = 1.6; h.shield = 0; A.ev('r', h.x, h.z, 1.4, COL[h.team], .5); }
+      }
+      stepFlags(dt); stepPads(dt);
+      S.pc[0] = pct(0); S.pc[1] = pct(1);
+      if (S.endT > 0) { if ((S.endT -= dt) <= 0) { S.endT = -1; A.finish({ sc: S.score, pc: S.fpc || S.pc, tg: S.tags, w: S.win }); } return; }
+      if (S.endT < 0) return;
+      S.time -= dt; let w = -1;
+      if (S.score[0] >= WIN) w = 0; else if (S.score[1] >= WIN) w = 1;
+      else if (S.time <= 0) w = S.score[0] !== S.score[1] ? (S.score[0] > S.score[1] ? 0 : 1) : S.pc[0] !== S.pc[1] ? (S.pc[0] > S.pc[1] ? 0 : 1) : 2;
+      if (w >= 0) { S.win = w; S.endT = 1.3; S.fpc = S.pc.slice(); A.ev('s', 'clear'); }   // the paint count that decided it is the one shown
+    },
+    view(dt) {
+      for (const f of S.flags) { const c = f.car ? A.heroes[f.car - 1] : null; f.m.position.set(c ? c.x - Math.sin(c.ang) * .28 : f.x, c ? .5 : f.away > 0 ? 0 : .03, c ? c.z - Math.cos(c.ang) * .28 : f.z); f.m.rotation.y = c ? c.ang : A.t * .8; f.m.rotation.z = f.away > 0 && !c ? .5 : 0; f.m.cloth.scale.x = .56 * (1 + Math.sin(A.t * 6 + f.team) * .08); }
+      for (const p of S.pads) { p.m.visible = !!p.k; if (p.k) { p.m.rotation.y += dt * 2; p.m.position.y = .7 + Math.sin(A.t * 3 + p.x) * .1; p.m.box.material = A.mat(POW[p.k][1], 0x333333); } }
+    },
+    endView(d) {
+      const me = A.my.team, w = d.w, tie = w === 2, win = w === me, mode = A.o.mode, r = A.rec('paint');
+      if (mode === 'bot') { const b = r.bot || (r.bot = { w: 0, l: 0 }); if (win) b.w++; else if (!tie) b.l++; } else if (!tie) { const v = r.vs || (r.vs = { lucho: 0, yorka: 0 }); v[w ? 'yorka' : 'lucho']++; }
+      A.saveRec();
+      return { title: tie ? 'Empate' : win ? '¡Ganaste!' : 'Ganó ' + NAME[w], sub: 'Banderas: Lucho ' + d.sc[0] + ' — ' + d.sc[1] + ' Yorka', win: tie ? null : win, rows: [['Pintura de Lucho', d.pc[0] + '%'], ['Pintura de Yorka', d.pc[1] + '%'], ['Pintadas de Lucho', d.tg[0]], ['Pintadas de Yorka', d.tg[1]]] };
+    },
+    hud() {
+      const h = A.my, pips = n => '<span class="pips">' + [0, 1, 2].map(i => `<u${i < n ? ' class="on"' : ''}></u>`).join('') + '</span>';
+      return `<span class="ap t0"><small>Lucho</small><i class="c0">${pips(A.heroes[0].alive ? A.heroes[0].hp : 0)}</i><b>${S.score[0]}</b></span><span class="ap${S.time < 30 ? ' hot' : ''}">${A.clock(S.time)}</span><span class="ap t1"><b>${S.score[1]}</b><i class="c1">${pips(A.heroes[1].alive ? A.heroes[1].hp : 0)}</i><small>Yorka</small></span>` +
+        `<span class="ap"><small>Pintura</small><i class="c0">${S.pc[0]}%</i> · <i class="c1">${S.pc[1]}%</i></span>` + (h.shield > 0 ? '<span class="ap" style="border-color:#7fe3ff">Escudo ' + h.shield + '</span>' : '') + (h.rapid > 0 ? '<span class="ap" style="border-color:#ffc83d">Ráfaga</span>' : '') + (h.turbo > 0 ? '<span class="ap" style="border-color:#6fe04a">Turbo</span>' : '');
+    },
+    acts() {
+      const h = A.my, mine = S.flags[h.team], theirs = S.flags[1 - h.team];
+      A.act('rl', { n: h.rel > 0 ? '…' : h.ammo + '/' + MAG, cd: h.rel > 0 ? h.rel / 1.35 : 0, cls: h.ammo <= 2 && h.rel <= 0 ? 'go' : '' }); A.act('bk', { n: h.bk, off: h.bk <= 0 }); A.act('gl', { cd: h.gl / 7, n: h.gl > 0 ? Math.ceil(h.gl) : '' });
+      A.tip(!h.alive ? 'Te pintaron. Vuelves en ' + Math.max(1, Math.ceil(h.out)) + '…' : theirs.car === h.id ? '¡Llévala a tu base!' : mine.car ? '¡Tienen tu bandera! Píntale para que la suelte' : mine.away > 0 ? 'Tu bandera está tirada: tócala para recuperarla' : '');
+    },
+    pack() { return [S.score[0], S.score[1], Math.ceil(S.time), S.pc[0], S.pc[1], S.flags.map(f => [Math.round(f.x * 20), Math.round(f.z * 20), f.car, Math.ceil(f.away)]), S.pads.map(p => p.k ? Object.keys(POW).indexOf(p.k) + 1 : 0)]; },
+    unpack(a) { S.score[0] = a[0]; S.score[1] = a[1]; S.time = a[2]; S.pc[0] = a[3]; S.pc[1] = a[4]; a[5].forEach((f, i) => { const o = S.flags[i]; o.x = f[0] / 20; o.z = f[1] / 20; o.car = f[2]; o.away = f[3]; }); a[6].forEach((k, i) => { S.pads[i].k = k ? Object.keys(POW)[k - 1] : null; }); },
+    packHero: h => [h.ammo, Math.round(Math.max(0, h.rel) * 10), h.bk, Math.round(Math.max(0, h.gl) * 10), h.shield, h.rapid > 0 ? 1 : 0, h.turbo > 0 ? 1 : 0, Math.round(Math.max(0, h.out) * 10)],
+    unpackHero(h, a, i) { if (!(h === A.my && h.rel > 0 && a[i + 1] > 0)) { h.ammo = a[i]; h.rel = a[i + 1] / 10; } h.bk = a[i + 2]; h.gl = a[i + 3] / 10; h.shield = a[i + 4]; h.rapid = a[i + 5]; h.turbo = a[i + 6]; h.out = a[i + 7] / 10; }
+  });
+})();

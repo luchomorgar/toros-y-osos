@@ -314,7 +314,7 @@
     if (!SES.synced) { if (d.v && d.v !== PROTO && (d.t === 'lobby' || d.t === 'start')) emit(d.t, d); return; }
     if (SES.hold && leading()) SES.hold = 0;          // the partner answered: carry on (or step down below)
     switch (d.t) {
-      case 'lobby': case 'menu': case 'look': case 'outfit': case 'log': case 'pareja': emit(d.t, d); return;
+      case 'lobby': case 'menu': case 'look': case 'outfit': case 'log': case 'pareja': case 'arc': emit(d.t, d); return;
       case 'start': onStart(d); return;
       case 'snap':
         if (leading() && !rival(d)) return;

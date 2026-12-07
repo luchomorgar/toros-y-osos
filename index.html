@@ -20,6 +20,7 @@
 <meta property="og:image" content="https://luchomorgar.github.io/toros-y-osos/icons/icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="otros.css?v=4">
 <style>
 :root{ /* One bright world: sky behind, navy glass panels, gold accent. The HUD hugs the edges and the island owns the middle. */
   --sky1:#62bbff; --sky2:#d9f1ff; --panel:rgba(19,27,58,.88); --panel2:rgba(255,255,255,.1); --ink:#fff; --mute:#b9c5ea;
@@ -381,6 +382,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
         <button id="hHow"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M9.1 9.4a3 3 0 1 1 4.3 2.7c-.9.5-1.4 1.1-1.4 2.1v.5" fill="none" stroke="#26305a" stroke-width="2.5" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.5" fill="#26305a"/></svg><span>Cómo jugar</span></button>
         <button id="hSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><g fill="#26305a" stroke="currentColor" stroke-width="2.4"><circle cx="9" cy="6" r="2.5"/><circle cx="15.5" cy="12" r="2.5"/><circle cx="7.5" cy="18" r="2.5"/></g></svg><span>Ajustes</span></button>
       </div>
+      <button class="morebtn" id="hMore"><span>Otros juegos <b>Beta</b></span><small>Duelo de castillos · Paintball · La Horda</small></button>
     </div>
   </section>
 
@@ -405,7 +407,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
           <small id="lblHost">Tu sala</small>
           <div class="code"><b id="roomCode">····</b><button id="btnCopy" class="btn alt sm">Copiar</button></div>
           <button id="btnShare" class="btn blue hidden">Compartir enlace</button>
-          <p id="onStatus"></p><button class="lnk" id="btnLeave">Salir de la sala</button>
+          <p id="onStatus"></p><button class="lnk" id="btnMoreRoom">Otros juegos (Beta)</button><button class="lnk" id="btnLeave">Salir de la sala</button>
         </div>
         <p id="onErr" class="err hidden"></p>
       </div>
@@ -442,6 +444,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       <table class="rec" id="recTable"></table>
       <p class="note">La ★ marca los mapas que ya ganaron. Los récords se guardan en este dispositivo.</p>
     </div>
+  </section>
+
+  <section id="scrMore" class="panel glass scr hidden" data-cover aria-label="Otros juegos">
+    <header class="ph"><button class="back" id="moreBack" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Otros juegos <span class="beta">Beta</span></h2></header>
+    <div class="pb" id="moreBody"></div>
   </section>
 
   <section id="scrHow" class="panel glass scr hidden" data-cover aria-label="Cómo jugar">
@@ -485,11 +492,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 </div>
 </div>
 <script src="three.min.js"></script>
-<script src="vox.js"></script>
-<script src="world.js"></script>
-<script src="game.js"></script>
+<script src="vox.js?v=4"></script>
+<script src="world.js?v=4"></script>
+<script src="game.js?v=4"></script>
 <script src="peerjs.min.js"></script>
-<script src="net.js"></script>
-<script src="ui.js"></script>
+<script src="net.js?v=4"></script>
+<script src="ui.js?v=4"></script>
+<script src="otros.js?v=4"></script>
+<script src="otros-horda.js?v=4"></script>
+<script src="otros-paint.js?v=4"></script>
+<script src="otros-duelo.js?v=4"></script>
 </body>
 </html>
