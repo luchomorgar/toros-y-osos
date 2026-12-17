@@ -223,7 +223,8 @@
     let fire = h.fire || h.buf > 0 || h.owe > 0, a = Math.atan2(h.ax, h.az);
     if (fire && w.assist) { const t = A.nearest(h, w.rng, { los: 1, things: w.things }); if (t && Math.abs(wrap(Math.atan2(t.x - h.x, t.z - h.z) - a)) < w.assist) a = Math.atan2(t.x - h.x, t.z - h.z); }
     if (fire && w.aim) a = w.aim(h, a);
-    if (!fire && w.auto && !h.remote) { const t = A.nearest(h, w.rng, { los: 1, things: w.things }); if (t) { fire = true; a = Math.atan2(t.x - h.x, t.z - h.z); } }
+    // Automatic fire also for the partner's hero on the phone that runs the game (their own phone only draws those shots).
+    if (!fire && w.auto) { const t = A.nearest(h, w.rng, { los: 1, things: w.things }); if (t) { fire = true; a = Math.atan2(t.x - h.x, t.z - h.z); } }
     h.shooting = fire;
     if (!fire) return;
     h.aimT = .35; h.ta = a;
@@ -366,7 +367,7 @@
     if (d.a === 'start') {
       if (A.on && A.net === 'host' && !A.over && !d.re && Net.role === 'host') return;              // both pressed at once: the room's owner wins
       if (G.S.mode !== 'menu' && G.S.mode !== 'arcade') { sendArc({ a: 'busy' }); return; }
-      if (d.av !== A.AV) { G.ui.kit.go('more', true); A.note('Tu pareja tiene otra versión del juego. Recarguen la página los dos.'); sendArc({ a: 'busy', v: 1 }); return; }
+      if (d.av !== A.AV) { if (A.on) A.stop(); else kit.go(Net.role ? 'setup' : 'more', true); A.note('Tu pareja tiene otra versión del juego. Recarguen la página los dos.'); sendArc({ a: 'busy', v: 1 }); return; }
       A.start(d.g, Object.assign({}, d.o, { net: 'guest', me: kit.other(d.hh) }));
     }
     else if (!A.on) { const now = performance.now(); if (d.a === 's' && now - askT > 2500 && (G.S.mode === 'menu')) { askT = now; sendArc({ a: 'ask' }); } else if (d.a === 'i' && now - askT > 1000) { askT = now; sendArc({ a: 'quit' }); } }   // the other phone is still in a game this one left
@@ -380,9 +381,9 @@
   });
   Net.on('lost', () => { if (A.on && A.net) { lostAt = performance.now(); A.toast('Se cortó la conexión. Reconectando…', 'bad'); } });
   Net.on('left', () => { if (A.on && A.net) { A.stop(); A.note('Se cerró la sala'); } });
-  // A note on the menu, for when the game is already put away.
-  A.note = t => { const n = $('#moreNote'); if (n) { n.textContent = t; n.classList.remove('hidden'); } };
-  A.AV = 5;
+  // A note on the menu, for when the game is already put away: on the Otros juegos screen, or in the online room.
+  A.note = t => { const n = $('#moreNote'); if (n && !$('#scrMore').classList.contains('hidden')) { n.textContent = t; n.classList.remove('hidden'); } else if (kit.note) kit.note(t); };
+  A.AV = 6;
   // What a player asks for: the phone that runs the game does it.
   A.cmd = function (c, d) { if (A.net === 'guest') sendArc({ a: 'c', c, d: d || {} }); else if (gm.cmd && A.my) gm.cmd(A.my, c, d || {}); };
   A.host = () => A.net !== 'guest';
@@ -398,6 +399,7 @@
     for (const p of game.opts || []) if (!p.list.some(x => x.k === o[p.k])) o[p.k] = p.def;
     if ((game.prep && game.prep(o)) || G.map.key !== mk) G.loadMap(mk);   // prep: true when the field must be laid again (other colours)
     G.toArcade();
+    if (kit.note) kit.note('');
     gm = A.game = game; A.key = key; A.o = o; A.net = o.net || null; A.shared = { mode: o.mode, diff: o.diff, map: o.map }; for (const p of game.opts || []) A.shared[p.k] = o[p.k];
     A.on = true; A.t = 0; A.nid = 10; A.paused = false; A.over = false; A.wait = 3.2; A.dirty = true; A.my = null; A.hold = false;
     evq = []; snapAcc = 0; tick = 0; lastRx = performance.now(); lostAt = 0; lastInfo = lastSide = ''; A.tip('');
@@ -415,7 +417,7 @@
     const game = A.games[key], m = game.modes.find(x => x.k === mode) || game.modes[0], o = { mode: m.k, diff: diff || A.rec('opt').diff || 'normal', me: kit.hero() };
     for (const p of game.opts || []) o[p.k] = (keep && keep[p.k]) || A.rec('opt')[p.k + '_' + key] || p.def;   // the game's own choices (the size of the teams)
     if (game.maps) { map = map || A.rec('opt')['map_' + key] || game.maps[0].k; if (map === 'rnd') { const L = game.maps.filter(x => x.k !== A.lastMap); o.rnd = 1; map = L[(Math.random() * L.length) | 0].k; } o.map = A.lastMap = map; }
-    if (m.net) { if (!Net.connected) return; o.net = 'host'; const sh = { mode: o.mode, diff: o.diff, map: o.map }; for (const p of game.opts || []) sh[p.k] = o[p.k]; sendArc({ a: 'start', g: key, o: sh, hh: o.me, av: A.AV }); }
+    if (m.net) { if (!Net.connected) return; o.net = 'host'; if (Net.role === 'host') A.setRoom(key, m.k); const sh = { mode: o.mode, diff: o.diff, map: o.map }; for (const p of game.opts || []) sh[p.k] = o[p.k]; sendArc({ a: 'start', g: key, o: sh, hh: o.me, av: A.AV }); }
     A.start(key, o);
   };
   function clear() {
@@ -428,13 +430,14 @@
   }
   // Put the game away without a word (the main game is about to take the screen).
   A.drop = function () { if (!A.on) return; clear(); A.net = null; if (G.map.arena) G.loadMap(kit.mapKey()); };
-  // Leave for the menu.
+  // Leave for the menu: a game for two goes back to the online room (if the two are still in it), the rest to Otros juegos.
   A.stop = function (tell) {
-    if (!A.on) return; if (tell && A.net) sendArc({ a: 'quit' });
+    if (!A.on) return; const two = !!A.net; if (tell && A.net) sendArc({ a: 'quit' });
     clear(); A.net = null;
     G.loadMap(kit.mapKey()); G.toMenu();
     const c = G.cam; c.yaw = -0.32; c.zoom = 1; c.pitch = .84; c.ty = 0; c.tx = G.W / 2; G.fitCamera(); c.tz = c.homeZ;
-    $('#menu').classList.remove('hidden'); kit.go('more', true);
+    $('#menu').classList.remove('hidden');
+    if (two && Net.role && kit.backToRoom) kit.backToRoom(); else kit.go('more', true);
   };
   function showPause(on) {
     if (A.over) return; A.paused = on;
@@ -541,9 +544,51 @@
       const g = A.games[k], r = g.record ? g.record() : '';
       h += `<div class="gcard" style="--gc:${g.col}"><h3>${g.name} <span class="beta">Beta</span></h3><p>${g.tag}</p>${r ? '<p class="grec">' + r + '</p>' : ''}${g.maps ? '<div class="gmaps"><span>Campo</span>' + g.maps.concat([{ k: 'rnd', name: 'Sorpresa' }]).map(m => `<button data-f="${k}" data-k="${m.k}"${(opt['map_' + k] || g.maps[0].k) === m.k ? ' class="on"' : ''}>${m.name}</button>`).join('') + '</div>' : ''}${(g.opts || []).map(p => '<div class="gmaps"><span>' + p.name + '</span>' + p.list.map(m => `<button data-p="${k}" data-q="${p.k}" data-k="${m.k}"${(opt[p.k + '_' + k] || p.def) === m.k ? ' class="on"' : ''}>${m.name}</button>`).join('') + '</div>').join('')}<div class="gbtns">` + g.modes.map(m => `<button class="btn${m.net ? ' blue' : ''}${m.net && !on ? ' off' : ''}" data-g="${k}" data-m="${m.k}">${m.name}<small>${m.net ? (on ? 'con ' + esc(kit.pName()) : 'entren a su sala') : m.sub || ''}</small></button>`).join('') + `</div><details><summary>Cómo se juega</summary><ul>${g.how().map(x => '<li>' + x + '</li>').join('')}</ul></details></div>`;
     }
-    h += '<p class="note">Para jugar los dos, cada quien en su celular, entren primero a su sala en <b>Jugar en línea</b> y vuelvan aquí. Si a alguno se le apaga la pantalla, la partida espera a que vuelva.</p>';
+    h += '<p class="note">Para jugar los dos, cada quien en su celular, entren a su sala en <b>Jugar en línea</b>: ahí eligen este juego o cualquier otro. Si a alguno se le apaga la pantalla, la partida espera a que vuelva.</p>';
     body.innerHTML = h;
   };
+
+  /* ---------- the online room (ui.js draws it): which game the two play next ---------- */
+  // The room's owner picks the tower defense ('td') or one of these games, with its choices; the partner's room shows them.
+  const netModes = g => g.modes.filter(m => m.net), DIFFS = [{ k: 'easy', name: 'Fácil' }, { k: 'normal', name: 'Normal' }, { k: 'hard', name: 'Difícil' }];
+  A.short = { horda: 'Los dos contra la horda', paint: 'Captura la bandera', duelo: 'Castillo contra castillo' };
+  A.roomGame = () => { const k = A.rec('opt').room; return A.games[k] ? k : 'td'; };
+  A.setRoom = (k, mode) => { const o = A.rec('opt'); o.room = A.games[k] ? k : 'td'; if (mode) o['mode_' + k] = mode; A.saveRec(); };
+  // This phone now owns the room: it keeps what the partner had chosen there (sh = their A.roomShared()).
+  A.adopt = (k, sh) => {
+    const o = A.rec('opt'), g = A.games[k]; o.room = g ? k : 'td';
+    if (g && sh) { if (sh.mode) o['mode_' + k] = sh.mode; if (sh.map) o['map_' + k] = sh.map; for (const p of g.opts || []) if (sh[p.k] !== undefined) o[p.k + '_' + k] = sh[p.k]; if (sh.diff) o.diff = sh.diff; }
+    A.saveRec();
+  };
+  const roomMode = k => { const L = netModes(A.games[k]), m = A.rec('opt')['mode_' + k]; return (L.find(x => x.k === m) || L[0]).k; };
+  // Whether the machine plays in that game (then its level can be chosen).
+  const bots = (k, o) => k === 'paint' && !(o.mode === 'vs' && String(o.size) === '1');
+  // The owner's choices, as the partner's room shows them.
+  A.roomShared = () => {
+    const k = A.roomGame(); if (k === 'td') return null; const g = A.games[k], opt = A.rec('opt'), o = { mode: roomMode(k), diff: opt.diff || 'normal' };
+    if (g.maps) o.map = opt['map_' + k] || g.maps[0].k; for (const p of g.opts || []) o[p.k] = opt[p.k + '_' + k] || p.def; return o;
+  };
+  A.roomLaunch = () => { const k = A.roomGame(); if (k === 'td' || !Net.connected) return false; A.launch(k, roomMode(k)); return true; };
+  // The chosen game's card in the room. ro: the partner's room (sh = the owner's choices), where nothing can be changed.
+  A.drawRoom = function (box, k, ro, sh) {
+    const g = A.games[k]; if (!g) { box.innerHTML = ''; return; }
+    const o = ro ? Object.assign({ mode: netModes(g)[0].k, diff: 'normal' }, sh || {}) : A.roomShared(), L = netModes(g), dis = ro ? ' disabled' : '';
+    const row = (name, list, attr, cur) => '<div class="gmaps"><span>' + name + '</span>' + list.map(m => `<button ${attr(m)}${String(m.k) === String(cur) ? ' class="on"' : ''}${dis}>${m.name}</button>`).join('') + '</div>';
+    let h = `<div class="gcard" style="--gc:${g.col}"><h3>${g.name} <span class="beta">Beta</span></h3><p>${g.tag}</p>`;
+    const r = g.record ? g.record() : ''; if (r) h += '<p class="grec">' + r + '</p>';
+    h += L.length > 1 ? row('Modo', L, m => `data-rm="${m.k}"`, o.mode) : `<p class="gnote">${L[0].name}</p>`;
+    if (g.maps) h += row('Campo', g.maps.concat([{ k: 'rnd', name: 'Sorpresa' }]), m => `data-rf="${m.k}"`, o.map);
+    for (const p of g.opts || []) h += row(p.name, p.list, m => `data-rq="${p.k}" data-rk="${m.k}"`, o[p.k]);
+    if (bots(k, o)) h += row('La máquina juega', DIFFS, m => `data-rd="${m.k}"`, o.diff);
+    h += `<details><summary>Cómo se juega</summary><ul>${g.how().map(x => '<li>' + x + '</li>').join('')}</ul></details></div>`;
+    box.innerHTML = h;
+  };
+  document.addEventListener('click', e => {
+    const box = $('#arcRoom'); if (!box || !box.contains(e.target)) return;
+    const b = e.target.closest('button'); if (!b || b.disabled) return; const k = A.roomGame(), opt = A.rec('opt');
+    if (b.dataset.rm) opt['mode_' + k] = b.dataset.rm; else if (b.dataset.rf) opt['map_' + k] = b.dataset.rf; else if (b.dataset.rq) opt[b.dataset.rq + '_' + k] = b.dataset.rk; else if (b.dataset.rd) opt.diff = b.dataset.rd; else return;
+    A.saveRec(); G.sfx('click'); if (kit.roomChanged) kit.roomChanged();
+  });
   document.addEventListener('click', e => {
     const body = $('#moreBody'); if (!body || !body.contains(e.target)) return;
     const b = e.target.closest('button'); if (!b) return;
@@ -551,7 +596,7 @@
     else if (b.dataset.d) { A.rec('opt').diff = b.dataset.d; A.saveRec(); G.sfx('click'); A.drawMenu(); }
     else if (b.dataset.f) { A.rec('opt')['map_' + b.dataset.f] = b.dataset.k; A.saveRec(); G.sfx('click'); A.drawMenu(); }
     else if (b.dataset.p) { A.rec('opt')[b.dataset.q + '_' + b.dataset.p] = b.dataset.k; A.saveRec(); G.sfx('click'); A.drawMenu(); }
-    else if (b.dataset.g) { const g = A.games[b.dataset.g], m = g.modes.find(x => x.k === b.dataset.m); if (m.net && !(Net.connected && Net.role)) { kit.toRoom(); return; } A.launch(b.dataset.g, m.k); }
+    else if (b.dataset.g) { const g = A.games[b.dataset.g], m = g.modes.find(x => x.k === b.dataset.m); if (m.net && !(Net.connected && Net.role)) { if (Net.role !== 'guest') A.setRoom(b.dataset.g, m.k); kit.toRoom(); return; } A.launch(b.dataset.g, m.k); }
   });
   for (const ev of ['room', 'joined', 'lost', 'left']) Net.on(ev, () => { if (!$('#scrMore').classList.contains('hidden')) A.drawMenu(); });
   A.reg = function (key, game) { game.key = key; A.games[key] = game; A.order.push(key); };

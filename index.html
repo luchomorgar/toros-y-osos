@@ -20,7 +20,7 @@
 <meta property="og:image" content="https://luchomorgar.github.io/toros-y-osos/icons/icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="otros.css?v=9">
+<link rel="stylesheet" href="otros.css?v=10">
 <style>
 :root{ /* One bright world: sky behind, navy glass panels, gold accent. The HUD hugs the edges and the island owns the middle. */
   --sky1:#62bbff; --sky2:#d9f1ff; --panel:rgba(19,27,58,.88); --panel2:rgba(255,255,255,.1); --ink:#fff; --mute:#b9c5ea;
@@ -49,10 +49,31 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #splash .ld{width:170px;height:10px;border-radius:9px;background:rgba(19,27,58,.28);margin:28px auto 0;overflow:hidden}
 #splash .ld i{display:block;height:100%;width:42%;background:var(--gold);border-radius:9px;animation:ld 1.1s ease-in-out infinite}
 @keyframes ld{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+#splash .ldErr{max-width:min(560px,88vw);margin:24px auto 0;padding:14px 18px;border-radius:14px;background:#fff;color:#1d2647;font-size:17px;line-height:1.4;text-align:left;box-shadow:0 6px 20px rgba(8,12,30,.25)}
+#splash .ldErr b{display:block;font-size:19px;margin-bottom:4px}
 </style>
 </head>
 <body>
 <div id="splash"><div><h1>Toros <span>y Osos</span></h1><div class="ld"><i></i></div></div></div>
+<script>
+// If the game can't start, say why on the loading screen instead of loading forever.
+// The usual cause: the browser can't draw in 3D (WebGL off, or blocked after the graphics card hiccuped).
+(function () {
+  var said = false;
+  window.addEventListener('error', function (e) {
+    var sp = document.getElementById('splash');
+    if (said || !sp || sp.classList.contains('out')) return;
+    said = true;
+    var gl = /webgl/i.test(String(e.message || '') + String(e.error && e.error.stack || ''));
+    var p = document.createElement('p'); p.className = 'ldErr';
+    p.innerHTML = gl
+      ? '<b>Este navegador no puede mostrar el juego en 3D.</b>Cierra Chrome por completo y vuelve a abrirlo. Si sigue igual, en Chrome abre <i>Configuración</i> → <i>Sistema</i>, activa <i>Usar aceleración de gráficos cuando esté disponible</i> y presiona <i>Reiniciar</i>.'
+      : '<b>El juego no pudo arrancar.</b>Recarga la página (en la computadora, Ctrl + Shift + R). Si sigue igual, actualiza el navegador.';
+    var ld = sp.querySelector('.ld'); if (ld) ld.style.display = 'none';
+    sp.firstElementChild.appendChild(p);
+  });
+})();
+</script>
 <div id="app">
 <canvas id="c" aria-label="Toros y Osos, juego de defensa de torres"></canvas>
 
@@ -407,19 +428,20 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
           <small id="lblHost">Tu sala</small>
           <div class="code"><b id="roomCode">····</b><button id="btnCopy" class="btn alt sm">Copiar</button></div>
           <button id="btnShare" class="btn blue hidden">Compartir enlace</button>
-          <p id="onStatus"></p><button class="lnk" id="btnMoreRoom">Otros juegos (Beta)</button><button class="lnk" id="btnLeave">Salir de la sala</button>
+          <p id="onStatus"></p><p id="onNote" class="onnote hidden"></p><button class="lnk" id="btnLeave">Salir de la sala</button>
         </div>
         <p id="onErr" class="err hidden"></p>
       </div>
       <div id="setupMain">
-        <h3 class="lbl">Mapa</h3>
-        <div id="maps" class="maps" role="group" aria-label="Mapa"></div>
-        <p id="mapDesc" class="note"></p>
+        <div id="gameSel" class="hidden"><h3 class="lbl">¿A qué juegan?</h3><div id="games" class="games" role="group" aria-label="Juego"></div><div id="arcRoom"></div></div>
+        <h3 class="lbl td">Mapa</h3>
+        <div id="maps" class="maps td" role="group" aria-label="Mapa"></div>
+        <p id="mapDesc" class="note td"></p>
         <h3 class="lbl" id="lblHero">Tu héroe</h3>
         <div id="pick" class="pick"></div>
-        <h3 class="lbl">Dificultad</h3>
-        <div id="diff" class="diff" role="group" aria-label="Dificultad"></div>
-        <details class="rules"><summary>Reglas de la partida</summary><div id="rules"></div></details>
+        <h3 class="lbl td">Dificultad</h3>
+        <div id="diff" class="diff td" role="group" aria-label="Dificultad"></div>
+        <details class="rules td"><summary>Reglas de la partida</summary><div id="rules"></div></details>
       </div>
     </div>
     <footer class="pf" id="setupFoot"><button class="btn big" id="btnPlay">¡Jugar!</button></footer>
@@ -492,15 +514,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 </div>
 </div>
 <script src="three.min.js"></script>
-<script src="vox.js?v=9"></script>
-<script src="world.js?v=9"></script>
-<script src="game.js?v=9"></script>
+<script src="vox.js?v=10"></script>
+<script src="world.js?v=10"></script>
+<script src="game.js?v=10"></script>
 <script src="peerjs.min.js"></script>
-<script src="net.js?v=9"></script>
-<script src="ui.js?v=9"></script>
-<script src="otros.js?v=9"></script>
-<script src="otros-horda.js?v=9"></script>
-<script src="otros-paint.js?v=9"></script>
-<script src="otros-duelo.js?v=9"></script>
+<script src="net.js?v=10"></script>
+<script src="ui.js?v=10"></script>
+<script src="otros.js?v=10"></script>
+<script src="otros-horda.js?v=10"></script>
+<script src="otros-paint.js?v=10"></script>
+<script src="otros-duelo.js?v=10"></script>
 </body>
 </html>

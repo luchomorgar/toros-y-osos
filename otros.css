@@ -128,3 +128,21 @@
 .ap.boss{border-color:#ff5a4a;background:#5a1a1a}
 .cards3 button i{font-style:normal;font-size:12px;color:var(--gold)}
 #arcSheet .pnote{margin:8px 0 0;color:var(--mute);font-size:13px;line-height:1.3;font-weight:700}
+/* The online room: which game the two play (the room's owner chooses, the partner sees it) */
+#setupMain.arcsel .td{display:none}
+.games{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gpick{position:relative;min-height:78px;border-radius:16px;text-align:left;padding:9px 62px 9px 12px;background:linear-gradient(165deg,var(--g1),var(--g2));border:3px solid rgba(255,255,255,.12);box-shadow:0 4px 0 rgba(8,12,30,.45);color:#fff;overflow:hidden;transition:transform .08s}
+.gpick:active{transform:scale(.97)}
+.gpick b{display:block;font-size:17px;line-height:1.08}
+.gpick small{display:block;font-size:12.5px;color:#e6ecff;font-weight:700;line-height:1.2;margin-top:3px}
+.gpick img{position:absolute;right:-4px;bottom:-4px;width:62px;height:62px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+.gpick .beta{position:absolute;top:6px;right:6px;font-size:10px;padding:1px 7px}
+.gpick.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,200,61,.35),0 4px 0 rgba(8,12,30,.45)}
+.gpick:disabled{opacity:.42}.gpick.on:disabled{opacity:1}
+#arcRoom .gcard{margin-top:12px}
+#arcRoom .gmaps button:disabled{opacity:.42}#arcRoom .gmaps button.on:disabled{opacity:1}
+#arcRoom .gnote{margin:8px 0 0;color:var(--gold);font-weight:800;font-size:13.5px}
+.onnote{margin:4px 0 0;color:#ffd27a;font-weight:800;font-size:14.5px;line-height:1.3}
+#onRoom .lnk{display:block}
+@media (max-height:520px){.gpick{min-height:64px;padding:7px 54px 7px 10px}.gpick b{font-size:15.5px}.gpick small{font-size:11.5px}.gpick img{width:50px;height:50px}}
+@media (max-width:380px){.gpick{padding-right:46px}.gpick img{width:44px;height:44px}.gpick small{font-size:11.5px}}

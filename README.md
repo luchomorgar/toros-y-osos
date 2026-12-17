@@ -15,7 +15,7 @@ En la playa los héroes se ponen solos el traje de baño. En **Personajes → Pl
 ## Jugar en línea
 1. Uno abre el juego y elige **Jugar en línea → Crear sala**.
 2. Le manda al otro el código de 4 letras, o el enlace con **Compartir enlace** (al abrirlo entra directo a la sala).
-3. Quien creó la sala elige mapa, dificultad y reglas, y presiona **Jugar**.
+3. Quien creó la sala elige **a qué juegan** (Toros y Osos o uno de los Otros juegos), con su mapa, dificultad y reglas, y presiona **Jugar**.
 
 Después de su primera partida en línea aparece **Entrar a nuestra sala**: una sala que siempre es la misma para los dos, sin pasarse códigos.
 
@@ -38,7 +38,7 @@ Abajo del menú hay un botón **Otros juegos** con tres juegos nuevos, todavía 
 - **Paintball**: captura la bandera por equipos en cuatro campos gigantes en forma de U, para que las banderas no queden frente a frente: El Campo (un lago con su isla, granero y molino), Wall Street (el puerto, la Bolsa y el toro), El Corporativo (una oficina alrededor de un atrio) y El Olimpo (el templo de Zeus sobre un barranco). Se llega dando la vuelta o por el atajo del centro, que no tiene dónde cubrirse. Eliges cuántos juegan por lado (1, 2 o 3); los que faltan son pintores que mueve la máquina, y tu compañero defiende cuando tú atacas. Tres pintadas y sales unos segundos; correr sobre tu color es más rápido. Con el pulgar derecho, un toque dispara solo hacia el que tengas a la vista, arrastrar y soltar da un tiro preciso y empujar hasta el borde dispara sin parar. Unas flechas en la orilla de la pantalla y un mapita dicen dónde están las banderas. Contra la máquina, uno contra el otro, o los dos juntos contra la máquina.
 - **Duelo de castillos**: cada quien defiende su castillo con torres y manda tropas por dos caminos para tirar el del otro. Un mapita en la esquina muestra los dos caminos completos y avisa cuando atacan tu castillo. El héroe sube de nivel con lo que derrota y su habilidad también ayuda a sus tropas. Cada tanto aparece un cofre con oro o un gigante gratis. A dos rondas ganadas, con una carta de mejora entre rondas. Contra la máquina o uno contra uno.
 
-Para jugar los dos, cada quien en su celular: entren primero a su sala en **Jugar en línea** y desde ahí abran **Otros juegos**. Estos juegos corren en el celular de quien los empieza; si a alguno se le apaga la pantalla, la partida espera a que vuelva.
+Para jugar los dos, cada quien en su celular: entren a su sala en **Jugar en línea**. Arriba dice **¿A qué juegan?**: quien manda en la sala elige uno de los cuatro juegos, su modo y su campo, y presiona **Jugar**; el otro celular ve lo mismo. Al salir de la partida, los dos vuelven a la sala. Estos juegos corren en el celular de quien los empieza; si a alguno se le apaga la pantalla, la partida espera a que vuelva, y si alguien recarga la página, al entrar otra vez a la sala vuelve a la partida.
 
 ## Servidor de salas propio (opcional)
 `server/` es un Worker de Cloudflare con Durable Objects (plan gratuito).

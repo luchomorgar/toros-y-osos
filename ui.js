@@ -277,6 +277,10 @@
     $('#mSolo').classList.toggle('on', !coop); $('#mCoop').classList.toggle('on', coop && !online); $('#mOnline').classList.toggle('on', online);
     $('#setupT').textContent = online ? 'Partida en línea' : 'Nueva partida';
     $('#setupMain').classList.toggle('hidden', online && !Net.role);
+    // In the online room the two can play any game: the tower defense or one of Otros juegos.
+    const gsel = roomGame(), arc = gsel !== 'td';
+    $('#gameSel').classList.toggle('hidden', !inRoomUI()); $('#setupMain').classList.toggle('arcsel', arc);
+    if (inRoomUI()) drawGames(gsel);
     const mp = $('#maps'); mp.innerHTML = '';
     for (const k of mapList()) {
       const m = G.MAPS[k], b = document.createElement('button'), best = Math.max(...Object.keys(G.DIFF).map(d => G.bestFor(k, coop, d))), boss = (m.swap && m.swap.K) || 'K';
@@ -290,7 +294,7 @@
     for (const [i, k] of [[0, 'lucho'], [1, 'yorka']]) {
       const d = HERO[k], wrap = document.createElement('div'), b = document.createElement('button'), lk = document.createElement('button'), mine = !online || !Net.connected || heroPick === k;
       b.className = 'hpick' + ((!coop || online) && heroPick === k ? ' on' : ''); b.style.setProperty('--hc', HCOL[i]);
-      b.innerHTML = `<img alt="" src="${hth(k)}"><span><b>${d.name}</b><small>${online && Net.connected ? (heroPick === k ? '<em>Tú</em> · ' : 'Tu pareja · ') : ''}${d.role}: ${k === 'lucho' ? 'monedas y golpes' : 'hielo y apoyo'}${coop ? '<br>construye en el ' + G.MAPS[mapKey].halfNames[i] : ''}</small></span>`;
+      b.innerHTML = `<img alt="" src="${hth(k)}"><span><b>${d.name}</b><small>${online && Net.connected ? (heroPick === k ? '<em>Tú</em> · ' : 'Tu pareja · ') : ''}${d.role}: ${k === 'lucho' ? 'monedas y golpes' : 'hielo y apoyo'}${coop && !arc ? '<br>construye en el ' + G.MAPS[mapKey].halfNames[i] : ''}</small></span>`;
       b.onclick = () => { if ((coop && !online) || ro()) return; heroPick = k; G.sfx('click'); applyLooks(); if (G.S.mode === 'menu') G.toMenu(); saveMenu(); drawMenu(); };
       lk.className = 'lk'; lk.innerHTML = mine ? 'Cambiar look ›' : '&nbsp;'; lk.disabled = !mine; lk.onclick = () => { if (!mine) return; lkWho = k; lkFrom = 'setup'; go('looks'); };
       wrap.append(b, lk); pk.appendChild(wrap);
@@ -301,6 +305,19 @@
     for (const [key, label, opts] of RULES) { const row = document.createElement('div'); row.className = 'rrow'; row.innerHTML = `<span>${label}</span>`; for (const [v, t] of opts) { const b = document.createElement('button'); b.textContent = t; b.className = rules[key] === v ? 'on' : ''; b.disabled = ro() && rules[key] !== v; b.onclick = () => { if (ro()) return; rules[key] = v; G.sfx('click'); saveMenu(); drawMenu(); }; row.appendChild(b); } rl.appendChild(row); }
     drawOnline();
   }
+  // The online room: which game the two play. The owner chooses; the partner sees the owner's choice (it comes in the lobby message).
+  const inRoomUI = () => online && !!Net.role && !!G.arc;
+  const roomGame = () => !inRoomUI() ? 'td' : !ro() ? G.arc.roomGame() : lobby.game && G.arc.games[lobby.game] ? lobby.game : 'td';
+  const GCOL = { td: ['#3f9b4f', '#1b4a35'], horda: ['#cf5f2c', '#52210f'], paint: ['#3a6fd8', '#1b2862'], duelo: ['#b8862a', '#4a330b'] };
+  function drawGames(cur) {
+    const A = G.arc, img = { td: TH.t_archer_3, horda: TH.e_o, paint: hth(heroPick), duelo: TH.e_T };
+    const L = [['td', 'Toros y Osos', 'Defensa de torres']].concat(A.order.map(k => [k, A.games[k].name, A.short[k] || '']));
+    $('#games').innerHTML = L.map(([k, name, sub]) => { const c = GCOL[k] || ['#4a5a9a', '#232c55']; return `<button class="gpick${k === cur ? ' on' : ''}" data-game="${k}" style="--g1:${c[0]};--g2:${c[1]}" aria-pressed="${k === cur}"${ro() && k !== cur ? ' disabled' : ''}>${k !== 'td' ? '<span class="beta">Beta</span>' : ''}<b>${name}</b><small>${sub}</small>${img[k] ? `<img alt="" src="${img[k]}">` : ''}</button>`; }).join('');
+    if (cur !== 'td') A.drawRoom($('#arcRoom'), cur, ro(), lobby.ag); else $('#arcRoom').innerHTML = '';
+  }
+  $('#games').onclick = e => { const b = e.target.closest('[data-game]'); if (!b || b.disabled || ro()) return; const k = b.dataset.game; if (k === G.arc.roomGame()) return; G.arc.setRoom(k); G.sfx('click'); drawMenu(); };
+  // The partner's phone has another version of Otros juegos (it can still play the tower defense).
+  const arcOld = () => Net.connected && peer.av !== undefined && peer.av !== G.arc.AV;
   $('#mSolo').onclick = () => { if (Net.role) Net.leave(); coop = false; online = false; G.sfx('click'); applyLooks(); G.toMenu(); drawMenu(); };
   $('#mCoop').onclick = () => { if (Net.role) Net.leave(); coop = true; online = false; G.sfx('click'); applyLooks(); G.toMenu(); drawMenu(); };
   $('#mOnline').onclick = () => { coop = true; online = true; lobby.err = ''; G.sfx('click'); drawMenu(); };
@@ -311,20 +328,24 @@
     $('#onStart').classList.toggle('hidden', inRoom); $('#onRoom').classList.toggle('hidden', !inRoom);
     $('#onErr').textContent = lobby.err; $('#onErr').classList.toggle('hidden', !lobby.err);
     $('#roomCode').textContent = Net.code || '····';
-    const pn = HERO[other(heroPick)].name;
-    $('#onStatus').textContent = !inRoom ? '' : host ? (Net.connected ? '¡' + pn + ' está en la sala! Elige el mapa y presiona Jugar.' : !Net.code ? 'Creando la sala…' : Net.wasUp ? pn + ' se desconectó. En cuanto vuelva, siguen.' : 'Esperando a que tu pareja entre…')
-      : (Net.connected ? 'Conectados. ' + pn + ' elige el mapa y empieza la partida.' : Net.wasUp ? 'Reconectando con la sala ' + Net.code + '…' : Net.ready() ? 'Estás en la sala. Esperando a tu pareja…' : 'Entrando a la sala ' + (Net.code || '') + '…');
+    const pn = HERO[other(heroPick)].name, gk = roomGame(), gm = gk !== 'td' && G.arc.games[gk];
+    $('#onStatus').textContent = !inRoom ? '' : host ? (Net.connected ? '¡' + pn + ' está en la sala! Elige a qué juegan y presiona Jugar.' : !Net.code ? 'Creando la sala…' : Net.wasUp ? pn + ' se desconectó. En cuanto vuelva, siguen.' : 'Esperando a que tu pareja entre…')
+      : (Net.connected ? 'Conectados. ' + pn + ' elige el juego y empieza la partida.' : Net.wasUp ? 'Reconectando con la sala ' + Net.code + '…' : Net.ready() ? 'Estás en la sala. Esperando a tu pareja…' : 'Entrando a la sala ' + (Net.code || '') + '…');
+    const nt = inRoom && gm && arcOld() ? 'Tu pareja tiene otra versión del juego. Para jugar ' + gm.name + ', recarguen la página los dos.' : inRoom ? lobby.msg : '';
+    $('#onNote').textContent = nt; $('#onNote').classList.toggle('hidden', !nt);
     $('#lblHost').textContent = Net.ours ? 'Su sala de siempre:' : host ? 'Tu sala. Pásale este código o el enlace a tu pareja:' : 'Estás en la sala:';
     if (Net.ours && !Net.connected) $('#onStatus').textContent = Net.wasUp ? pn + ' salió de la sala. En cuanto vuelva, siguen.' : 'Esperando a ' + pn + ': que entre a «Nuestra sala» desde su celular.';
     $('#btnShare').classList.toggle('hidden', !host || !Net.code || Net.ours);
     const ours = !!parejaCode(); $('#ours').classList.toggle('hidden', !ours); $('#hostHint').classList.toggle('hidden', ours);
     drawSaved();
     $('#setupFoot').classList.toggle('hidden', online && (!inRoom || !host));
-    play.disabled = online && !(host && Net.connected);
-    play.textContent = online ? (host && Net.connected ? '¡Jugar con ' + HERO[other(heroPick)].name + '!' : 'Esperando a tu pareja…') : '¡Jugar!';
+    play.disabled = online && !(host && Net.connected && !(gm && arcOld()));
+    if (!online) play.textContent = '¡Jugar!';
+    else if (!(host && Net.connected)) play.textContent = 'Esperando a tu pareja…';
+    else { const o = gm && G.arc.roomShared(), md = o && gm.modes.find(m => m.k === o.mode); play.innerHTML = '¡Jugar con ' + pn + '!' + (gm ? '<small>' + gm.name + (md ? ' · ' + md.name.toLowerCase() : '') + '</small>' : ''); }
     if (online && host && Net.connected) sendLobby();
   }
-  const lobbyMsg = () => ({ t: 'lobby', v: PROTO, map: mapKey, diff, rules, hostHero: heroPick, outfits: G.outfits, looks: MY });
+  const lobbyMsg = () => ({ t: 'lobby', v: PROTO, map: mapKey, diff, rules, hostHero: heroPick, outfits: G.outfits, looks: MY, game: G.arc ? G.arc.roomGame() : 'td', ag: G.arc ? G.arc.roomShared() : null });
   let lobbyT = 0; function sendLobby() { clearTimeout(lobbyT); lobbyT = setTimeout(() => Net.send(lobbyMsg()), 60); }
   const flash = (b, t) => { const o = b.dataset.t || (b.dataset.t = b.textContent); b.textContent = t; setTimeout(() => { b.textContent = o; }, 1500); };
   $('#btnHost').onclick = () => { audioInit(); if (SET.fs && touchy) goFull(); lobby.err = ''; Net.host(); drawMenu(); };
@@ -340,17 +361,20 @@
     try { if (navigator.share) { await navigator.share({ title: 'Toros y Osos', text: '¡Juguemos Toros y Osos! Mi sala es ' + c, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(url); flash($('#btnShare'), '¡Enlace copiado!'); } catch (e) { }
   };
-  Net.on('room', () => drawMenu());
-  Net.on('joining', () => drawMenu());
+  // The partner's room became this phone's (their page reloaded, or they were gone too long): it keeps the game they had picked.
+  Net.on('room', () => { if (Net.role === 'host' && lobby.game && G.arc) { G.arc.adopt(lobby.game, lobby.ag); lobby.game = ''; lobby.ag = null; } drawMenu(); });
+  // A new room: until its owner says otherwise, it shows the tower defense.
+  const freshRoom = () => { lobby.game = ''; lobby.ag = null; lobby.msg = ''; peer.av = undefined; };
+  Net.on('joining', () => { freshRoom(); drawMenu(); });
   Net.on('error', msg => { lobby.err = msg; if (G.S.mode !== 'menu') toMenu(false); online = true; coop = true; go('setup', true); });
-  Net.on('left', () => { peer.looks = null; applyLooks(); if (G.S.mode === 'menu') G.toMenu(); drawMenu(); });
+  Net.on('left', () => { peer.looks = null; freshRoom(); applyLooks(); if (G.S.mode === 'menu') G.toMenu(); drawMenu(); });
   // What this phone tells the other one each time they (re)connect; the game's own part is added by net.js.
-  Net.helloExtra = () => ({ hero: heroPick, outfit: G.outfits, looks: MY, pareja: parejaCode() || undefined, lg: G.logSig(), sv: G.S.mode === 'menu' ? G.onlineSaved() || undefined : undefined });
+  Net.helloExtra = () => ({ hero: heroPick, outfit: G.outfits, looks: MY, pareja: parejaCode() || undefined, lg: G.logSig(), sv: G.S.mode === 'menu' ? G.onlineSaved() || undefined : undefined, av: G.arc ? G.arc.AV : 0 });
   const pName = () => HERO[other(heroPick)].name;
   // The partner said hello: a first meeting, or a comeback after a drop.
   Net.on('joined', d => {
     if (d.v !== PROTO) { lobby.err = 'Tu pareja tiene otra versión del juego. Recarguen la página los dos (o cierren y abran el enlace otra vez).'; if (scr === 'setup') drawMenu(); return; }
-    lobby.err = '';
+    lobby.err = ''; peer.av = d.av || 0;
     peer.looks = d.looks || (d.outfit ? { lucho: { o: d.outfit.lucho || 0 }, yorka: { o: d.outfit.yorka || 0 } } : peer.looks); applyLooks(); if (G.S.mode === 'menu') G.toMenu();
     pairUp(d.pareja); peer.sv = G.okSave(d.sv) ? d.sv : null;
     const lg = G.logSig(); if (Array.isArray(d.lg) && (d.lg[0] !== lg[0] || d.lg[1] !== lg[1])) sendLog();
@@ -386,7 +410,7 @@
   Net.on('look', d => { peer.looks = d.looks || peer.looks; applyLooks(); if (G.S.mode === 'menu') { G.toMenu(); if (scr === 'setup') drawMenu(); } });
   Net.on('lobby', d => {
     if (d.map !== mapKey) { mapKey = d.map; if (!(G.arc && G.arc.on)) G.loadMap(mapKey); }
-    diff = d.diff; rules = d.rules; heroPick = other(d.hostHero); lobby.hostHero = d.hostHero; online = true; coop = true;
+    diff = d.diff; rules = d.rules; heroPick = other(d.hostHero); lobby.hostHero = d.hostHero; online = true; coop = true; lobby.game = d.game || 'td'; lobby.ag = d.ag || null;
     peer.looks = d.looks || (d.outfits ? { lucho: { o: d.outfits.lucho || 0 }, yorka: { o: d.outfits.yorka || 0 } } : peer.looks);
     if (d.v !== PROTO) lobby.err = 'Tu pareja tiene otra versión del juego. Recarguen la página los dos.';
     applyLooks(); if (G.S.mode === 'menu') G.toMenu(); if (scr === 'setup') drawMenu();
@@ -421,6 +445,7 @@
   function play() {
     // Online, the room's owner starts from the room; after a game, whoever is running it can start the next one.
     if (online && !(Net.connected && (G.S.mode === 'menu' ? Net.role === 'host' : !G.S.mirror))) { if (online && Net.role && !Net.connected) G.ui.toast('Espera a que ' + pName() + ' vuelva a conectarse', 'bad'); return; }
+    if (online && G.S.mode === 'menu' && roomGame() !== 'td') { if (!arcOld()) { saveMenu(); G.arc.roomLaunch(); } else drawMenu(); return; }   // one of Otros juegos, chosen in the room
     if (!online && Net.role) Net.leave(true);
     audioInit(); saveMenu(); $('#tint').classList.remove('on'); if (SET.fs && touchy) goFull();
     if (G.map.key !== mapKey) G.loadMap(mapKey);
@@ -900,8 +925,10 @@
     if (!degraded && SET.quality === 'auto' && S.mode === 'play') { frames++; if (raw > .045) slow++; if (frames >= 120) { if (slow > 70) { degraded = true; applyQuality(); } frames = 0; slow = 0; } }
   }
   // What "Otros juegos" (otros.js) borrows from the menu.
-  G.ui.kit = { audioInit, goFull, keepAwake, buzz, touchy, SET, go, hero: () => heroPick, other, pName, mapKey: () => mapKey, setHero(k) { if (Net.role) return; heroPick = k; saveMenu(); }, toRoom() { coop = true; online = true; lobby.err = ''; go('setup'); } };
-  $('#hMore').onclick = () => { audioInit(); go('more'); }; $('#btnMoreRoom').onclick = () => go('more');
+  G.ui.kit = { audioInit, goFull, keepAwake, buzz, touchy, SET, go, hero: () => heroPick, other, pName, mapKey: () => mapKey, setHero(k) { if (Net.role) return; heroPick = k; saveMenu(); }, toRoom() { coop = true; online = true; lobby.err = ''; go('setup'); },
+    // the online room, for the games of Otros juegos: back to it after a game for two, a note in it, a change of choice in it
+    backToRoom() { coop = true; online = true; go('setup', true); }, note(t) { if (lobby.msg === t) return; lobby.msg = t; if (scr === 'setup') drawOnline(); }, roomChanged() { drawMenu(); } };
+  $('#hMore').onclick = () => { audioInit(); go('more'); };
   $('#moreBack').onclick = () => go(Net.role ? 'setup' : 'home');
   requestAnimationFrame(frame);
   // Everything is ready: lift the loading screen.
