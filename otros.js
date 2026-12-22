@@ -60,8 +60,10 @@
     const w = innerWidth, h = innerHeight, p = h > w, y = h - (p ? 78 : Math.min(96, h * .26));
     for (const k of ['L', 'R']) if (!st[k]) { const e = stEl[k]; e.style.left = (k === 'L' ? Math.min(96, w * .2) : w - Math.min(96, w * .2)) + 'px'; e.style.top = y + 'px'; e.firstElementChild.nextElementSibling.style.transform = ''; e.classList.remove('on'); }
   }
+  // A game with pad(type, e) takes the touches itself (type: 'down', 'move', 'up') and has no sticks.
   pad.addEventListener('pointerdown', e => {
     if (!A.on) return; e.preventDefault();
+    if (gm && gm.pad) { try { pad.setPointerCapture(e.pointerId); } catch (er) { } if (!A.over && !A.paused) gm.pad('down', e); return; }
     if (e.pointerType === 'mouse') { mouse.seen = true; el.classList.add('mouse'); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.down = true; mouse.click = 1; } return; }
     el.classList.remove('mouse'); mouse.seen = false;
     const k = e.clientX < innerWidth / 2 ? 'L' : 'R'; if (st[k]) return;
@@ -70,10 +72,11 @@
     const s = stEl[k]; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.classList.add('on');
   });
   pad.addEventListener('pointermove', e => {
+    if (A.on && gm && gm.pad) { gm.pad('move', e); return; }
     if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.seen = true; return; }
     for (const k of ['L', 'R']) { const s = st[k]; if (s && s.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; let dx = s.x - s.x0, dy = s.y - s.y0; const l = hyp(dx, dy); if (l > s.far) s.far = l; if (l > SR) { dx *= SR / l; dy *= SR / l; } stEl[k].lastElementChild.style.transform = `translate(${dx}px,${dy}px)`; } }
   });
-  const lift = e => { if (e.pointerType === 'mouse') { if (e.button === 0 || e.type !== 'pointerup') mouse.down = false; return; } for (const k of ['L', 'R']) if (st[k] && st[k].id === e.pointerId) {
+  const lift = e => { if (A.on && gm && gm.pad) { gm.pad('up', e); return; } if (e.pointerType === 'mouse') { if (e.button === 0 || e.type !== 'pointerup') mouse.down = false; return; } for (const k of ['L', 'R']) if (st[k] && st[k].id === e.pointerId) {
       // the right thumb of a game with tapFire: a quick tap shoots by itself, letting go while aiming shoots that way once
       if (k === 'R' && A.on && gm && gm.tapFire && e.type === 'pointerup' && !st.R.fd) { const s = st.R, dx = s.x - s.x0, dy = s.y - s.y0, l = hyp(dx, dy); if (s.far < SR * .3) { if (performance.now() - s.t < 350) inp.q = 1; } else if (l > SR * .3) inp.q = [dx / l, dy / l]; }
       st[k] = null; stEl[k].lastElementChild.style.transform = ''; homeSticks(); } };
@@ -210,7 +213,7 @@
   // Put a hero somewhere at once (a comeback, a dash): the other phone must jump too.
   A.place = function (h, x, z) { h.x = h.rx = x; h.z = h.rz = z; h.tp = (h.tp + 1) % 1000; };
   function ctrlHero(h, dt) {
-    if (!h.alive || h.stun > 0 || h.lock > 0) { h.go = 0; h.fire = false; return; }
+    if (!h.alive || h.stun > 0 || h.lock > 0 || gm.fixed) { h.go = 0; h.fire = false; return; }   // fixed: a game whose heroes do not walk
     const sp = h.speed * (gm.speed ? gm.speed(h) : 1), l = hyp(inp.mx, inp.mz);
     if (l > .01) { const k = Math.min(1, l) / l; A.move(h, inp.mx * k * sp * dt, inp.mz * k * sp * dt); h.fa = Math.atan2(inp.mx, inp.mz); h.go = sp * Math.min(1, l); } else h.go = 0;
     h.fire = inp.fire; h.tch = mouse.seen ? 0 : 1; if (inp.aim) { h.ax = inp.ax; h.az = inp.az; } if (inp.shot && gm.tapFire) h.buf = .5;
@@ -383,7 +386,7 @@
   Net.on('left', () => { if (A.on && A.net) { A.stop(); A.note('Se cerró la sala'); } });
   // A note on the menu, for when the game is already put away: on the Otros juegos screen, or in the online room.
   A.note = t => { const n = $('#moreNote'); if (n && !$('#scrMore').classList.contains('hidden')) { n.textContent = t; n.classList.remove('hidden'); } else if (kit.note) kit.note(t); };
-  A.AV = 6;
+  A.AV = 7;
   // What a player asks for: the phone that runs the game does it.
   A.cmd = function (c, d) { if (A.net === 'guest') sendArc({ a: 'c', c, d: d || {} }); else if (gm.cmd && A.my) gm.cmd(A.my, c, d || {}); };
   A.host = () => A.net !== 'guest';
@@ -407,6 +410,7 @@
     for (const id of ['#menu', '#end', '#pause', '#hud', '#coopHelp']) $(id).classList.add('hidden');
     el.classList.remove('hidden', 'over'); ovEl.classList.add('hidden'); $('#arcToasts').innerHTML = ''; banEl.className = ''; waitEl.textContent = ''; sideEl.innerHTML = ''; infoEl.innerHTML = '';
     st.L = st.R = null; mouse.down = false; for (const k in keys) keys[k] = false; el.classList.toggle('mouse', !kit.touchy); mouse.seen = !kit.touchy; homeSticks();
+    el.classList.toggle('nosticks', !!game.pad);
     gm.init(o); insN = 0;
     A.my = A.my || heroes[0]; A.my.local = true; for (const h of heroes) if (h !== A.my && A.net && !h.bot) h.remote = true;
     const c = G.cam; c.yaw = 0; c.pitch = PITCH; c.ty = 0; c.tx = A.my.x; c.tz = A.my.z; c.shake = 0; camera(1);
@@ -470,6 +474,7 @@
 
   /* ---------- every frame ---------- */
   function camera(k) {
+    if (gm && gm.cam) { gm.cam(G.cam, k); return; }   // a game with its own camera: it sets yaw, pitch, zoom, tx, ty and tz of G.cam
     const c = G.cam, h = A.my, asp = innerWidth / Math.max(1, innerHeight), d = clamp(((gm && gm.vw) || 15) / (.4617 * asp), (gm && gm.dmin) || 27, 60); c.zoom = d / c.base; c.yaw = 0; c.pitch = PITCH;
     if (!h) return;
     const vw = .4617 * d * asp, vh = .4617 * d / Math.sin(c.pitch), W = G.W, H = G.H, f = gm.focus ? gm.focus() : h;
@@ -537,7 +542,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   A.drawMenu = function () {
     const body = $('#moreBody'); if (!body) return; const on = Net.connected && Net.role, me = kit.hero(), opt = A.rec('opt'), diff = opt.diff || 'normal';
-    let h = '<p class="note">Tres juegos nuevos que siguen en prueba. Se juegan mejor con el <b>celular acostado</b>: el pulgar izquierdo camina y el derecho apunta.</p><p class="note hidden" id="moreNote" style="color:#ffd27a;font-weight:800"></p>';
+    let h = '<p class="note">Cuatro juegos que siguen en prueba. Se juegan mejor con el <b>celular acostado</b>: el pulgar izquierdo camina y el derecho apunta.</p><p class="note hidden" id="moreNote" style="color:#ffd27a;font-weight:800"></p>';
     h += on ? `<div class="gline on"><span>En línea con ${esc(kit.pName())}. Tú eres ${HERO[me].name}.</span></div>` : `<div class="gline"><span>Juegas con</span><div class="seg2" id="moreHero"><button data-h="lucho"${me === 'lucho' ? ' class="on"' : ''}>Lucho</button><button data-h="yorka"${me === 'yorka' ? ' class="on"' : ''}>Yorka</button></div></div>`;
     h += `<div class="gline"><span>La máquina juega</span><div class="seg3" id="moreDiff">${[['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']].map(d => `<button data-d="${d[0]}"${d[0] === diff ? ' class="on"' : ''}>${d[1]}</button>`).join('')}</div></div>`;
     for (const k of A.order) {
@@ -551,7 +556,7 @@
   /* ---------- the online room (ui.js draws it): which game the two play next ---------- */
   // The room's owner picks the tower defense ('td') or one of these games, with its choices; the partner's room shows them.
   const netModes = g => g.modes.filter(m => m.net), DIFFS = [{ k: 'easy', name: 'Fácil' }, { k: 'normal', name: 'Normal' }, { k: 'hard', name: 'Difícil' }];
-  A.short = { horda: 'Los dos contra la horda', paint: 'Captura la bandera', duelo: 'Castillo contra castillo' };
+  A.short = { horda: 'Los dos contra la horda', paint: 'Captura la bandera', duelo: 'Catapultas contra castillos' };
   A.roomGame = () => { const k = A.rec('opt').room; return A.games[k] ? k : 'td'; };
   A.setRoom = (k, mode) => { const o = A.rec('opt'); o.room = A.games[k] ? k : 'td'; if (mode) o['mode_' + k] = mode; A.saveRec(); };
   // This phone now owns the room: it keeps what the partner had chosen there (sh = their A.roomShared()).
@@ -562,7 +567,7 @@
   };
   const roomMode = k => { const L = netModes(A.games[k]), m = A.rec('opt')['mode_' + k]; return (L.find(x => x.k === m) || L[0]).k; };
   // Whether the machine plays in that game (then its level can be chosen).
-  const bots = (k, o) => k === 'paint' && !(o.mode === 'vs' && String(o.size) === '1');
+  const bots = (k, o) => A.games[k].bots ? !!A.games[k].bots(o) : k === 'paint' && !(o.mode === 'vs' && String(o.size) === '1');   // a game says so with bots(o)
   // The owner's choices, as the partner's room shows them.
   A.roomShared = () => {
     const k = A.roomGame(); if (k === 'td') return null; const g = A.games[k], opt = A.rec('opt'), o = { mode: roomMode(k), diff: opt.diff || 'normal' };

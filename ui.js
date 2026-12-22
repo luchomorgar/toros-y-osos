@@ -3,13 +3,15 @@
 (() => {
   const $ = s => document.querySelector(s), T = THREE, Wd = G.world, canvas = $('#c');
   G.initWorld(canvas); G.initGame();
-  const TW = G.TOWERS, EN = G.ENEMIES, KEYS = Object.keys(TW), HERO = G.HERO;
+  const TW = G.TOWERS, EN = G.ENEMIES, HERO = G.HERO, KIT = G.KIT; let KEYS = G.BASE_TOWERS.slice();
   const coin = '<i class="coin"></i>', HCOL = ['#4f8dff', '#ff5fa2'];
 
   const list = [];
   for (const k of KEYS) for (let lv = 1; lv <= 3; lv++) list.push({ key: `t_${k}_${lv}`, obj: VOX.TOWER[k](lv) });
-  for (const k in EN) list.push({ key: 'e_' + k, obj: EN[k].make() });
-  const TH = G.makeThumbs(list); for (const it of list) G.disposeObj(it.obj);
+  for (const k in EN) if (!EN[k].kitE) list.push({ key: 'e_' + k, obj: EN[k].make() });
+  const TH0 = G.makeThumbs(list); for (const it of list) G.disposeObj(it.obj);
+  // The towers and enemies of the special maps get their picture the first time it is asked for.
+  const TH = new Proxy(TH0, { get(o, k) { if (!(k in o) && typeof k === 'string') { let obj = null; try { if (k[0] === 't') { const i = k.lastIndexOf('_'); obj = VOX.TOWER[k.slice(2, i)](+k.slice(i + 1)); } else if (EN[k.slice(2)]) obj = EN[k.slice(2)].make(); } catch (e) { } o[k] = obj ? G.makeThumbs([{ key: k, obj }])[k] : ''; if (obj) G.disposeObj(obj); } return o[k]; } });
   // Hero portraits follow each player's look, so they are drawn when needed and kept.
   const LT = {}, HFIT = { lucho: { zoom: .36, cy: .2, fit: VOX.hero(0) }, yorka: { zoom: .38, cy: .18, fit: VOX.yorka(0) } };
   function lookThumb(k, L) { const id = k + JSON.stringify(L || 0); if (!LT[id]) { const o = k === 'lucho' ? VOX.hero(L) : VOX.yorka(L); LT[id] = G.makeThumbs([Object.assign({ key: 'x', obj: o }, HFIT[k])]).x; G.disposeObj(o); } return LT[id]; }
@@ -43,7 +45,15 @@
     summon() { arp([1175, 1568, 2093], 'square', .035, .05, .07); }
   };
   const VIB = { leak: 40, ko: 70, crash: [80, 50, 80], lose: [90, 60, 160], win: [40, 50, 40, 50, 90], meeting: [30, 40, 30], roar: 50, bossdie: 60 };
+  // Sounds of the newer maps and games, made in their own files: G.sfxAdd({ name() { G.synth.tone(…) } }, { name: vibration }).
+  G.synth = { tone, noise, arp };
+  G.sfxAdd = (o, vib) => { Object.assign(SFX, o); if (vib) Object.assign(VIB, vib); };
+  for (const q of G.sfxQ || []) G.sfxAdd(q[0], q[1]); G.sfxQ = null;
   G.sfx = n => { if (VIB[n] && G.S.mode !== 'menu') buzz(VIB[n]); if (!AU.ctx || !AU.on || !SFX[n]) return; const now = AU.ctx.currentTime; if (now - (AU.last[n] || 0) < .06) return; AU.last[n] = now; try { SFX[n](); } catch (e) { } };
+  // Music: a map may bring its own tune: music: { step (seconds), mel: 'E4 E4 E4:2 -:1 …', bass: 'C3:4 …', wave, bwave, vol, bvol }. '-' is a rest; ':n' how many steps it lasts.
+  const MU = { cur: null, src: null, mi: 0, bi: 0, mt: 0, bt: 0 }, NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const tune = s => s.trim().split(/\s+/).map(tk => { const [n, l] = tk.split(':'), len = +l || 1, m = /^([A-G])([#b]?)(\d)$/.exec(n); return [m ? 440 * Math.pow(2, (NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) - 9) / 12 + (+m[3] - 4)) : 0, len]; });
+  function setMusic(src) { if (src === MU.src) return; MU.src = src; MU.mi = MU.bi = 0; MU.mt = MU.bt = 0; MU.cur = src ? Object.assign({}, src, { M: tune(src.mel), B: src.bass ? tune(src.bass) : null }) : null; }
   function audioInit() {
     if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
     try {
@@ -51,7 +61,15 @@
       AU.fx = c.createGain(); AU.fx.connect(AU.master); const mg = AU.mg = c.createGain(); mg.connect(AU.master); audioLevels();
       const sc = [0, 2, 4, 7, 9, 12, 14, 16], seq = [0, 2, 4, 2, 5, 4, 2, 1, 0, 2, 4, 5, 7, 5, 4, 2, 3, 4, 5, 4, 7, 5, 4, 2, 0, 1, 2, 4, 2, 1, 0, -1], bass = [0, 0, -5, -3]; let step = 0, next = c.currentTime + .3;
       const note = (f, t, d, type, v) => { const o = c.createOscillator(), e = c.createGain(); o.type = type; o.frequency.value = f; e.gain.setValueAtTime(.0001, t); e.gain.linearRampToValueAtTime(v, t + .02); e.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(e).connect(mg); o.start(t); o.stop(t + d + .02); };
-      setInterval(() => { if (!AU.on || !SET.music || c.state !== 'running' || G.S.paused) { next = c.currentTime + .1; return; } while (next < c.currentTime + .35) { const s = seq[step % seq.length]; if (s >= 0) note(261.63 * Math.pow(2, sc[s] / 12), next, .34, 'triangle', 1); if (step % 8 === 0) note(130.81 * Math.pow(2, bass[(step / 8 | 0) % 4] / 12), next, 1.9, 'sine', 1.2); step++; next += .27; } }, 100);
+      setInterval(() => { if (!AU.on || !SET.music || c.state !== 'running' || G.S.paused) { next = c.currentTime + .1; MU.mt = MU.bt = c.currentTime + .1; return; }
+        const tr = MU.cur;
+        if (tr) {   // the tune of a special map: a melody and a bass line, each note with its length
+          const st = tr.step || .25, lim = c.currentTime + .35; if (MU.mt < c.currentTime) MU.mt = MU.bt = c.currentTime + .05;
+          while (MU.mt < lim) { const [f, len] = tr.M[MU.mi++ % tr.M.length]; if (f) note(f, MU.mt, Math.max(.12, len * st * (tr.hold || .92)), tr.wave || 'triangle', tr.vol || 1); MU.mt += len * st; }
+          if (tr.B) while (MU.bt < lim) { const [f, len] = tr.B[MU.bi++ % tr.B.length]; if (f) note(f, MU.bt, Math.max(.2, len * st * .95), tr.bwave || 'sine', tr.bvol || 1.1); MU.bt += len * st; }
+          next = c.currentTime + .1; return;
+        }
+        while (next < c.currentTime + .35) { const s = seq[step % seq.length]; if (s >= 0) note(261.63 * Math.pow(2, sc[s] / 12), next, .34, 'triangle', 1); if (step % 8 === 0) note(130.81 * Math.pow(2, bass[(step / 8 | 0) % 4] / 12), next, 1.9, 'sine', 1.2); step++; next += .27; } }, 100);
     } catch (e) { }
   }
 
@@ -104,52 +122,70 @@
   const btns = {}, bar = $('#bar'), tip = $('#tip'), tp = $('#tp');
   const maxed = k => TW[k].max && G.towers.filter(t => t.type === k).length >= TW[k].max;
   function tipFor(k) {
-    const d = TW[k]; let st = d.income ? `Oro por oleada ${d.income[0]}` : `Daño ${d.dmg[0]} · Alcance ${d.range[0]} · ${(1 / d.rate[0]).toFixed(1)} disparos/s`;
+    const d = TW[k]; let st = d.kit ? KIT.rows(d, 0).slice(0, 4).map(r => r[0] + ' ' + r[1]).join(' · ') : d.income ? `Oro por oleada ${d.income[0]}` : `Daño ${d.dmg[0]} · Alcance ${d.range[0]} · ${(1 / d.rate[0]).toFixed(1)} disparos/s`;
     return `<b>${d.name}</b> ${coin} ${G.cost(k)}<br><span>${d.desc}<br>${st}</span>`;
   }
   function showTip(html) { tip.innerHTML = html || ''; tip.classList.toggle('hidden', !html); }
-  KEYS.forEach((k, i) => {
+  let barKey = '';
+  function buildBar() {
+   const keys = G.towerKeys(), id = keys.join(); if (id === barKey) return; barKey = id; KEYS = keys.slice(); for (const k in btns) { btns[k].remove(); delete btns[k]; }
+   KEYS.forEach((k, i) => {
     const b = document.createElement('button'); b.className = 'tb'; b.id = 'tb-' + k; b.setAttribute('aria-label', `${TW[k].name}, ${TW[k].cost} de oro`);
     b.innerHTML = `<kbd>${i + 1}</kbd><span class="dots"><b style="background:${HCOL[0]}"></b><b style="background:${HCOL[1]}"></b></span><img alt="" src="${TH['t_' + k + '_1']}"><span>${coin}<em class="cst" style="font-style:normal">${TW[k].cost}</em></span>`;
     b.onclick = () => { G.sfx('click'); selectBuild(sel.build === k ? null : k); };
     b.onmouseenter = () => { if (!sel.build) showTip(tipFor(k)); }; b.onmouseleave = () => { if (!sel.build) showTip(''); };
     bar.appendChild(b); btns[k] = b;
-  });
+   });
+  }
+  buildBar();
   function refreshCosts() { for (const k of KEYS) { const c = G.cost(k), e = btns[k].querySelector('.cst'); e.textContent = c; e.parentNode.classList.toggle('sale', c < TW[k].cost); } lastGold = -1; if (sel.build) showTip(tipFor(sel.build)); }
   function terr() { if (!G.terr) return; const S = G.S; G.showTerritory('N', !!S.coop && (sel.build && sel.hero === 0 || !!(G.heroes[0] && G.heroes[0].sel && G.heroes[0].kb))); G.showTerritory('S', !!S.coop && (sel.build && sel.hero === 1 || !!(G.heroes[1] && G.heroes[1].sel && G.heroes[1].kb))); }
   function selectBuild(k) {
-    sel.build = k; sel.ghost = null; sel.tower = null; setAim(null); tp.classList.add('hidden');
+    sel.build = k; sel.ghost = null; sel.tower = null; sel.blk = false; setAim(null); tp.classList.add('hidden');
     for (const x of KEYS) btns[x].classList.toggle('sel', x === k);
     G.setGhost('m', null); G.hideRing(); showTip(k ? tipFor(k) : ''); terr();
   }
+  // The panel opens under the finger: the click of that same tap must not press one of its buttons (it used to sell or
+  // upgrade the tower, or choose its speciality, by accident). The panel ignores clicks for a moment after it opens.
+  let tpAt = 0;
+  tp.addEventListener('click', e => { if (performance.now() - tpAt < 380) { e.stopPropagation(); e.preventDefault(); } }, true);
   function selectTower(t) {
-    sel.build = null; sel.tower = t; setAim(null); for (const x of KEYS) btns[x].classList.remove('sel'); G.setGhost('m', null); showTip(''); terr();
+    if (t && t !== sel.tower) tpAt = performance.now();
+    sel.build = null; sel.tower = t; sel.blk = false; setAim(null); for (const x of KEYS) btns[x].classList.remove('sel'); G.setGhost('m', null); showTip(''); terr();
     if (!t) { tp.classList.add('hidden'); G.hideRing(); return; }
-    if (t.def.range) G.showRing(t.x, t.z, t.def.range[t.lv], 0xffffff); else G.hideRing();
+    const rr = t.def.kit ? KIT.range(t) : t.def.range && t.def.range[t.lv]; if (rr) G.showRing(t.x, t.z, rr, 0xffffff); else G.hideRing();
     fillPanel();
   }
   function setAim(a) {
     document.querySelectorAll('.abil').forEach(b => b.classList.remove('aim')); sel.aim = a; G.aimDisc.visible = false;
     if (!a) return; const h = G.heroes[a.h], ab = h.def.ab[a.i];
     sel.build = null; sel.tower = null; tp.classList.add('hidden'); G.setGhost('m', null); G.hideRing(); for (const x of KEYS) btns[x].classList.remove('sel');
-    cards[a.h].ab[a.i].classList.add('aim'); G.aimDisc.scale.setScalar(ab.aim); G.aimDisc.material.color.set(a.i === 0 && h.key === 'yorka' ? 0x9fe3ff : 0xffc83d);
+    cards[a.h].ab[a.i].classList.add('aim'); G.aimDisc.scale.setScalar(ab.aim); G.aimDisc.material.color.set(ab.col || (a.i === 0 && h.key === 'yorka' ? 0x9fe3ff : 0xffc83d));
     showTip(`<b>${ab.name}</b><br><span>Toca el lugar donde quieres usarla.</span>`);
   }
   function fillPanel() {
     const t = sel.tower; if (!t) return; const d = t.def, lv = t.lv, nx = lv < 2 ? lv + 1 : -1, row = (a, v, n) => `<dt>${a}</dt><dd>${v}${n !== undefined && nx >= 0 && n !== v ? ` <em>→ ${n}</em>` : ''}</dd>`;
-    $('#tpImg').src = TH[`t_${t.type}_${lv + 1}`]; $('#tpName').textContent = d.name; $('#tpLv').textContent = '★'.repeat(lv + 1) + '☆'.repeat(2 - lv); $('#tpDesc').textContent = d.desc;
+    $('#tpImg').src = TH[`t_${t.type}_${lv + 1}`]; $('#tpName').textContent = d.name; $('#tpLv').textContent = lv > 2 ? '★★★ ' + d.br[lv - 3].name : '★'.repeat(lv + 1) + '☆'.repeat(2 - lv); $('#tpDesc').textContent = lv > 2 ? d.br[lv - 3].desc : d.desc;
     let h = '';
-    if (d.income) h = row('Oro por oleada', d.income[lv], d.income[nx]) + row('Ha generado', t.earned);
+    if (d.kit) { const R = KIT.rows(d, lv), N = nx >= 0 ? KIT.rows(d, nx) : []; for (const [a, v] of R) { const n = N.find(r => r[0] === a); h += row(a, v, n ? n[1] : undefined); } for (const n of N) if (!R.some(r => r[0] === n[0])) h += `<dt>${n[0]}</dt><dd><em>→ ${n[1]}</em></dd>`; h += d.income ? row('Ha generado', t.earned) : row('Bajas', t.kills); }
+    else if (d.income) h = row('Oro por oleada', d.income[lv], d.income[nx]) + row('Ha generado', t.earned);
     else {
       h = row('Daño', d.dmg[lv], d.dmg[nx]) + row('Alcance', d.range[lv], d.range[nx]) + row('Disparos/s', (1 / d.rate[lv]).toFixed(1), nx >= 0 ? (1 / d.rate[nx]).toFixed(1) : undefined);
       if (d.splash) h += row('Área', d.splash[lv], d.splash[nx]); if (d.slow) h += row('Frena', d.slow[lv] * 100 + '%', nx >= 0 ? d.slow[nx] * 100 + '%' : undefined); if (d.chain) h += row('Saltos', d.chain[lv], d.chain[nx]);
       h += row('Bajas', t.kills);
     }
     $('#tpStats').innerHTML = h;
-    const c = G.upgradeCost(t), up = $('#tpUp'); up.innerHTML = c ? `Mejorar ${coin} ${c}` : 'Nivel máximo'; up.disabled = !c || G.S.gold < c;
+    const up = $('#tpUp'), brs = !!(d.kit && d.br && lv === 2), box = $('#tpBr'), md = $('#tpMode'); box.classList.toggle('hidden', !brs); up.classList.toggle('hidden', brs);
+    if (brs) { const cs = d.br.map((b, i) => G.upgradeCost(t, i)), sig = t.cx + ',' + t.cz + '|' + cs.map(c => c + (G.S.gold < c ? 'x' : '')).join(); if (box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = '<small>Elige su especialidad</small>' + d.br.map((b, i) => `<button class="brb" data-b="${i}"${G.S.gold < cs[i] ? ' disabled' : ''}><img alt="" src="${TH[`t_${t.type}_${4 + i}`]}"><span><b>${b.name}</b><small>${b.desc}</small></span><em>${coin} ${cs[i]}</em></button>`).join(''); } }
+    else { box.dataset.sig = ''; const c = G.upgradeCost(t); up.innerHTML = c ? `Mejorar ${coin} ${c}` : 'Nivel máximo'; up.disabled = !c || G.S.gold < c; }
+    const aims = !!d.kit && !d.strong && !d.noMode && AIMS.includes(d.mech), ms = aims ? t.cx + ',' + t.cz + '|' + (t.mode || 0) : ''; md.classList.toggle('hidden', !aims);
+    if (md.dataset.sig !== ms) { md.dataset.sig = ms; md.innerHTML = aims ? '<small>Apunta al</small>' + MODES.map((m, i) => `<button data-m="${i}" class="${(t.mode || 0) === i ? 'on' : ''}">${m}</button>`).join('') : ''; }
     $('#tpSell').innerHTML = `Vender +${G.sellValue(t)}`; tp.classList.remove('hidden');
   }
   $('#tpUp').onclick = () => { const t = sel.tower; if (t && G.upgrade(t)) selectTower(t); else G.sfx('error'); };
+  const MODES = ['Primero', 'Fuerte', 'Débil', 'Último'], AIMS = ['shot', 'lob', 'chain', 'beam', 'warp', 'strike'];
+  $('#tpBr').onclick = e => { const b = e.target.closest('.brb'), t = sel.tower; if (!b || !t) return; if (G.upgrade(t, +b.dataset.b)) selectTower(t); else G.sfx('error'); };
+  $('#tpMode').onclick = e => { const b = e.target.closest('button'), t = sel.tower; if (!b || !t) return; G.sfx('click'); G.cmdX('mode', activeHero(), t.cx, t.cz, +b.dataset.m); t.mode = +b.dataset.m; fillPanel(); };
   $('#tpSell').onclick = () => { if (sel.tower) { G.sell(sel.tower); selectTower(null); } };
   $('#tpX').onclick = () => selectTower(null);
 
@@ -162,13 +198,13 @@
   };
   let cards = [];
   function buildCards() {
-    document.querySelectorAll('.hcard').forEach(c => c.remove()); cards = [];
+    document.querySelectorAll('.hcard').forEach(c => c.remove()); cards = []; buildBar();
     const bottom = $('#bottom'), co = G.S.coop;
     G.heroes.forEach((h, i) => {
       const mine = !G.S.online || i === G.NET.me, c = ctrlOf(h) || CTRL.solo, el = document.createElement('div'); el.className = 'hcard glass' + (mine ? '' : ' other'); el.style.setProperty('--hc', HCOL[i]);
       el.innerHTML = `<button class="por" aria-label="${co ? 'Mover a ' + h.name + ' con el mouse' : h.name}"><img alt="" src="${hth(h.key)}"></button>
-        <div class="hInfo"><b><em style="font-style:normal">${h.name}</em><span>Nv 1</span></b><div class="bar"><i></i></div><div class="bar xp"><i></i></div><small>${G.S.online ? (mine ? 'Tú · ' : 'Pareja · ') : h.def.role + ' · '}${co ? G.map.halfNames[i] : ''}</small></div>` +
-        h.def.ab.map((ab, k) => `<button class="abil" aria-label="${ab.name}" title="${ab.name}${mine ? ' (' + c.label.ab[k] + ')' : ''}: ${ab.desc}"><kbd>${mine ? c.label.ab[k] : ''}</kbd>${ICON[ab.id]}<i></i><em></em></button>`).join('');
+        <div class="hInfo"><b><em style="font-style:normal">${h.name}</em><span>Nv 1</span></b><div class="bar"><i></i></div><div class="bar xp"><i></i></div><small>${G.S.online ? (mine ? 'Tú · ' : 'Pareja · ') : h.def.role + (co ? ' · ' : '')}${co ? G.map.halfNames[i] : ''}</small></div>` +
+        h.def.ab.map((ab, k) => `<button class="abil" aria-label="${ab.name}" title="${ab.name}${mine ? ' (' + c.label.ab[k] + ')' : ''}: ${ab.desc}"><kbd>${mine ? c.label.ab[k] : ''}</kbd>${ab.icon || ICON[ab.id]}<i></i><em></em></button>`).join('');
       if (i === 0) bottom.insertBefore(el, bar); else bottom.appendChild(el);
       const card = { el, h, hp: el.querySelector('.bar i'), xp: el.querySelector('.xp i'), lv: el.querySelector('.hInfo b span'), ab: [...el.querySelectorAll('.abil')] };
       card.cdI = card.ab.map(b => b.querySelector('i')); card.cdE = card.ab.map(b => b.querySelector('em'));
@@ -196,6 +232,8 @@
       if (m.alarm) G.sfx('crash');
     },
     meeting() { if (G.mapFx && G.mapFx.meeting) G.mapFx.meeting(); },
+    // a tower that is ready for its speciality: open its panel for the player who asked
+    branch(cx, cz, idx) { if (G.S.online && idx !== G.NET.me) return; const t = Wd.inb(cx, cz) && Wd.tower[Wd.I(cx, cz)]; if (t) { G.sfx('click'); selectTower(t); } },
     toast(text, cls = '') { const b = $('#toasts'); while (b.childElementCount > 2) b.firstChild.remove(); const el = document.createElement('div'); el.className = 'toast glass ' + cls; el.textContent = text; b.appendChild(el); setTimeout(() => el.remove(), 3100); },
     float(text, x, y, z, cls) { if (floats.childElementCount > 26) return; v3.set(x, y, z).project(G.camera); const r = canvas.getBoundingClientRect(), el = document.createElement('div'); el.className = 'float ' + cls; el.textContent = text; el.style.left = (v3.x + 1) / 2 * r.width + 'px'; el.style.top = (1 - v3.y) / 2 * r.height + 'px'; floats.appendChild(el); setTimeout(() => el.remove(), 1000); },
     banner(a, b) { const el = $('#banner'); el.firstChild.textContent = a; el.lastChild.textContent = b || ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); },
@@ -210,7 +248,7 @@
       if (S.coop) h += `<dt>Combos en pareja</dt><dd>${G.heroes.reduce((a, o) => a + o.combos, 0)}</dd>`;
       if (G.heroes.length === 2 && G.heroes[0].kills !== G.heroes[1].kills) h += `<dt>Mejor de la partida</dt><dd>${G.heroes[0].kills > G.heroes[1].kills ? G.heroes[0].name : G.heroes[1].name} ★</dd>`;
       setTimeout(parejaSync, 1500);
-      $('#endS').innerHTML = h;
+      $('#endS').innerHTML = h; $('#endStats').classList.add('hidden'); $('#endMain').classList.remove('hidden'); viewMap(false, true);
       endButtons(); $('#btnEndMenu').textContent = G.S.online ? 'Volver a la sala' : 'Salir al menú';
       setTimeout(() => { if (G.S.mode !== 'play') $('#end').classList.remove('hidden'); }, win ? 900 : 600);
     }
@@ -220,7 +258,7 @@
   const PROTO = Net.PROTO;                           // online protocol; both players need the same one
   // The end screen's buttons depend on who runs the game, and that can change while it's open.
   function endButtons() { const S = G.S; $('#btnEndless').classList.toggle('hidden', !(S.mode === 'win' && !S.husk)); $('#btnAgain').textContent = isGuestGame() ? 'Pedir otra partida' : 'Jugar otra vez'; }
-  const MAP_ORDER = ['valle', 'olimpo', 'bolivia', 'cabos', 'wallstreet', 'corporativo', 'valdoro', 'volcan'];
+  const MAP_ORDER = ['navidad', 'troya', 'oficina', 'valle', 'olimpo', 'bolivia', 'cabos', 'wallstreet', 'corporativo', 'valdoro', 'volcan'];
   const mapList = () => MAP_ORDER.filter(k => G.MAPS[k]).concat(Object.keys(G.MAPS).filter(k => !MAP_ORDER.includes(k) && !G.MAPS[k].arena));
   let diff = 'normal', coop = false, online = false, heroPick = 'lucho', mapKey = 'valle', rules = { gold: 0, lives: 'normal', waves: 20 };
   const lobby = { msg: '', err: '', hostHero: 'lucho' }, peer = { looks: null };
@@ -283,9 +321,9 @@
     if (inRoomUI()) drawGames(gsel);
     const mp = $('#maps'); mp.innerHTML = '';
     for (const k of mapList()) {
-      const m = G.MAPS[k], b = document.createElement('button'), best = Math.max(...Object.keys(G.DIFF).map(d => G.bestFor(k, coop, d))), boss = (m.swap && m.swap.K) || 'K';
-      b.className = 'mcard' + (k === mapKey ? ' on' : ''); b.disabled = ro() && k !== mapKey; b.style.setProperty('--s1', m.sky[0]); b.style.setProperty('--s2', m.sky[1]); b.setAttribute('aria-pressed', k === mapKey);
-      b.innerHTML = `<img alt="" src="${TH['e_' + boss]}">${best ? `<span class="rec">Récord ${best}</span>` : m.isNew ? '<span class="new">Nuevo</span>' : ''}<span class="mt"><b>${m.name}</b><small>${m.tag}<i>${'★'.repeat(m.stars || 1)}</i></small></span>`;
+      const m = G.MAPS[k], b = document.createElement('button'), best = Math.max(...Object.keys(G.DIFF).map(d => G.bestFor(k, coop, d))), boss = (m.kit && m.kit.face) || (m.swap && m.swap.K) || 'K';
+      b.className = 'mcard' + (k === mapKey ? ' on' : '') + (m.kit ? ' sp' : ''); b.disabled = ro() && k !== mapKey; b.style.setProperty('--s1', m.sky[0]); b.style.setProperty('--s2', m.sky[1]); b.setAttribute('aria-pressed', k === mapKey);
+      b.innerHTML = `<img alt="" src="${TH['e_' + boss]}">${m.kit ? `<span class="spt">★ ${best ? 'Récord ' + best : 'Especial'}</span>` : best ? `<span class="rec">Récord ${best}</span>` : m.isNew ? '<span class="new">Nuevo</span>' : ''}<span class="mt"><b>${m.name}</b><small>${m.tag}<i>${'★'.repeat(m.stars || 1)}</i></small></span>`;
       b.onclick = () => { if (k === mapKey || ro()) return; mapKey = k; G.sfx('click'); G.loadMap(k); saveMenu(); drawMenu(); };
       mp.appendChild(b);
     }
@@ -308,9 +346,9 @@
   // The online room: which game the two play. The owner chooses; the partner sees the owner's choice (it comes in the lobby message).
   const inRoomUI = () => online && !!Net.role && !!G.arc;
   const roomGame = () => !inRoomUI() ? 'td' : !ro() ? G.arc.roomGame() : lobby.game && G.arc.games[lobby.game] ? lobby.game : 'td';
-  const GCOL = { td: ['#3f9b4f', '#1b4a35'], horda: ['#cf5f2c', '#52210f'], paint: ['#3a6fd8', '#1b2862'], duelo: ['#b8862a', '#4a330b'] };
+  const GCOL = { td: ['#3f9b4f', '#1b4a35'], horda: ['#cf5f2c', '#52210f'], paint: ['#3a6fd8', '#1b2862'], duelo: ['#b8862a', '#4a330b'], calabozo: ['#7a55c8', '#2a1c52'] };
   function drawGames(cur) {
-    const A = G.arc, img = { td: TH.t_archer_3, horda: TH.e_o, paint: hth(heroPick), duelo: TH.e_T };
+    const A = G.arc, img = { td: TH.t_archer_3, horda: TH.e_o, paint: hth(heroPick), duelo: TH.t_cannon_3, calabozo: TH.e_sk };
     const L = [['td', 'Toros y Osos', 'Defensa de torres']].concat(A.order.map(k => [k, A.games[k].name, A.short[k] || '']));
     $('#games').innerHTML = L.map(([k, name, sub]) => { const c = GCOL[k] || ['#4a5a9a', '#232c55']; return `<button class="gpick${k === cur ? ' on' : ''}" data-game="${k}" style="--g1:${c[0]};--g2:${c[1]}" aria-pressed="${k === cur}"${ro() && k !== cur ? ' disabled' : ''}>${k !== 'td' ? '<span class="beta">Beta</span>' : ''}<b>${name}</b><small>${sub}</small>${img[k] ? `<img alt="" src="${img[k]}">` : ''}</button>`; }).join('');
     if (cur !== 'td') A.drawRoom($('#arcRoom'), cur, ro(), lobby.ag); else $('#arcRoom').innerHTML = '';
@@ -638,15 +676,16 @@
     document.querySelectorAll('#howTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === howTab));
     const m = G.MAPS[mapKey], it = (img, tag, name, desc) => `<div class="it"><img alt="" src="${img}"><div><span class="tag">${tag}</span><b>${name}</b><p>${desc}</p></div></div>`;
     let h = '';
-    if (howTab === 'basico') h = `<ol class="steps"><li>Los enemigos salen por los caminos y van hacia ${goalOf(m)}. Cada uno que llega les quita vidas.</li><li>Elige una torre en la barra de abajo y toca un espacio libre junto al camino. Las torres atacan solas.</li><li>Cada enemigo derrotado da oro. Úsalo para construir más torres o para mejorarlas (toca una torre).</li><li>Tu héroe también pelea. Toca el suelo para moverlo y usa sus dos habilidades.</li><li>Entre oleadas tienen 20 segundos. Si adelantan la oleada, ganan oro extra.</li><li>Sobrevivan a todas las oleadas para ganar. Los jefes casi siempre son un oso y un toro, igual de fuertes.</li></ol>`
+    if (howTab === 'basico') h = `<ol class="steps"><li>Los enemigos salen por los caminos y van hacia ${goalOf(m)}. Cada uno que llega les quita vidas.</li><li>Elige una torre en la barra de abajo y toca un espacio libre junto al camino. Las torres atacan solas.</li><li>Cada enemigo derrotado da oro. Úsalo para construir más torres o para mejorarlas (toca una torre).</li><li>Tu héroe también pelea. Toca el suelo para moverlo y usa sus dos habilidades.</li><li>Entre oleadas tienen 20 segundos. Si adelantan la oleada, ganan oro extra.</li><li>Sobrevivan a todas las oleadas para ganar. ${m.kit ? 'Cada cinco oleadas llega un jefe.' : 'Los jefes casi siempre son un oso y un toro, igual de fuertes.'}</li>${m.kit ? '<li><b>Mapa especial:</b> las torres llegan a nivel 3 y luego eligen una de dos especialidades. Cada pocas oleadas escogen un regalo entre tres. Toca a un enemigo para marcarlo: todas las torres que lo alcancen le disparan primero.</li>' : ''}</ol>`
       + `<h3 class="lbl">Este mapa: ${m.name}</h3><p class="note">${m.txt && m.txt.how ? m.txt.how : m.market === 'office' ? 'Cada oleada trae su clima laboral (quincena, viernes, café, home office…). Las juntas de última hora dejan torres sin trabajar; Inspirar de Yorka las cancela. Si una oleada sale perfecta, Recursos Humanos les da un bono. Y en el cierre de mes… llega la auditoría.' : m.market === 'beach' ? 'Cada oleada trae su día de playa (crucero, happy hour, calor, temporada baja…). Las pláticas de tiempo compartido se llevan torres un rato; Inspirar de Yorka las saca. Si una oleada sale perfecta, los huéspedes dejan cinco estrellas y propina. Y cuando hay olas perfectas… cuidado con la marejada.' : m.market ? 'El mercado cambia en cada oleada: alcista, bajista o lateral. Su oro guardado gana interés. Si hay euforia, cuidado: la burbuja revienta y sale una estampida.' : m.eruption ? 'El volcán lanza lava cada tanto y apaga algunas torres. Los caminos son cortos: construyan rápido.' : m.desc}</p>`;
-    else if (howTab === 'torres') h = '<div class="list">' + KEYS.map(k => { const d = TW[k]; return it(TH['t_' + k + '_3'], d.cost + ' de oro', d.name, d.desc); }).join('') + '</div><p class="note">Cada torre se mejora dos veces. Al venderla recuperas el 70% de lo que gastaste.</p>';
+    else if (howTab === 'torres') h = '<div class="list">' + G.towerKeys().map(k => { const d = TW[k]; return it(TH['t_' + k + '_3'], d.cost + ' de oro', d.name, d.desc + (d.br ? ' <em>Especialidades: ' + d.br[0].name + ' o ' + d.br[1].name + '.</em>' : '')); }).join('') + '</div><p class="note">' + (m.kit ? 'Cada torre se mejora dos veces y después eliges una de sus dos especialidades. ' : 'Cada torre se mejora dos veces. ') + 'Al venderla recuperas el 70% de lo que gastaste.</p>';
     else if (howTab === 'enemigos') {
       const sw = m.swap || {}, keys = [];
-      for (const b of ['s', 'g', 'w', 'o', 'b', 'h', 'S', 't', 'B', 'T', 'K', 'R']) { const v = sw[b]; for (const k of Array.isArray(v) ? v : [v || b]) if (EN[k] && !keys.includes(k)) keys.push(k); }
+      if (m.kit) { for (const w of m.kit.waves) for (const g of w) if (EN[g[0]] && !keys.includes(g[0])) keys.push(g[0]); }
+      else for (const b of ['s', 'g', 'w', 'o', 'b', 'h', 'S', 't', 'B', 'T', 'K', 'R']) { const v = sw[b]; for (const k of Array.isArray(v) ? v : [v || b]) if (EN[k] && !keys.includes(k)) keys.push(k); }
       h = `<p class="note">Enemigos de <b>${m.name}</b>. Cambia el mapa en Nueva partida para ver otros.</p><div class="list">` + keys.map(k => { const e = EN[k]; return it(TH['e_' + k], e.boss ? 'Jefe' : e.fly ? 'Vuela' : 'Enemigo', e.name, e.desc); }).join('') + '</div>';
     }
-    else if (howTab === 'heroes') h = '<div class="list">' + ['lucho', 'yorka'].map(k => { const d = HERO[k]; return `<div class="it top"><img alt="" src="${hth(k)}"><div><span class="tag">${d.role}</span><b>${d.name}</b>${d.ab.map(a => `<p><em>${a.name}:</em> ${a.desc}</p>`).join('')}</div></div>`; }).join('') + '</div><p class="note">Suben hasta nivel 10. Si caen, vuelven en 8 segundos; en pareja, acércate al otro para levantarlo más rápido. Si los dos golpean al mismo enemigo, hacen combo.</p>';
+    else if (howTab === 'heroes') h = '<div class="list">' + ['lucho', 'yorka'].map(k => { const d = m.kit && m.kit.heroes && m.kit.heroes[k] ? Object.assign({}, HERO[k], m.kit.heroes[k]) : HERO[k]; return `<div class="it top"><img alt="" src="${hth(k)}"><div><span class="tag">${d.role}</span><b>${d.name}</b>${d.ab.map(a => `<p><em>${a.name}:</em> ${a.desc}</p>`).join('')}</div></div>`; }).join('') + '</div>' + (m.kit && m.kit.duo ? `<div class="list"><div class="it top"><div class="duoIt">${m.kit.duo.icon || ''}</div><div><span class="tag">Los dos juntos</span><b>${m.kit.duo.name}</b><p>${m.kit.duo.desc}</p><p><em>Se carga con cada enemigo derrotado. En pareja tienen que estar cerca uno del otro para usarlo.</em></p></div></div></div>` : '') + '<p class="note">Suben hasta nivel 10. Si caen, vuelven en 8 segundos; en pareja, acércate al otro para levantarlo más rápido. Si los dos golpean al mismo enemigo, hacen combo.</p>';
     else h = `<h3 class="lbl">En el celular</h3><ul class="how"><li><b>Construir:</b> elige una torre abajo, toca el lugar y vuelve a tocar para confirmar.</li><li><b>Mover al héroe:</b> toca el suelo.</li><li><b>Cámara:</b> arrastra con un dedo y pellizca para acercar.</li><li><b>Torres:</b> toca una torre para mejorarla o venderla.</li></ul>`
       + `<h3 class="lbl">Con teclado</h3><ul class="how"><li><kbd>WASD</kbd> o <kbd>flechas</kbd> caminar · <kbd>1</kbd>–<kbd>6</kbd> elegir torre · <kbd>F</kbd> construir enfrente.</li><li><kbd>Q</kbd> <kbd>E</kbd> habilidades · <kbd>Espacio</kbd> oleada · <kbd>T</kbd> velocidad · <kbd>P</kbd> pausa.</li><li><b>Juntos en la misma compu:</b> Yorka usa <kbd>flechas</kbd>, <kbd>.</kbd> construye, <kbd>,</kbd> cambia de torre y <kbd>K</kbd> <kbd>L</kbd> habilidades.</li></ul>`
       + `<h3 class="lbl">Con control</h3><ul class="how"><li>Stick para caminar, <kbd>A</kbd> construye, <kbd>X</kbd> <kbd>Y</kbd> habilidades, <kbd>LB</kbd> <kbd>RB</kbd> cambian de torre.</li><li>Con un control juega Yorka; con dos, cada quien el suyo.</li></ul>`;
@@ -784,6 +823,7 @@
     const S = G.S; if (S.mode !== 'play' || S.paused) return; const g = ground(cx, cy); if (!g) return; const h = activeHero();
     if (sel.aim) { if (G.useAbility(G.heroes[sel.aim.h], sel.aim.i, g.x, g.z)) { setAim(null); showTip(''); } return; }
     const x = Math.floor(g.x), z = Math.floor(g.z);
+    if (sel.blk) { const why = G.blockWhy(g.x, g.z); if (why) { G.sfx('error'); G.ui.toast(why, 'bad'); } else { G.cmdX('block', h, g.x, g.z); sel.blk = false; showTip(''); } return; }
     if (sel.build) {
       const k = sel.build;
       if (touch && !(sel.ghost && sel.ghost.x === x && sel.ghost.z === z)) { sel.ghost = { x, z }; const ok = G.canBuild(k, x, z, h); G.setGhost('m', k, x, z, ok); showTip(ok ? `<b>${TW[k].name}</b><br><span>Toca otra vez para construir aquí.</span>` : `<b>${TW[k].name}</b><br><span>${G.whyNot(k, x, z, h)}</span>`); return; }
@@ -792,7 +832,17 @@
       return;
     }
     setRay(cx, cy); const hit = ray.intersectObjects(G.towers.map(t => t.g), true)[0]; let t = hit && hit.object.userData.tower; if (!t && Wd.inb(x, z)) t = Wd.tower[Wd.I(x, z)];
-    if (t) { G.sfx('click'); selectTower(t); } else if (sel.tower) selectTower(null); else if (!G.moveHero(h, g.x, g.z)) G.sfx('error');
+    if (t) { G.sfx('click'); selectTower(t); return; }
+    if (sel.tower) return selectTower(null);
+    const en = S.map.kit && enemyAt(cx, cy, touch);
+    if (en) { const was = S.focus === en.id; G.cmdX('focus', h, en.id); G.sfx('click'); if (!was && !tipMark) { tipMark = true; G.ui.toast('Marcado: las torres que lo alcancen le disparan primero. Tócalo otra vez para soltarlo.', 'good'); } return; }
+    if (!G.moveHero(h, g.x, g.z)) G.sfx('error');
+  }
+  let tipMark = false;
+  function enemyAt(cx, cy, touch) {
+    const r = canvas.getBoundingClientRect(); let best = null, bd = touch ? 30 : 22;
+    for (const e of G.enemies) { if (e.alive === false || e.hid || !e.g) continue; v3.set(e.x, (e.y || 0) + e.g.H * .5, e.z).project(G.camera); const d = Math.hypot((v3.x + 1) / 2 * r.width + r.left - cx, (1 - v3.y) / 2 * r.height + r.top - cy) - (e.def.boss ? 22 : e.def.big ? 9 : 0); if (d < bd) { bd = d; best = e; } }
+    return best;
   }
 
   /* ---------- keyboard and pads ---------- */
@@ -817,6 +867,8 @@
     if (c === 'KeyP') return setPause(!S.paused); if (S.paused) { if (c === 'Escape') setPause(false); return; }
     if (c === 'Space') { e.preventDefault(); G.startWave(); return; }
     if (c.startsWith('Arrow')) e.preventDefault();
+    if (sel.tower && sel.tower.lv === 2 && sel.tower.def.br && (c === 'Digit1' || c === 'Digit2')) { const b = $('#tpBr').querySelectorAll('.brb')[c === 'Digit1' ? 0 : 1]; if (b) b.click(); return; }
+    if (c === 'KeyV' || c === 'KeyJ') return duoClick();
     for (const h of G.heroes) {
       const k = ctrlOf(h); if (!k) continue;
       const pi = k.pick.indexOf(c); if (pi >= 0) { kbPick(h, KEYS[pi]); h.kb = true; return; }
@@ -851,7 +903,7 @@
         if (b(12)) iy = 1; if (b(13)) iy = -1; if (b(14)) ix = -1; if (b(15)) ix = 1;
         if (S.mode === 'play' && !S.paused && $('#coopHelp').classList.contains('hidden')) {
           if (edge(0)) { h.kb = true; G.heroAct(h); } if (edge(2)) heroAbility(h, 0); if (edge(3)) heroAbility(h, 1);
-          if (edge(4)) heroCycle(h, -1); if (edge(5)) heroCycle(h, 1); if (edge(9)) G.startWave();
+          if (edge(4)) heroCycle(h, -1); if (edge(5)) heroCycle(h, 1); if (edge(9)) G.startWave(); if (edge(1)) duoClick();
         } else if (edge(0) || edge(9)) { if (!$('#coopHelp').classList.contains('hidden')) $('#btnGo').click(); else if (S.paused) setPause(false); }
         for (let j = 0; j < 16; j++) pr[j] = b(j);
       }
@@ -898,6 +950,96 @@
     terr();
   }
 
+  /* ---------- the newer buttons: the power of the two, gifts, blockades ---------- */
+  const DUOI = '<svg viewBox="0 0 34 34"><path d="M17 29 6 18a6.3 6.3 0 0 1 9-9l2 2 2-2a6.3 6.3 0 0 1 9 9z" fill="#ff6fae" stroke="#fff" stroke-width="1.6"/></svg>';
+  const GI = {
+    dmg: '<svg viewBox="0 0 34 34"><path d="M24 4l6 0 0 6-14 14-6-6z" fill="#dfe6ff" stroke="#5b6aa8" stroke-width="1.5"/><path d="M8 20l6 6-4 4-3-3-3 3-2-2 3-3-3-3z" fill="#ffc83d" stroke="#a86a00" stroke-width="1.5"/></svg>',
+    rate: '<svg viewBox="0 0 34 34"><path d="M19 3 7 19h8l-2 12 14-18h-9z" fill="#ffe14a" stroke="#a86a00" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    range: '<svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="12" fill="none" stroke="#7ad0ff" stroke-width="2.4"/><circle cx="17" cy="17" r="6.5" fill="none" stroke="#7ad0ff" stroke-width="2.4"/><circle cx="17" cy="17" r="2.2" fill="#ff5a4a"/><path d="M17 2v6M17 26v6M2 17h6M26 17h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
+    gold: '<svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="12" fill="#ffc83d" stroke="#a86a00" stroke-width="2"/><circle cx="17" cy="17" r="7.5" fill="none" stroke="#a86a00" stroke-width="1.6"/><path d="M17 11v12M14 14h5M14 20h5" stroke="#a86a00" stroke-width="2" stroke-linecap="round"/></svg>',
+    life: '<svg viewBox="0 0 34 34"><path d="M17 29 6 18a6.3 6.3 0 0 1 9-9l2 2 2-2a6.3 6.3 0 0 1 9 9z" fill="#ff5a4a" stroke="#a8342a" stroke-width="1.6"/><path d="M17 13v8M13 17h8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    hero: '<svg viewBox="0 0 34 34"><circle cx="17" cy="10" r="5.5" fill="#ffd9b0" stroke="#8a5a2a" stroke-width="1.4"/><path d="M6 30c0-8 5-12 11-12s11 4 11 12z" fill="#4f8dff" stroke="#1d3f8a" stroke-width="1.4"/><path d="M26 4l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z" fill="#ffc83d"/></svg>',
+    time: '<svg viewBox="0 0 34 34"><path d="M9 4h16M9 30h16" stroke="#dfe6ff" stroke-width="2.6" stroke-linecap="round"/><path d="M11 5c0 7 6 8 6 12s-6 5-6 12h12c0-7-6-8-6-12s6-5 6-12z" fill="#7ad0ff" stroke="#2a6f8f" stroke-width="1.5"/><path d="M13.500 27c1-3 3.500-4 3.500-6 0 2 2.500 3 3.500 6z" fill="#ffc83d"/></svg>',
+    star: '<svg viewBox="0 0 34 34"><path d="M17 3l4.2 9 9.800 1.100-7.300 6.600 2 9.700L17 24.500 8.300 29.400l2-9.700L3 13.100l9.800-1.100z" fill="#ffc83d" stroke="#a86a00" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    duo: '<svg viewBox="0 0 34 34"><path d="M12 25 4 17a4.600 4.600 0 0 1 6.500-6.500L12 12l1.500-1.500A4.600 4.600 0 0 1 20 17z" fill="#4f8dff" stroke="#fff" stroke-width="1.3"/><path d="M22 28l-8-8a4.600 4.600 0 0 1 6.500-6.500L22 15l1.500-1.500A4.600 4.600 0 0 1 30 20z" fill="#ff5fa2" stroke="#fff" stroke-width="1.3"/></svg>',
+    shield: '<svg viewBox="0 0 34 34"><path d="M17 3 5 7v9c0 8 5 12 12 15 7-3 12-7 12-15V7z" fill="#8fc0ff" stroke="#1d3f8a" stroke-width="1.6"/><path d="M17 8v18M10 14h14" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".8"/></svg>'
+  };
+  const giftIcon = g => { const i = g.ico || 'star'; return i.startsWith('t:') ? `<img alt="" src="${TH['t_' + i.slice(2) + '_3']}">` : i.startsWith('e:') ? `<img alt="" src="${TH['e_' + i.slice(2)]}">` : i[0] === '<' ? i : GI[i] || GI.star; };
+  const duoB = $('#duo'), blkB = $('#blk'), giftEl = $('#gift');
+  let duoKey = '', duoSt = -1, giftSig = '', giftT = 0, giftAt = 0, giftsN = -1, blkN = -1, blkOn = false;
+  function duoClick() {
+    const S = G.S, k = S.map && S.map.kit; if (S.mode !== 'play' || S.paused || !k || !k.duo) return;
+    const st = KIT.duoState(); if (st === 2) { G.cmdX('duo', activeHero()); return; }
+    G.sfx('error'); G.ui.toast(st === 1 ? (S.coop ? '¡' + k.duo.name + ' está listo! Acérquense uno al otro para usarlo.' : 'Levántate primero.') : k.duo.name + ' (' + Math.floor(S.duo || 0) + '%): ' + k.duo.desc, st === 1 ? 'good' : '');
+  }
+  duoB.onclick = duoClick;
+  blkB.onclick = () => {
+    const S = G.S; if (S.mode !== 'play' || S.paused) return; if (sel.blk) { sel.blk = false; showTip(''); return; }
+    if ((S.blk || 0) <= 0) { G.sfx('error'); G.ui.toast('No les quedan bloqueos. Ganan uno al superar cada oleada.', 'bad'); return; }
+    selectBuild(null); sel.blk = true; G.sfx('click'); showTip('<b>Bloqueo</b><br><span>Toca una casilla del camino: los enemigos se detienen hasta romperlo.</span>');
+  };
+  const giftCan = pk => !G.S.online || pk.who === G.NET.me || giftT > 15;
+  $('#giftC').onclick = e => { const b = e.target.closest('.gcard'), S = G.S, pk = S.pick; if (!b || !pk || performance.now() - giftAt < 500) return; if (!giftCan(pk)) { G.sfx('error'); return; } G.cmdX('gift', S.online ? G.heroes[G.NET.me] : G.heroes[pk.who] || G.heroes[0], b.dataset.id); };
+  $('#giftMin').onclick = () => { giftEl.classList.add('min'); $('#giftOpen').classList.remove('hidden'); };
+  $('#giftOpen').onclick = () => { giftEl.classList.remove('min'); $('#giftOpen').classList.add('hidden'); };
+  function hud2(dt) {
+    const S = G.S, play = S.mode === 'play', k = play && S.map && S.map.kit, du = k && k.duo;
+    // the power of the two
+    duoB.classList.toggle('hidden', !du);
+    if (du) {
+      if (duoKey !== S.map.key) { duoKey = S.map.key; duoB.querySelector('.dIco').innerHTML = du.icon || DUOI; duoB.title = du.name + ' (V): ' + du.desc; duoSt = -1; }
+      const p = Math.min(100, Math.floor(S.duo || 0)), st = KIT.duoState(), key = st * 1000 + p;
+      if (key !== duoSt) { duoSt = key; duoB.style.setProperty('--p', p + '%'); duoB.classList.toggle('ready', st === 2); duoB.classList.toggle('apart', st === 1); duoB.querySelector('small').textContent = st === 2 ? '¡Listo!' : st === 1 ? (S.coop ? '¡Júntense!' : 'Listo') : p + '%'; }
+    }
+    // a gift to choose
+    const pk = play && S.pick ? S.pick : null, sig = pk ? pk.opts.join() + '|' + pk.who : '';
+    if (sig !== giftSig) {
+      giftSig = sig; giftT = 0; giftAt = performance.now(); giftEl.classList.toggle('hidden', !pk); giftEl.classList.remove('min'); $('#giftOpen').classList.add('hidden');
+      if (pk) { $('#giftT').textContent = pk.rare ? '¡Regalo dorado!' : 'Elijan un regalo'; $('#giftC').innerHTML = pk.opts.map(id => { const g = k.giftBy[id]; return `<button class="gcard${g.rare ? ' rare' : ''}" data-id="${id}"><span class="gIco">${giftIcon(g)}</span><b>${g.name}</b><small>${g.desc}</small></button>`; }).join(''); selectBuild(null); giftEl.dataset.w = ''; }
+    }
+    if (pk) {
+      giftT += dt; const can = giftCan(pk), who = G.heroes[pk.who] || G.heroes[0], w = (can ? 1 : 0) + '|' + (giftT > 15 ? 1 : 0);
+      if (giftEl.dataset.w !== w) { giftEl.dataset.w = w; giftEl.classList.toggle('wait', !can); $('#giftP').textContent = !S.coop ? 'Se queda con ustedes toda la partida.' : !S.online ? 'Le toca elegir a ' + who.name + '. Se queda toda la partida.' : pk.who === G.NET.me ? 'Te toca elegir a ti. Se queda toda la partida.' : can ? who.name + ' no ha elegido: puedes elegir tú.' : who.name + ' está eligiendo…'; }
+    }
+    if (play && k) { const n = S.gifts ? S.gifts.length : 0; if (n !== giftsN) { giftsN = n; refreshCosts(); if (sel.tower) fillPanel(); } }
+    // blockades (Bolivia)
+    const bk = play && S.map.blockade; blkB.classList.toggle('hidden', !bk);
+    if (bk) { if (S.blk !== blkN) { blkN = S.blk; blkB.querySelector('small').textContent = '×' + (S.blk || 0); blkB.classList.toggle('none', !(S.blk > 0)); } if (blkOn !== !!sel.blk) { blkOn = !!sel.blk; blkB.classList.toggle('on', blkOn); } } else if (sel.blk) sel.blk = false;
+    if (viewing && (play || S.mode === 'menu' || S.mode === 'arcade')) viewMap(false, true);
+  }
+
+  /* ---------- after a game: the map as it ended, and the numbers of each one ---------- */
+  let viewing = false;
+  function viewMap(on, quiet) {
+    viewing = on; $('#endBack').classList.toggle('hidden', !on); $('#hud').classList.toggle('viewmap', on); if (!quiet) $('#end').classList.toggle('hidden', on);
+    if (on) { selectBuild(null); G.hideRing(); const c = G.cam; c.zoom = 1; c.tx = G.W / 2; G.fitCamera(); c.tz = c.homeZ; }
+  }
+  $('#btnEndMap').onclick = () => { G.sfx('click'); viewMap(true); };
+  $('#endBack').onclick = () => { G.sfx('click'); viewMap(false); };
+  $('#btnEndStats').onclick = () => { G.sfx('click'); drawStats(); $('#endMain').classList.add('hidden'); $('#endStats').classList.remove('hidden'); };
+  $('#btnStatsBack').onclick = () => { G.sfx('click'); $('#endStats').classList.add('hidden'); $('#endMain').classList.remove('hidden'); };
+  function drawStats() {
+    const S = G.S, hs = G.heroes, st = S.st || [], two = hs.length === 2, f = n => Math.round(n || 0).toLocaleString('es'), val = (i, k) => (st[i] && st[i][k]) || 0;
+    // [what, key or function, lower is better]
+    const rows = [['Nivel', i => hs[i].lv], ['Bajas con sus manos', 'kills'], ['Bajas de sus torres', 'tk'], ['Daño con sus manos', 'dmg'], ['Daño de sus torres', 'tdmg'], ['Jefes rematados', 'boss'], ['Casillas caminadas', 'walk'], ['Torres construidas', 'built'], ['Mejoras a torres', 'ups'], ['Torres vendidas', 'sold'], ['Oro gastado', 'spent'], ['Poderes usados', 'abil'], ['Daño recibido', 'taken', 1], ['Caídas', 'ko', 1]];
+    if (two) rows.push(['Combos', i => hs[i].combos], ['Levantó a su pareja', 'revive']); if (S.map.blockade) rows.push(['Bloqueos puestos', 'blocks']);
+    let a = `<div class="stT${two ? ' two' : ''}"><span></span>` + hs.map((h, i) => `<span class="hd hd${two ? i : h.key === 'yorka' ? 1 : 0}">${h.name}</span>`).join('');
+    for (const [name, k, low] of rows) { const v = hs.map((h, i) => typeof k === 'function' ? k(i) : val(i, k)), best = two && v[0] !== v[1] ? (v[0] > v[1] === !low ? 0 : 1) : -1; if (!two && !v[0] && k !== 'ko') continue; a += `<span class="l">${name}</span>` + v.map((x, i) => `<span class="v${i === best ? ' best' : ''}">${f(x)}${i === best ? ' ★' : ''}</span>`).join(''); }
+    if (two) {   // a title or two for each, for fun
+      const T2 = [['walk', 'Maratonista', 'Maratonista'], ['kills', 'Cazador', 'Cazadora'], ['tk', 'Estratega', 'Estratega'], ['built', 'Arquitecto', 'Arquitecta'], ['abil', 'Hechicero', 'Hechicera'], ['revive', 'Ángel de la guarda', 'Ángel de la guarda'], ['boss', 'Matajefes', 'Matajefes'], ['spent', 'Mano suelta', 'Mano suelta'], ['ko', 'Dormilón', 'Dormilona']], med = [[], []];
+      for (const [k, m, fm] of T2) { const x = val(0, k), y = val(1, k); if (Math.max(x, y) > 0 && Math.abs(x - y) >= Math.max(1, Math.max(x, y) * .15)) { const w = x > y ? 0 : 1; if (med[w].length < 3) med[w].push(hs[w].key === 'yorka' ? fm : m); } }
+      a += '<h4>Títulos de la partida</h4><div class="stMed">' + hs.map((h, i) => med[i].length ? `<span><b>${h.name}:</b> ${med[i].join(', ')}</span>` : '').join('') + (med[0].length + med[1].length ? '' : '<span>Parejos en todo</span>') + '</div>';
+    }
+    a += '</div>';
+    const t = Math.round(S.t || 0), bestT = G.towers.reduce((b, x) => (!b || x.kills > b.kills ? x : b), null), w = S.mode === 'win' ? S.wave : Math.max(0, S.wave - 1);
+    let b = '<div class="stT"><h4>La partida</h4>' + [['Tiempo de juego', Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')], ['Oleadas superadas', w], ['Oleadas perfectas', S.perfect || 0], ['Enemigos derrotados', f(S.kills)], ['Enemigos que se colaron', S.leaks || 0], ['Oro ganado', f(S.earned)], ['Torres en pie', G.towers.length]]
+      .concat(bestT && bestT.kills ? [['Mejor torre', bestT.def.name + ' (' + bestT.kills + ' bajas)']] : [])
+      .concat(S.map.kit && S.map.kit.duo ? [[S.map.kit.duo.name, val(0, 'duo') + (val(0, 'duo') === 1 ? ' vez' : ' veces')]] : [])
+      .map(r => `<span class="l">${r[0]}</span><span class="v">${r[1]}</span>`).join('');
+    if (S.map.kit && S.gifts && S.gifts.length) b += '<h4>Regalos elegidos</h4><div class="stMed">' + S.gifts.map(id => { const g = S.map.kit.giftBy[id]; return g ? `<span>${g.name}</span>` : ''; }).join('') + '</div>';
+    $('#statsBox').innerHTML = a + b + '</div>';
+  }
+
   /* ---------- frame loop ---------- */
   let lastSpeed = 1, last = performance.now(), tAll = 0, slow = 0, frames = 0, saveT = 0;
   function frame(now) {
@@ -921,7 +1063,8 @@
         if (g && sel.aim) { G.aimDisc.visible = true; G.aimDisc.position.set(g.x, .07, g.z); }
       }
     }
-    hud(); G.renderer.render(G.scene, G.camera);
+    setMusic(S.mode !== 'menu' && S.mode !== 'arcade' && G.map.music || null);
+    hud(); hud2(dt); G.renderer.render(G.scene, G.camera);
     if (!degraded && SET.quality === 'auto' && S.mode === 'play') { frames++; if (raw > .045) slow++; if (frames >= 120) { if (slow > 70) { degraded = true; applyQuality(); } frames = 0; slow = 0; } }
   }
   // What "Otros juegos" (otros.js) borrows from the menu.

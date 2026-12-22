@@ -7,3 +7,4 @@ node_modules/
 
 # Salida del generador de campos de Paintball
 dev/pb_maps.json
+PLAN-V11*.md

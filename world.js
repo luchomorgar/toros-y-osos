@@ -866,6 +866,17 @@
     }, d);
   }
 
+  /* ----- maps that live in their own files (mapa-*.js, the arenas of the newer games): G.addMap(key, def), and inside
+     build()/extras() the same helpers through G.mapKit. The lists (S, GL…) and R change on every load: always read
+     them from the kit at that moment (const { S, R } = G.mapKit inside build), never keep them around. ----- */
+  G.mapKit = {
+    T, K, I, inb, MW, MH, kind, hgt, block, bridge, rocky, solid, mark, noise, hash, rng, clamp, force, near, P1, L1, setH, zone, deco, shut, re, bumps, cave, eachPathCell,
+    FL, STONE, portalGlow, panel, signDraw, sc, OFF, BCH, M, C,
+    get AR() { return AR; }, get MB() { return MB; }, get GRK() { return GRK; }, get BOL() { return BOL; }, get temple() { return temple; },
+    get W() { return W; }, get H() { return H; }, get R() { return R; }, get S() { return S; }, get GL() { return GL; }, get LQ() { return LQ; }, get TK() { return TK; }, get FIRE() { return FIRE; }, get GLS() { return GLS; }, get def() { return def; }
+  };
+  G.addMap = (key, d) => { MAPS[key] = d; return d; };
+
   const MAPS = G.MAPS = {
     /* ================= arenas for "Otros juegos" (they never show among the maps) ================= */
     // La Horda: an old arena at sunset. The horde comes in through four portals.
@@ -893,37 +904,6 @@
     arena_paint2: paintField('wallst', { name: 'Wall Street', sky: ['#3d4f9a', '#ffc79a'], sun: [0xffe0b8, 2.5], hemi: [0xd8deff, 0x6a6272, 1.8], cloud: 0xf6cdc4, seed: 51, liquid: { type: 'water', col: ['#2f7fb8', '#3789c2'], opacity: .88, cells: () => [] } }),
     arena_paint3: paintField('oficina', { name: 'El Corporativo', sky: ['#78aee3', '#eef5fb'], sun: [0xfffaf0, 2.2], hemi: [0xf4f8ff, 0x8a8f9c, 1.75], cloud: 0xffffff, seed: 91 }),
     arena_paint4: paintField('olimpo', { name: 'El Olimpo', sky: ['#3a8fe0', '#ffe9c4'], sun: [0xfff0d0, 2.6], hemi: [0xeaf4ff, 0xb9a070, 1.6], cloud: 0xffffff, seed: 77 }),
-    // Duelo de castillos: one castle at each end, two wide roads between them, a gold mine in the middle
-    // and a chest that shows up now and then above or below the roads. The troops walk the lanes.
-    arena_duelo: {
-      arena: 1, name: 'El Duelo', sky: ['#62bbff', '#d9f1ff'], sun: [0xfff0d2, 2.5], hemi: [0xe6f3ff, 0x9a8460, 1.55], cloud: 0xffffff, seed: 53, size: [40, 18], land: { pow: 9, noise: .03 },
-      goal: { x: 35, z: 9 }, castles: [[5, 9], [35, 9]], mine: [20, 9], chests: [[20, 2.5], [20, 15.5]], homes: { N: [8.5, 9], S: [31.5, 9] }, halfNames: ['oeste', 'este'], half: cx => cx < 20 ? 'N' : 'S',
-      paths: {
-        N: [[7.5, 8.5], [9.5, 8.5], [9.5, 4.5], [30.5, 4.5], [30.5, 8.5], [32.5, 8.5]],
-        S: [[7.5, 9.5], [9.5, 9.5], [9.5, 13.5], [30.5, 13.5], [30.5, 9.5], [32.5, 9.5]]
-      },
-      lanes: {
-        N: [[8.4, 9], [10, 9], [10, 5], [30, 5], [30, 9], [31.6, 9]],
-        S: [[8.4, 9], [10, 9], [10, 13], [30, 13], [30, 9], [31.6, 9]]
-      },
-      col: AR.col(AR.grass([99, 198, 60], [88, 186, 52]), ['#e3c576', '#ecd084']),
-      build() {
-        VOX.put(S, M.castle(), 35, 0, 9, .25, 0); VOX.put(S, M.castle(), 5, 0, 9, .25, 2);
-        for (let z = 6; z <= 11; z++) for (let x = 2; x <= 7; x++) if (kind[I(x, z)] !== K.PATH) { block[I(x, z)] = 1; solid[I(x, z)] = 1; }
-        for (let z = 6; z <= 11; z++) for (let x = 2; x <= 7; x++) S.push([x + .5, 0, z + .5, 1, .02, 1, '#b5ae9a']);
-        // the roads are two cells wide
-        for (let z = 4; z <= 13; z++) { kind[I(10, z)] = K.PATH; kind[I(29, z)] = K.PATH; }
-        for (let x = 9; x <= 30; x++) { kind[I(x, 5)] = K.PATH; kind[I(x, 12)] = K.PATH; }
-        deco(M.banner('#4f8dff', '#ffc83d'), 8.3, 6.4, .16, 0, 0); deco(M.banner('#4f8dff', '#ffc83d'), 8.3, 11.6, .16, 0, 0);
-        deco(M.banner('#ff5fa2', '#ffc83d'), 31.7, 6.4, .16, 0, 0); deco(M.banner('#ff5fa2', '#ffc83d'), 31.7, 11.6, .16, 0, 0);
-        for (const [x, z, k] of [[14, 7, 0], [14, 10, 0], [16, 2, 1], [16, 15, 1], [18, 6, 2], [18, 11, 2], [13, 2, 2], [13, 15, 2]]) for (const m of [0, 1]) { const X = m ? 39 - x : x; if (k === 2) AR.rock(X, z); else if (k === 1) AR.hay(X, z); else AR.crate(X, z); }
-        for (let z = 8; z <= 9; z++) for (let x = 19; x <= 20; x++) S.push([x + .5, 0, z + .5, 1, .05, 1, (x + z) & 1 ? '#ffd766' : '#f2c23c']);
-        for (const [dx, dz, h] of [[-.5, -.5, .5], [.4, -.3, .34], [-.2, .5, .4], [.6, .5, .26]]) S.push([20 + dx, .05, 9 + dz, .5, h, .5, '#ffc83d'], [20 + dx, .05 + h, 9 + dz, .3, .12, .3, '#fff0a8']);
-        for (const [cx, cz] of this.chests) for (let z = Math.floor(cz); z <= Math.floor(cz); z++) for (let x = 19; x <= 20; x++) S.push([x + .5, 0, z + .5, 1, .03, 1, (x + z) & 1 ? '#c9b48a' : '#bda678']);
-        AR.rim((x, z) => (z < 3 || z > 14) && Math.abs(x - 19.5) < 3);
-        for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) { const i = I(x, z); if (kind[i] !== K.GRASS || block[i]) continue; if (R() < .06) deco(M.flower(FL[(R() * 5) | 0]), x + .2 + R() * .6, z + .2 + R() * .6, .055, 0, 0); }
-      }
-    },
     /* ================= Valle Verde ================= */
     valle: {
       name: 'Valle Verde', tag: 'Para empezar', stars: 1, desc: 'Dos caminos, un río y mucho espacio para construir.',
@@ -1311,11 +1291,12 @@
       liquid: { type: 'water', col: ['#3f9fd0', '#49a8d8'], opacity: .86, cells() { const o = []; for (let z = 9; z <= 13; z++) for (let x = 31; x <= 37; x++) if (((x + .5 - 34.5) / 2.4) ** 2 + ((z + .5 - 11.5) / 1.6) ** 2 <= 1) o.push([x, z]); return o; } },
       // every wave has its kind of day; the blockades leave towers cut off for a while and a perfect wave earns a little extra from the market lady
       market: 'bolivia',
+      blockade: { n: 2, max: 3, hp: 260 },                              // the players can block the road too: a few barricades, one more after every wave
       meeting: { every: 26, n: 2, t: 6, msg: n => '¡Bloqueo! ' + (n === 1 ? 'Una torre quedó' : n + ' torres quedaron') + ' sin paso. (Dicen que es solo por 24 horas…)', cancel: 'levantó el bloqueo' },
       review: { name: 'La casera', lv: ['¡Con yapa!', 'Yapita', 'Sin yapa'] },
-      txt: { end: ['¡Se levantó el bloqueo!', 'Tomaron la terminal'], goal: 'la terminal', tip: 'Cada oleada trae su tipo de día: míralo arriba a la derecha. ¡Y cuidado con los bloqueos!',
-        how: 'La Paz queda al oeste y Cochabamba al este; los dos caminos terminan en la terminal del centro. Cada oleada trae su tipo de día (feria, hora pico, surazo, api con pastel…). Los bloqueos dejan torres sin paso un rato; Inspirar de Yorka los levanta. Si una oleada sale perfecta, la casera les da yapa. Y si corre el rumor de paro… viene el bloqueo nacional. Jugando juntos, Yorka construye en La Paz y Lucho en Cochabamba.' },
-      swap: { s: 'pb', g: ['lz', 'tm'], w: ['tq', 'mn'], o: 'mo', b: ['pm', 'cd'], h: ['dg', 'vc'], S: 'fl', t: 'vq', B: 'JK', T: 'WW', K: 'JG', R: 'WG' }, tune: { hp: 1.15, fly: .8 },
+      txt: { end: ['¡Se levantó el bloqueo!', 'Tomaron la terminal'], goal: 'la terminal', tip: 'Ustedes también pueden bloquear: toca el botón del bloqueo y luego una casilla del camino. Los enemigos se detienen hasta romperlo.',
+        how: 'La Paz queda al oeste y Cochabamba al este; los dos caminos terminan en la terminal del centro. Cada oleada trae su tipo de día (feria, hora pico, surazo, api con pastel…). Los bloqueos dejan torres sin paso un rato; Inspirar de Yorka los levanta. Si una oleada sale perfecta, la casera les da yapa. Y si corre el rumor de paro… viene el bloqueo nacional. Ustedes también pueden bloquear el camino: toquen el botón del bloqueo (junto a su personaje) y luego una casilla del camino; los enemigos se quedan ahí parados, bajo sus torres, hasta romperlo. Tienen pocos: ganan uno por cada oleada superada. La llama los salta y el dirigente los levanta rápido. Jugando juntos, Yorka construye en La Paz y Lucho en Cochabamba.' },
+      swap: { s: 'pb', g: ['lz', 'tm'], w: ['tq', 'mn'], o: 'mo', b: ['pm', 'cd'], h: ['dg', 'vc'], S: 'fl', t: 'vq', B: 'JK', T: 'WW', K: 'JG', R: 'WG' }, tune: { hp: 1, fly: .62 },
       col: {
         path: ['#6c6f78', '#74777f'], bed: '#7d8a6a', dirt: ['#9a6a40', '#a37246'], dirtRock: '#94806a', stone: ['#8a8378', '#7f786e', '#676158'], plaza: '#d8d2c4',
         rock(h, a, x, z) {

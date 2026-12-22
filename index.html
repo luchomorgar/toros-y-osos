@@ -20,7 +20,7 @@
 <meta property="og:image" content="https://luchomorgar.github.io/toros-y-osos/icons/icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="otros.css?v=10">
+<link rel="stylesheet" href="otros.css?v=11">
 <style>
 :root{ /* One bright world: sky behind, navy glass panels, gold accent. The HUD hugs the edges and the island owns the middle. */
   --sky1:#62bbff; --sky2:#d9f1ff; --panel:rgba(19,27,58,.88); --panel2:rgba(255,255,255,.1); --ink:#fff; --mute:#b9c5ea;
@@ -207,8 +207,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
     <button id="tpX" aria-label="Cerrar">×</button>
     <header><img id="tpImg" alt=""><div><h3 id="tpName"></h3><div id="tpLv"></div></div></header>
     <dl id="tpStats"></dl><p id="tpDesc"></p>
+    <div id="tpMode" class="hidden"></div><div id="tpBr" class="hidden"></div>
     <div class="row"><button class="btn" id="tpUp"></button><button class="btn alt" id="tpSell"></button></div>
   </div>
+  <div id="side"><button id="duo" class="hidden" aria-label="Poder en pareja"><span class="dIco"></span><small></small></button><button id="blk" class="hidden" aria-label="Poner un bloqueo en el camino" title="Bloqueo: tócalo y luego toca una casilla del camino"><span class="dIco"><svg viewBox="0 0 34 34"><path d="M5 27h24" stroke="#2a2d36" stroke-width="3" stroke-linecap="round"/><rect x="4" y="12" width="26" height="8" rx="2" fill="#ffc83d" stroke="#2a2d36" stroke-width="1.6"/><path d="M9 12l-4 8M17 12l-4 8M25 12l-4 8" stroke="#2a2d36" stroke-width="3"/><path d="M9 20v7M25 20v7" stroke="#8a8f9c" stroke-width="3"/></svg></span><small></small></button></div>
+  <div id="gift" class="hidden"><div class="gsheet glass"><h3 id="giftT"></h3><p id="giftP"></p><div id="giftC"></div><button id="giftMin">Ver el mapa primero</button></div><button id="giftOpen" class="btn hidden">Elegir regalo</button></div>
   <div id="bottom">
     <div id="bar" class="glass" role="toolbar" aria-label="Torres"></div>
   </div>
@@ -389,6 +392,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 }
 @media (max-width:380px){.set{flex-wrap:wrap}.set .seg2,.set .seg3{width:100%}.set input[type=range]{width:100%}.modes button{font-size:14.5px}.hpick small{display:none}}
 </style>
+<link rel="stylesheet" href="especial.css?v=11">
 <div id="menu" class="menu">
   <section id="scrHome" class="home scr">
     <div class="logo" data-cover><h1>Toros <span>y Osos</span></h1><p>Defiendan la isla. Mejor en pareja.</p></div>
@@ -508,21 +512,29 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
     <div class="stack"><button class="btn" id="btnResume">Continuar</button><button class="btn alt" id="btnRestart">Reiniciar partida</button><button class="btn alt" id="btnQuit">Salir al menú</button></div></div>
 </div>
 <div id="end" class="ov dim hidden">
-  <div class="sheet glass"><h2 id="endT"></h2><p id="endP" style="margin:0"></p><p id="endRec" class="newrec hidden">¡Nuevo récord!</p>
+  <div class="sheet glass" id="endMain"><h2 id="endT"></h2><p id="endP" style="margin:0"></p><p id="endRec" class="newrec hidden">¡Nuevo récord!</p>
     <dl class="stats" id="endS"></dl>
+    <div class="pair"><button class="btn alt" id="btnEndStats">Estadísticas</button><button class="btn alt" id="btnEndMap">Ver el mapa</button></div>
     <div class="stack"><button class="btn hidden" id="btnEndless">Seguir en modo infinito</button><button class="btn" id="btnAgain">Jugar otra vez</button><button class="btn alt" id="btnEndMenu">Salir al menú</button></div></div>
+  <div class="sheet glass wide hidden" id="endStats"><h2>Estadísticas</h2><div id="statsBox"></div><div class="stack"><button class="btn" id="btnStatsBack">Volver</button></div></div>
 </div>
+<button id="endBack" class="btn hidden">Volver al resumen</button>
 </div>
 <script src="three.min.js"></script>
-<script src="vox.js?v=10"></script>
-<script src="world.js?v=10"></script>
-<script src="game.js?v=10"></script>
+<script src="vox.js?v=11"></script>
+<script src="world.js?v=11"></script>
+<script src="game.js?v=11"></script>
+<script src="especial.js?v=11"></script>
+<script src="mapa-troya.js?v=11"></script>
+<script src="mapa-navidad.js?v=11"></script>
+<script src="mapa-oficina.js?v=11"></script>
 <script src="peerjs.min.js"></script>
-<script src="net.js?v=10"></script>
-<script src="ui.js?v=10"></script>
-<script src="otros.js?v=10"></script>
-<script src="otros-horda.js?v=10"></script>
-<script src="otros-paint.js?v=10"></script>
-<script src="otros-duelo.js?v=10"></script>
+<script src="net.js?v=11"></script>
+<script src="ui.js?v=11"></script>
+<script src="otros.js?v=11"></script>
+<script src="otros-horda.js?v=11"></script>
+<script src="otros-paint.js?v=11"></script>
+<script src="otros-duelo.js?v=11"></script>
+<script src="otros-calabozo.js?v=11"></script>
 </body>
 </html>

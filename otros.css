@@ -86,7 +86,7 @@
 .astick.on{opacity:1}
 .astick small{position:absolute;left:0;right:0;top:-22px;text-align:center;font-weight:800;font-size:12px;color:#fff;text-shadow:0 2px 0 rgba(10,16,40,.6)}
 #stR i{background:rgba(255,200,61,.8)}
-#arc.mouse .astick{display:none}
+#arc.mouse .astick,#arc.nosticks .astick{display:none}
 #arcOv .sheet h2 small{display:block;font-size:15px;color:var(--mute);font-weight:700;margin-top:4px}
 #arcOv dl{display:grid;grid-template-columns:1fr auto;gap:4px 14px;margin:10px 0 0;font-weight:700}
 #arcOv dt{color:var(--mute)}#arcOv dd{margin:0;text-align:right;font-weight:800}
@@ -116,12 +116,6 @@
 @keyframes pbBlink{from{opacity:1}to{opacity:.35}}
 #arc.over .pbArr{display:none!important}
 @media (orientation:portrait){#arc.pb #arcToasts{top:calc(216px + env(safe-area-inset-top,0px))}}
-/* Duelo de castillos: the little map with both roads */
-#duMap{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(60px + env(safe-area-inset-top,0px));width:184px;height:auto;border-radius:10px;border:2px solid rgba(255,255,255,.32);background:rgba(10,16,40,.6);pointer-events:none;image-rendering:pixelated;opacity:.94}
-#arc.over #duMap{display:none}
-#arc.du #arcSide{top:calc(152px + env(safe-area-inset-top,0px))}
-@media (max-height:520px){#duMap{width:156px;top:calc(50px + env(safe-area-inset-top,0px))}#arc.du #arcSide{top:calc(126px + env(safe-area-inset-top,0px))}}
-@media (orientation:portrait){#duMap{width:150px;top:calc(128px + env(safe-area-inset-top,0px))}#arc.du #arcSide{top:calc(94px + env(safe-area-inset-top,0px))}#arc.du #arcToasts{top:calc(204px + env(safe-area-inset-top,0px))}}
 /* a button that is ready for its big moment */
 .ab.rdy{border-color:var(--gold);background:#7a5200;animation:abRdy .5s infinite alternate}
 @keyframes abRdy{from{box-shadow:0 4px 0 #161d3d,0 0 0 0 rgba(255,200,61,.0)}to{box-shadow:0 4px 0 #161d3d,0 0 0 6px rgba(255,200,61,.55)}}
@@ -131,6 +125,7 @@
 /* The online room: which game the two play (the room's owner chooses, the partner sees it) */
 #setupMain.arcsel .td{display:none}
 .games{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.games .gpick:first-child:nth-last-child(odd){grid-column:1/-1;min-height:60px}   /* five games: the main one takes the whole first row */
 .gpick{position:relative;min-height:78px;border-radius:16px;text-align:left;padding:9px 62px 9px 12px;background:linear-gradient(165deg,var(--g1),var(--g2));border:3px solid rgba(255,255,255,.12);box-shadow:0 4px 0 rgba(8,12,30,.45);color:#fff;overflow:hidden;transition:transform .08s}
 .gpick:active{transform:scale(.97)}
 .gpick b{display:block;font-size:17px;line-height:1.08}

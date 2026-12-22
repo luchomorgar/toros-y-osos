@@ -9,7 +9,7 @@
    sees a higher one and follows instead of fighting. */
 (() => {
   const NET = G.NET, q = new URLSearchParams(location.search);
-  const PROTO = 5, PREFIX = 'torosyosos-v1-', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const PROTO = 6, PREFIX = 'torosyosos-v1-', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   // The room server (the server/ folder of the project). While it's empty, rooms go through PeerJS.
   // ?srv=<address> tries another server (ws://localhost:8787 for a local test) and ?srv=off skips it.
   const SERVER_URL = '';
@@ -407,12 +407,14 @@
   const cmd = c => { send({ t: 'cmd', c }); return true; };
   const real = {}; for (const k of ['buildTower', 'upgrade', 'sell', 'useAbility', 'heroAct', 'startWave', 'continueEndless']) real[k] = G[k];
   G.buildTower = (type, cx, cz, h) => isGuest() ? (G.canBuild(type, cx, cz, h) ? (cmd({ a: 'build', type, cx, cz }), G.sfx('build'), { pending: true }) : null) : real.buildTower(type, cx, cz, h);
-  G.upgrade = t => isGuest() ? (G.upgradeCost(t) && G.S.gold >= G.upgradeCost(t) ? cmd({ a: 'up', cx: t.cx, cz: t.cz }) : false) : real.upgrade(t);
+  G.upgrade = (t, br) => isGuest() ? (!(t.lv === 2 && br === undefined) && G.upgradeCost(t, br) && G.S.gold >= G.upgradeCost(t, br) ? cmd({ a: 'up', cx: t.cx, cz: t.cz, br }) : false) : real.upgrade(t, br);
   G.sell = t => isGuest() ? cmd({ a: 'sell', cx: t.cx, cz: t.cz }) : real.sell(t);
   G.useAbility = (h, i, x, z) => isGuest() ? (h.cds[i] > 0 || h.ko > 0 ? false : cmd({ a: 'ab', i, x, z })) : real.useAbility(h, i, x, z);
   G.heroAct = h => { if (!isGuest()) return real.heroAct(h); if (h.ko > 0) return false; const { cx, cz } = G.frontCell(h, !!h.sel); return cmd({ a: 'act', cx, cz, sel: h.sel }); };
   G.startWave = () => isGuest() ? cmd({ a: 'wave' }) : real.startWave();
   G.continueEndless = () => isGuest() ? cmd({ a: 'endless' }) : real.continueEndless();
+  // the newer orders (mark an enemy, pick a gift, the power of the two, a blockade…): G.XC in game.js
+  const realX = G.cmdX; G.cmdX = (n, h, ...p) => isGuest() ? cmd({ a: 'x', n, p }) : realX(n, h, ...p);
   N.cmd = cmd;
 
   /* ---------- the leader carries out the follower's orders with the follower's hero ---------- */
@@ -424,12 +426,13 @@
     NET.cmd = true;
     try {
       if (c.a === 'build') { if (G.S.mode === 'play' && !real.buildTower(c.type, c.cx, c.cz, h)) toastGuest(G.whyNot(c.type, c.cx, c.cz, h)); }
-      else if (c.a === 'up') { const t = tAt(c.cx, c.cz); if (!t || !real.upgrade(t)) toastGuest('Falta oro para mejorar'); }
+      else if (c.a === 'up') { const t = tAt(c.cx, c.cz); if (!t || !real.upgrade(t, c.br === null ? undefined : c.br)) toastGuest('Falta oro para mejorar'); }
+      else if (c.a === 'x') { if (G.S.mode === 'play' && typeof c.n === 'string' && Object.prototype.hasOwnProperty.call(G.XC, c.n)) G.XC[c.n](h, ...(Array.isArray(c.p) ? c.p : [])); }
       else if (c.a === 'sell') { const t = tAt(c.cx, c.cz); if (t) real.sell(t); }
       else if (c.a === 'ab') real.useAbility(h, c.i, c.x === null ? undefined : c.x, c.z === null ? undefined : c.z);
       else if (c.a === 'act') {
         const t = tAt(c.cx, c.cz); h.sel = c.sel || null;
-        if (t) { if (!real.upgrade(t)) toastGuest(G.upgradeCost(t) ? 'Falta oro para mejorar' : 'Esa torre ya está al máximo'); }
+        if (t) { if (t.lv === 2 && t.def.br) NET.out.push(['u', 'branch', [t.cx, t.cz, h.idx]]); else if (!real.upgrade(t)) toastGuest(G.upMsg(t)); }
         else if (!c.sel) toastGuest(h.name + ': elige una torre primero');
         else if (!real.buildTower(c.sel, c.cx, c.cz, h)) toastGuest(G.whyNot(c.sel, c.cx, c.cz, h));
       }
