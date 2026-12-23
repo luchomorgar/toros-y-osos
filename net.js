@@ -9,7 +9,7 @@
    sees a higher one and follows instead of fighting. */
 (() => {
   const NET = G.NET, q = new URLSearchParams(location.search);
-  const PROTO = 6, PREFIX = 'torosyosos-v1-', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const PROTO = 7, PREFIX = 'torosyosos-v1-', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   // The room server (the server/ folder of the project). While it's empty, rooms go through PeerJS.
   // ?srv=<address> tries another server (ws://localhost:8787 for a local test) and ?srv=off skips it.
   const SERVER_URL = '';
@@ -426,7 +426,7 @@
     NET.cmd = true;
     try {
       if (c.a === 'build') { if (G.S.mode === 'play' && !real.buildTower(c.type, c.cx, c.cz, h)) toastGuest(G.whyNot(c.type, c.cx, c.cz, h)); }
-      else if (c.a === 'up') { const t = tAt(c.cx, c.cz); if (!t || !real.upgrade(t, c.br === null ? undefined : c.br)) toastGuest('Falta oro para mejorar'); }
+      else if (c.a === 'up') { const t = tAt(c.cx, c.cz); if (t && !real.upgrade(t, c.br === null ? undefined : c.br)) toastGuest(G.upMsg(t)); }
       else if (c.a === 'x') { if (G.S.mode === 'play' && typeof c.n === 'string' && Object.prototype.hasOwnProperty.call(G.XC, c.n)) G.XC[c.n](h, ...(Array.isArray(c.p) ? c.p : [])); }
       else if (c.a === 'sell') { const t = tAt(c.cx, c.cz); if (t) real.sell(t); }
       else if (c.a === 'ab') real.useAbility(h, c.i, c.x === null ? undefined : c.x, c.z === null ? undefined : c.z);

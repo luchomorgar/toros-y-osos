@@ -466,7 +466,7 @@
     dmg: [7, 11, 17, 9, 78], rate: [.6, .55, .5, .2, 1.9], range: [3.3, 3.6, 3.9, 4, 4.6], slow: [.2, .25, .3, .3, .4], slowT: 1.2, every: [6, 5, 4, 9, 1], frz: [.7, .8, .9, .6, 1.1], multi: [1, 1, 1, 2, 1], splash: [0, 0, 0, 0, 1.3], splashX: .6, heldX: [1, 1, 1, 1, 1.3], airX: 1.5,
     rows(R, l, v) { R.push(['A lo que vuela', '+50%'], ['Congela', v('every') > 1 ? 'cada ' + v('every') + ' bolas' : 'a quien le pega']); } });
   K.addTower('nvLuz', { name: 'Serie de luces', cost: 80, up: [65, 115], mech: 'link', air: false, bulbs: BULBS,
-    desc: 'Un poste solo casi no hace nada: pon dos cerca y entre ellos se tiende una serie de luces. Todo lo que camine bajo el cable se achicharra, sin importar armaduras ni escudos. Tiéndela a lo largo del camino, o de un lado al otro.',
+    desc: 'Un poste solo casi no hace nada: pon dos cerca y entre ellos se tiende una serie de luces. Todo lo que camine bajo el cable se achicharra, sin importar su armadura. Tiéndela a lo largo del camino, o de un lado al otro.',
     br: [{ name: 'Luces de bengala', cost: 230, desc: 'Chispas por todos lados: el cable hace mucho más daño y deja ardiendo a los enemigos.' }, { name: 'Escarcha', cost: 240, desc: 'Luces heladas: bajo el cable los enemigos caminan mucho más lento y reciben más daño de todo.' }],
     dmg: [11, 17, 25, 36, 22], range: [3.3, 3.7, 4.1, 4.3, 4.3], links: [2, 2, 3, 3, 3], width: [.95, 1, 1.05, 1.1, 1.1], burn: [0, 0, 0, 9, 0], burnT: 1.6, slow: [0, 0, 0, 0, .42], slowT: .8, vuln: [0, 0, 0, 0, .2], vulnT: 1 });
   K.addTower('nvPon', { name: 'Olla de ponche', cost: 110, up: [85, 140], mech: 'pulse', air: false, dk: 'magic', snd: 'nvPonche', flash: 0xff9d6a,

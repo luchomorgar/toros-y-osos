@@ -80,6 +80,8 @@
   #tpMode{flex-wrap:wrap;row-gap:3px}#tpMode small{flex-basis:100%}
   #tp{max-height:calc(100% - 170px - env(safe-area-inset-bottom,0px));overflow-y:auto}
   #side{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  /* two hero cards, one over the other, reach 210 px up and covered these */
+  #tp{z-index:6}body:has(.hcard~.hcard) #side,body:has(.hcard~.hcard) #tip{bottom:calc(222px + env(safe-area-inset-bottom,0px))}
   #gift{padding:50px 8px 150px}#giftC{grid-template-columns:1fr;gap:6px}.gcard{flex-direction:row;text-align:left;flex-wrap:wrap;column-gap:8px;padding:7px 9px}.gcard b{flex:1}.gcard small{width:100%}.gcard .gIco{width:34px;height:34px}.gcard .gIco svg,.gcard .gIco img{width:34px;height:34px}
 }
 /* the way back from the statistics is always in sight, also on a phone lying down, where the list scrolls */

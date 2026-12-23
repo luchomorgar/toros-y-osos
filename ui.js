@@ -11,7 +11,7 @@
   for (const k in EN) if (!EN[k].kitE) list.push({ key: 'e_' + k, obj: EN[k].make() });
   const TH0 = G.makeThumbs(list); for (const it of list) G.disposeObj(it.obj);
   // The towers and enemies of the special maps get their picture the first time it is asked for.
-  const TH = new Proxy(TH0, { get(o, k) { if (!(k in o) && typeof k === 'string') { let obj = null; try { if (k[0] === 't') { const i = k.lastIndexOf('_'); obj = VOX.TOWER[k.slice(2, i)](+k.slice(i + 1)); } else if (EN[k.slice(2)]) obj = EN[k.slice(2)].make(); } catch (e) { } o[k] = obj ? G.makeThumbs([{ key: k, obj }])[k] : ''; if (obj) G.disposeObj(obj); } return o[k]; } });
+  const TH = new Proxy(TH0, { get(o, k) { if (!(k in o) && typeof k === 'string') { let obj = null; try { if (k[0] === 't') { const i = k.lastIndexOf('_'); obj = VOX.TOWER[k.slice(2, i)](+k.slice(i + 1)); } else if (k[0] === 'n') obj = G.map.kit.news[k.slice(2)].make(); else if (EN[k.slice(2)]) obj = EN[k.slice(2)].make(); } catch (e) { } o[k] = obj ? G.makeThumbs([{ key: k, obj }])[k] : ''; if (obj) G.disposeObj(obj); } return o[k]; } });
   // Hero portraits follow each player's look, so they are drawn when needed and kept.
   const LT = {}, HFIT = { lucho: { zoom: .36, cy: .2, fit: VOX.hero(0) }, yorka: { zoom: .38, cy: .18, fit: VOX.yorka(0) } };
   function lookThumb(k, L) { const id = k + JSON.stringify(L || 0); if (!LT[id]) { const o = k === 'lucho' ? VOX.hero(L) : VOX.yorka(L); LT[id] = G.makeThumbs([Object.assign({ key: 'x', obj: o }, HFIT[k])]).x; G.disposeObj(o); } return LT[id]; }
@@ -86,6 +86,18 @@
   // Keep the phone screen on while a game is running.
   async function keepAwake(on) { try { if (on && !wake && navigator.wakeLock && !document.hidden) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } else if (!on && wake) { const w = wake; wake = null; await w.release(); } } catch (e) { wake = null; } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && G.S.mode === 'play') keepAwake(true); });
+  // A sideways swipe over a panel, a sheet or the end of the tower bar made Chrome go back a page: out of the game, in the middle of
+  // it. A sideways drag belongs to the page only where something can still scroll that way (or on a slider).
+  {
+    let sx = 0, sy = 0, st = 0;                                            // st: 0 not decided yet, 1 the game's, 2 the page's
+    const roomX = (el, dx) => { for (; el && el !== document.body; el = el.parentElement) if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX) && (dx > 0 ? el.scrollLeft > 0 : el.scrollLeft < el.scrollWidth - el.clientWidth - 1)) return true; return false; };
+    document.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = 0; } }, { passive: true, capture: true });
+    document.addEventListener('touchmove', e => {
+      if (!e.cancelable) return; const q = e.touches[0], dx = q.clientX - sx, dy = q.clientY - sy, el = e.target;
+      if (!st && (dx || dy)) st = Math.abs(dx) <= Math.abs(dy) || el.tagName === 'INPUT' || roomX(el, dx) ? 2 : 1;
+      if (st === 1) e.preventDefault();
+    }, { passive: false, capture: true });
+  }
   // iPhone: Safari can still zoom the whole page with two fingers, and the game has no way to undo it. Stop it, and undo it if it happens anyway.
   for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
@@ -107,10 +119,11 @@
 
   /* ---------- controls per player ---------- */
   // e.code keys, so they work the same on Spanish and English keyboards.
+  const DIG = [1, 2, 3, 4, 5, 6, 7, 8].map(n => 'Digit' + n);      // six towers on most maps, eight at most
   const CTRL = {
-    solo: { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ab: ['KeyQ', 'KeyE'], act: ['KeyF'], cycle: ['KeyR'], pick: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'], label: { ab: ['Q', 'E'], act: 'F', cycle: 'R', move: 'WASD o flechas', pick: '1 a 6' } },
-    p0: { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], ab: ['KeyQ', 'KeyE'], act: ['KeyF'], cycle: ['KeyR'], pick: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'], label: { ab: ['Q', 'E'], act: 'F', cycle: 'R', move: 'W A S D', pick: '1 a 6' } },
-    p1: { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], ab: ['KeyK', 'KeyL'], act: ['Period', 'Enter', 'NumpadEnter'], cycle: ['Comma'], pick: ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5', 'Numpad6'], label: { ab: ['K', 'L'], act: '.', cycle: ',', move: 'Flechas', pick: 'Numpad 1 a 6' } }
+    solo: { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ab: ['KeyQ', 'KeyE'], act: ['KeyF'], cycle: ['KeyR'], pick: DIG, label: { ab: ['Q', 'E'], act: 'F', cycle: 'R', move: 'WASD o flechas', pick: '1 a ' } },
+    p0: { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], ab: ['KeyQ', 'KeyE'], act: ['KeyF'], cycle: ['KeyR'], pick: DIG, label: { ab: ['Q', 'E'], act: 'F', cycle: 'R', move: 'W A S D', pick: '1 a ' } },
+    p1: { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], ab: ['KeyK', 'KeyL'], act: ['Period', 'Enter', 'NumpadEnter'], cycle: ['Comma'], pick: DIG.map(k => k.replace('Digit', 'Numpad')), label: { ab: ['K', 'L'], act: '.', cycle: ',', move: 'Flechas', pick: 'Numpad 1 a ' } }
   };
   const ctrlOf = h => G.S.online ? (h.idx === G.NET.me ? CTRL.solo : null) : G.S.coop ? CTRL['p' + h.idx] : CTRL.solo;
   // Online, either phone can be running the game (the leader) or mirroring the other one (a guest game).
@@ -128,7 +141,7 @@
   function showTip(html) { tip.innerHTML = html || ''; tip.classList.toggle('hidden', !html); }
   let barKey = '';
   function buildBar() {
-   const keys = G.towerKeys(), id = keys.join(); if (id === barKey) return; barKey = id; KEYS = keys.slice(); for (const k in btns) { btns[k].remove(); delete btns[k]; }
+   const keys = G.towerKeys(), id = keys.join(); if (id === barKey) return; barKey = id; KEYS = keys.slice(); bar.classList.toggle('many', KEYS.length > 6); for (const k in btns) { btns[k].remove(); delete btns[k]; }
    KEYS.forEach((k, i) => {
     const b = document.createElement('button'); b.className = 'tb'; b.id = 'tb-' + k; b.setAttribute('aria-label', `${TW[k].name}, ${TW[k].cost} de oro`);
     b.innerHTML = `<kbd>${i + 1}</kbd><span class="dots"><b style="background:${HCOL[0]}"></b><b style="background:${HCOL[1]}"></b></span><img alt="" src="${TH['t_' + k + '_1']}"><span>${coin}<em class="cst" style="font-style:normal">${TW[k].cost}</em></span>`;
@@ -147,7 +160,7 @@
   }
   // The panel opens under the finger: the click of that same tap must not press one of its buttons (it used to sell or
   // upgrade the tower, or choose its speciality, by accident). The panel ignores clicks for a moment after it opens.
-  let tpAt = 0;
+  let tpAt = 0, tpT = null, tpL = -1;   // a tower that reaches its last common level changes the buttons under the finger: the second tap of a double tap sold it
   tp.addEventListener('click', e => { if (performance.now() - tpAt < 380) { e.stopPropagation(); e.preventDefault(); } }, true);
   function selectTower(t) {
     if (t && t !== sel.tower) tpAt = performance.now();
@@ -157,14 +170,14 @@
     fillPanel();
   }
   function setAim(a) {
-    document.querySelectorAll('.abil').forEach(b => b.classList.remove('aim')); sel.aim = a; G.aimDisc.visible = false;
+    document.querySelectorAll('.abil').forEach(b => b.classList.remove('aim')); sel.aim = a; if (a) sel.blk = false; G.aimDisc.visible = false;
     if (!a) return; const h = G.heroes[a.h], ab = h.def.ab[a.i];
     sel.build = null; sel.tower = null; tp.classList.add('hidden'); G.setGhost('m', null); G.hideRing(); for (const x of KEYS) btns[x].classList.remove('sel');
     cards[a.h].ab[a.i].classList.add('aim'); G.aimDisc.scale.setScalar(ab.aim); G.aimDisc.material.color.set(ab.col || (a.i === 0 && h.key === 'yorka' ? 0x9fe3ff : 0xffc83d));
     showTip(`<b>${ab.name}</b><br><span>Toca el lugar donde quieres usarla.</span>`);
   }
   function fillPanel() {
-    const t = sel.tower; if (!t) return; const d = t.def, lv = t.lv, nx = lv < 2 ? lv + 1 : -1, row = (a, v, n) => `<dt>${a}</dt><dd>${v}${n !== undefined && nx >= 0 && n !== v ? ` <em>→ ${n}</em>` : ''}</dd>`;
+    const t = sel.tower; if (!t) return; if (t === tpT && t.lv !== tpL && t.lv >= 2) tpAt = performance.now() + 250; tpT = t; tpL = t.lv; const d = t.def, lv = t.lv, nx = lv < 2 ? lv + 1 : -1, row = (a, v, n) => `<dt>${a}</dt><dd>${v}${n !== undefined && nx >= 0 && n !== v ? ` <em>→ ${n}</em>` : ''}</dd>`;
     $('#tpImg').src = TH[`t_${t.type}_${lv + 1}`]; $('#tpName').textContent = d.name; $('#tpLv').textContent = lv > 2 ? '★★★ ' + d.br[lv - 3].name : '★'.repeat(lv + 1) + '☆'.repeat(2 - lv); $('#tpDesc').textContent = lv > 2 ? d.br[lv - 3].desc : d.desc;
     let h = '';
     if (d.kit) { const R = KIT.rows(d, lv), N = nx >= 0 ? KIT.rows(d, nx) : []; for (const [a, v] of R) { const n = N.find(r => r[0] === a); h += row(a, v, n ? n[1] : undefined); } for (const n of N) if (!R.some(r => r[0] === n[0])) h += `<dt>${n[0]}</dt><dd><em>→ ${n[1]}</em></dd>`; h += d.income ? row('Ha generado', t.earned) : row('Bajas', t.kills); }
@@ -223,6 +236,18 @@
 
   /* ---------- messages from the game ---------- */
   const floats = $('#floats'), v3 = new T.Vector3();
+  // Lucho asked for these cards to stay twice as long as they did, and a bit more: 15 s each (they wait while the game is paused). A tap takes one away.
+  const CARD_T = 15, cardQ = [], cardOn = [];
+  function card(img, tag, name, desc) { cardQ.push([img, tag, name, desc]); if (cardQ.length > 5) cardQ.shift(); }
+  function clearCards() { cardQ.length = 0; cardOn.length = 0; $('#cards').innerHTML = ''; }
+  function tickCards(dt) {
+    if (G.S.paused) return; const max = innerWidth < 700 || innerHeight < 560 ? 1 : 2;
+    for (let i = cardOn.length - 1; i >= 0; i--) { const c = cardOn[i]; c.t -= dt; if (c.t <= .5 && !c.out) { c.out = 1; c.el.classList.add('out'); } if (c.t <= 0) { c.el.remove(); cardOn.splice(i, 1); } }
+    while (cardQ.length && cardOn.length < max) {
+      const [img, tag, name, desc] = cardQ.shift(), el = document.createElement('div'), c = { el, t: CARD_T }; el.className = 'ecard glass';
+      el.innerHTML = `<img alt="" src="${img}"><div><small>${tag}</small><b>${name}</b><p>${desc}</p></div>`; el.onclick = () => { c.t = Math.min(c.t, .5); }; $('#cards').appendChild(el); cardOn.push(c);
+    }
+  }
   G.ui = {
     market(m) {
       const box = $('#mkt'), mp = G.S.map, on = !!(mp && mp.market), day = m.day || (mp && (mp.market === 'office' || mp.market === 'beach'));
@@ -234,15 +259,18 @@
     meeting() { if (G.mapFx && G.mapFx.meeting) G.mapFx.meeting(); },
     // a tower that is ready for its speciality: open its panel for the player who asked
     branch(cx, cz, idx) { if (G.S.online && idx !== G.NET.me) return; const t = Wd.inb(cx, cz) && Wd.tower[Wd.I(cx, cz)]; if (t) { G.sfx('click'); selectTower(t); } },
-    toast(text, cls = '') { const b = $('#toasts'); while (b.childElementCount > 2) b.firstChild.remove(); const el = document.createElement('div'); el.className = 'toast glass ' + cls; el.textContent = text; b.appendChild(el); setTimeout(() => el.remove(), 3100); },
-    float(text, x, y, z, cls) { if (floats.childElementCount > 26) return; v3.set(x, y, z).project(G.camera); const r = canvas.getBoundingClientRect(), el = document.createElement('div'); el.className = 'float ' + cls; el.textContent = text; el.style.left = (v3.x + 1) / 2 * r.width + 'px'; el.style.top = (1 - v3.y) / 2 * r.height + 'px'; floats.appendChild(el); setTimeout(() => el.remove(), 1000); },
-    banner(a, b) { const el = $('#banner'); el.firstChild.textContent = a; el.lastChild.textContent = b || ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); },
-    newEnemy(k) { const b = $('#cards'); while (b.childElementCount > 1) b.firstChild.remove(); const el = document.createElement('div'); el.className = 'ecard glass'; el.innerHTML = `<img alt="" src="${TH['e_' + k]}"><div><small>${EN[k].boss ? 'Jefe' : 'Enemigo nuevo'}</small><b>${EN[k].name}</b><p>${EN[k].desc}</p></div>`; b.appendChild(el); setTimeout(() => el.remove(), 7100); },
+    toast(text, cls = '') { const b = $('#toasts'); while (b.childElementCount > 2) b.firstChild.remove(); const el = document.createElement('div'); el.className = 'toast glass ' + cls; el.textContent = text; b.appendChild(el); setTimeout(() => el.remove(), 4600); },
+    float(text, x, y, z, cls) { if (floats.childElementCount > 26) return; v3.set(x, y, z).project(G.camera); const r = canvas.getBoundingClientRect(), el = document.createElement('div'); el.className = 'float ' + cls; el.textContent = text; el.style.left = (v3.x + 1) / 2 * r.width + 'px'; el.style.top = (1 - v3.y) / 2 * r.height + 'px'; floats.appendChild(el); setTimeout(() => el.remove(), cls === 'say' ? 2700 : 1000); },
+    banner(a, b) { const el = $('#banner'); el.firstChild.textContent = a; el.lastChild.textContent = b || ''; el.style.setProperty('--k', Math.max(.55, Math.min(1, 17 / a.length)));      // a long title is written smaller
+      el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); },
+    // The card of a new enemy, a boss or an event. Two at a time (one on a phone); the rest wait for their turn, so none is missed.
+    newEnemy(k) { const e = EN[k]; if (e) card(TH['e_' + k], e.tag || (e.boss ? 'Jefe' : 'Enemigo nuevo'), e.name, e.desc); },
+    news(k) { const n = G.map.kit && G.map.kit.news && G.map.kit.news[k]; if (n) card(TH['n_' + k], n.tag || 'Evento', n.name, n.desc); },
     end(win) {
       const S = G.S, m = G.map, w = win ? S.wave : S.wave - 1; selectBuild(null); keepAwake(false);
       const tt = m.txt && m.txt.end ? m.txt.end : m.market === 'office' ? ['¡Sobrevivieron al año fiscal!', 'Recursos Humanos colapsó'] : m.market === 'beach' ? ['¡Salvaron las vacaciones!', 'Se acabó el todo incluido'] : m.market ? ['¡La Bolsa está a salvo!', 'Cayó la Bolsa'] : m.key === 'valdoro' ? ['¡Valdoro resiste!', 'Valdoro cayó'] : ['¡Castillo a salvo!', 'El castillo cayó'];
       $('#endT').textContent = tt[win ? 0 : 1]; $('#endRec').classList.toggle('hidden', !(w > runBest && w > 0));
-      $('#endP').textContent = win ? `Superaron las ${S.maxW || 20} oleadas en ${S.diff.name.toLowerCase()} con ${S.lives} vidas.` : `Resistieron hasta la oleada ${S.wave} en ${S.diff.name.toLowerCase()}.`;
+      $('#endP').textContent = win ? `Superaron las ${S.maxW || G.fullWaves(S.map)} oleadas en ${S.diff.name.toLowerCase()} con ${S.lives} vidas.` : `Resistieron hasta la oleada ${S.wave} en ${S.diff.name.toLowerCase()}.`;
       let h = `<dt>Enemigos derrotados</dt><dd>${S.kills}</dd><dt>Oro ganado</dt><dd>${S.earned}</dd><dt>Torres en pie</dt><dd>${G.towers.length}</dd>`;
       for (const o of G.heroes) h += `<dt>${o.name}: nivel y bajas</dt><dd>${o.lv} · ${o.kills}</dd>`;
       if (S.coop) h += `<dt>Combos en pareja</dt><dd>${G.heroes.reduce((a, o) => a + o.combos, 0)}</dd>`;
@@ -284,7 +312,7 @@
   const saveMenu = () => { try { localStorage.setItem('toros-osos-menu', JSON.stringify({ diff, coop, hero: heroPick, map: mapKey, looks: MY, rules })); } catch (e) { } };
   applyLooks();
   if (mapKey !== G.map.key) G.loadMap(mapKey); else G.toMenu();
-  const ctlList = c => [`<kbd>${c.label.move}</kbd> caminar`, `<kbd>${c.label.pick}</kbd> o <kbd>${c.label.cycle}</kbd> elegir torre`, `<kbd>${c.label.act}</kbd> construir o mejorar la torre de enfrente`, `<kbd>${c.label.ab[0]}</kbd> <kbd>${c.label.ab[1]}</kbd> habilidades`];
+  const ctlList = c => [`<kbd>${c.label.move}</kbd> caminar`, `<kbd>${c.label.pick + KEYS.length}</kbd> o <kbd>${c.label.cycle}</kbd> elegir torre`, `<kbd>${c.label.act}</kbd> construir o mejorar la torre de enfrente`, `<kbd>${c.label.ab[0]}</kbd> <kbd>${c.label.ab[1]}</kbd> habilidades`];
   const RULES = [['gold', 'Oro inicial', [[0, 'Normal'], [300, '+300'], [1000, '+1000']]], ['lives', 'Vidas', [['normal', 'Normales'], ['double', 'El doble'], ['one', 'Solo una']]], ['waves', 'Oleadas', [[10, '10'], [20, '20'], [0, 'Sin fin']]]];
   const ro = () => online && Net.role === 'guest';
 
@@ -340,7 +368,7 @@
     const dv = $('#diff'); dv.innerHTML = '';
     for (const k in G.DIFF) { const b = document.createElement('button'), best = G.bestFor(mapKey, coop, k); b.className = k === diff ? 'on' : ''; b.disabled = ro() && k !== diff; b.innerHTML = `${G.DIFF[k].name}<small>${best ? 'Récord: oleada ' + best : G.DIFF[k].lives + ' vidas'}</small>`; b.onclick = () => { if (ro()) return; diff = k; G.sfx('click'); saveMenu(); drawMenu(); }; dv.appendChild(b); }
     const rl = $('#rules'); rl.innerHTML = '';
-    for (const [key, label, opts] of RULES) { const row = document.createElement('div'); row.className = 'rrow'; row.innerHTML = `<span>${label}</span>`; for (const [v, t] of opts) { const b = document.createElement('button'); b.textContent = t; b.className = rules[key] === v ? 'on' : ''; b.disabled = ro() && rules[key] !== v; b.onclick = () => { if (ro()) return; rules[key] = v; G.sfx('click'); saveMenu(); drawMenu(); }; row.appendChild(b); } rl.appendChild(row); }
+    for (const [key, label, opts] of RULES) { const row = document.createElement('div'); row.className = 'rrow'; row.innerHTML = `<span>${label}</span>`; for (const [v, t] of opts) { const b = document.createElement('button'); b.textContent = key === 'waves' && v === 20 ? G.fullWaves(G.MAPS[mapKey]) : t; b.className = rules[key] === v ? 'on' : ''; b.disabled = ro() && rules[key] !== v; b.onclick = () => { if (ro()) return; rules[key] = v; G.sfx('click'); saveMenu(); drawMenu(); }; row.appendChild(b); } rl.appendChild(row); }
     drawOnline();
   }
   // The online room: which game the two play. The owner chooses; the partner sees the owner's choice (it comes in the lobby message).
@@ -474,7 +502,7 @@
     applyLooks();
     G.NET.me = d.me; G.startMirror(d.diff, d.rules); G.S.online = true; G.S.gid = d.gid; diff = d.diff; rules = Object.assign({ gold: 0, lives: 'normal', waves: 20 }, d.rules); runBest = G.bestFor(G.map.key, true, d.diff);
     sel.hero = d.me; selectBuild(null); buildCards();
-    for (const id of ['#menu', '#end', '#pause', '#coopHelp']) $(id).classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#cards').innerHTML = ''; $('#toasts').innerHTML = ''; $('#tint').classList.remove('on');
+    for (const id of ['#menu', '#end', '#pause', '#coopHelp']) $(id).classList.add('hidden'); $('#hud').classList.remove('hidden'); clearCards(); $('#toasts').innerHTML = ''; $('#tint').classList.remove('on');
     resetCam(); waveKey = ''; lastGold = -1; keepAwake(true);
     const back = d.ck && d.ck.S && d.ck.S.wave > 0 && d.ck.S.t > 5;   // a saved game picked up again
     howPause(); G.ui.toast(back ? '¡Siguen con la partida guardada! Tú eres ' + HERO[mine].name + ', en el ' + G.map.halfNames[d.me] : '¡Conectados! Tú eres ' + HERO[mine].name + ' y construyes en el ' + G.map.halfNames[d.me], 'good');
@@ -503,7 +531,7 @@
   }
 
   function enterGame() {
-    for (const id of ['#menu', '#end', '#pause', '#coopHelp']) $(id).classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#cards').innerHTML = ''; $('#toasts').innerHTML = '';
+    for (const id of ['#menu', '#end', '#pause', '#coopHelp']) $(id).classList.add('hidden'); $('#hud').classList.remove('hidden'); clearCards(); $('#toasts').innerHTML = '';
     resetCam(); setSpeed(1); waveKey = ''; lastGold = -1; keepAwake(true); saveT = 0;
     howPause();
   }
@@ -601,7 +629,7 @@
     $('#recStats').innerHTML = [['Partidas', s.games], ['Victorias', s.wins], ['Mejor oleada', s.wave], ['Enemigos', s.kills], ['Oro ganado', s.gold], ['Torres', s.towers]].map(([t, v]) => `<div class="stat"><b>${n(v)}</b><span>${t}</span></div>`).join('');
     document.querySelectorAll('#recMode button').forEach(b => b.classList.toggle('on', (b.dataset.m === 'coop') === recCoop));
     const D = Object.keys(G.DIFF); let h = '<tr><th>Mapa</th>' + D.map(k => `<th>${G.DIFF[k].name}</th>`).join('') + '</tr>';
-    for (const k of mapList()) h += `<tr><td>${G.MAPS[k].name}</td>` + D.map(d => { const b = G.bestFor(k, recCoop, d); return `<td class="${b >= 20 ? 'win' : b ? '' : 'no'}">${b >= 20 ? b + ' ★' : b || '–'}</td>`; }).join('') + '</tr>';
+    for (const k of mapList()) h += `<tr><td>${G.MAPS[k].name}</td>` + D.map(d => { const b = G.bestFor(k, recCoop, d); const all = b >= G.fullWaves(G.MAPS[k]); return `<td class="${all ? 'win' : b ? '' : 'no'}">${all ? b + ' ★' : b || '–'}</td>`; }).join('') + '</tr>';
     $('#recTable').innerHTML = h;
   }
   document.querySelectorAll('#recMode button').forEach(b => b.onclick = () => { recCoop = b.dataset.m === 'coop'; G.sfx('click'); drawRecords(); });
@@ -681,13 +709,13 @@
     else if (howTab === 'torres') h = '<div class="list">' + G.towerKeys().map(k => { const d = TW[k]; return it(TH['t_' + k + '_3'], d.cost + ' de oro', d.name, d.desc + (d.br ? ' <em>Especialidades: ' + d.br[0].name + ' o ' + d.br[1].name + '.</em>' : '')); }).join('') + '</div><p class="note">' + (m.kit ? 'Cada torre se mejora dos veces y después eliges una de sus dos especialidades. ' : 'Cada torre se mejora dos veces. ') + 'Al venderla recuperas el 70% de lo que gastaste.</p>';
     else if (howTab === 'enemigos') {
       const sw = m.swap || {}, keys = [];
-      if (m.kit) { for (const w of m.kit.waves) for (const g of w) if (EN[g[0]] && !keys.includes(g[0])) keys.push(g[0]); }
+      if (m.kit) { for (const w of m.kit.waves) for (const g of w) if (EN[g[0]] && !keys.includes(g[0])) keys.push(g[0]); for (const k of m.kit.extra || []) if (EN[k] && !keys.includes(k)) keys.push(k); }
       else for (const b of ['s', 'g', 'w', 'o', 'b', 'h', 'S', 't', 'B', 'T', 'K', 'R']) { const v = sw[b]; for (const k of Array.isArray(v) ? v : [v || b]) if (EN[k] && !keys.includes(k)) keys.push(k); }
-      h = `<p class="note">Enemigos de <b>${m.name}</b>. Cambia el mapa en Nueva partida para ver otros.</p><div class="list">` + keys.map(k => { const e = EN[k]; return it(TH['e_' + k], e.boss ? 'Jefe' : e.fly ? 'Vuela' : 'Enemigo', e.name, e.desc); }).join('') + '</div>';
+      h = `<p class="note">Enemigos de <b>${m.name}</b>. Cambia el mapa en Nueva partida para ver otros.</p><div class="list">` + keys.map(k => { const e = EN[k]; return it(TH['e_' + k], e.tag ? e.tag : e.boss ? 'Jefe' : e.fly ? 'Vuela' : 'Enemigo', e.name, e.desc); }).join('') + '</div>';
     }
     else if (howTab === 'heroes') h = '<div class="list">' + ['lucho', 'yorka'].map(k => { const d = m.kit && m.kit.heroes && m.kit.heroes[k] ? Object.assign({}, HERO[k], m.kit.heroes[k]) : HERO[k]; return `<div class="it top"><img alt="" src="${hth(k)}"><div><span class="tag">${d.role}</span><b>${d.name}</b>${d.ab.map(a => `<p><em>${a.name}:</em> ${a.desc}</p>`).join('')}</div></div>`; }).join('') + '</div>' + (m.kit && m.kit.duo ? `<div class="list"><div class="it top"><div class="duoIt">${m.kit.duo.icon || ''}</div><div><span class="tag">Los dos juntos</span><b>${m.kit.duo.name}</b><p>${m.kit.duo.desc}</p><p><em>Se carga con cada enemigo derrotado. En pareja tienen que estar cerca uno del otro para usarlo.</em></p></div></div></div>` : '') + '<p class="note">Suben hasta nivel 10. Si caen, vuelven en 8 segundos; en pareja, acércate al otro para levantarlo más rápido. Si los dos golpean al mismo enemigo, hacen combo.</p>';
     else h = `<h3 class="lbl">En el celular</h3><ul class="how"><li><b>Construir:</b> elige una torre abajo, toca el lugar y vuelve a tocar para confirmar.</li><li><b>Mover al héroe:</b> toca el suelo.</li><li><b>Cámara:</b> arrastra con un dedo y pellizca para acercar.</li><li><b>Torres:</b> toca una torre para mejorarla o venderla.</li></ul>`
-      + `<h3 class="lbl">Con teclado</h3><ul class="how"><li><kbd>WASD</kbd> o <kbd>flechas</kbd> caminar · <kbd>1</kbd>–<kbd>6</kbd> elegir torre · <kbd>F</kbd> construir enfrente.</li><li><kbd>Q</kbd> <kbd>E</kbd> habilidades · <kbd>Espacio</kbd> oleada · <kbd>T</kbd> velocidad · <kbd>P</kbd> pausa.</li><li><b>Juntos en la misma compu:</b> Yorka usa <kbd>flechas</kbd>, <kbd>.</kbd> construye, <kbd>,</kbd> cambia de torre y <kbd>K</kbd> <kbd>L</kbd> habilidades.</li></ul>`
+      + `<h3 class="lbl">Con teclado</h3><ul class="how"><li><kbd>WASD</kbd> o <kbd>flechas</kbd> caminar · <kbd>1</kbd>–<kbd>${m.kit ? m.kit.towers.length : 6}</kbd> elegir torre · <kbd>F</kbd> construir enfrente.</li><li><kbd>Q</kbd> <kbd>E</kbd> habilidades · <kbd>Espacio</kbd> oleada · <kbd>T</kbd> velocidad · <kbd>P</kbd> pausa.</li><li><b>Juntos en la misma compu:</b> Yorka usa <kbd>flechas</kbd>, <kbd>.</kbd> construye, <kbd>,</kbd> cambia de torre y <kbd>K</kbd> <kbd>L</kbd> habilidades.</li></ul>`
       + `<h3 class="lbl">Con control</h3><ul class="how"><li>Stick para caminar, <kbd>A</kbd> construye, <kbd>X</kbd> <kbd>Y</kbd> habilidades, <kbd>LB</kbd> <kbd>RB</kbd> cambian de torre.</li><li>Con un control juega Yorka; con dos, cada quien el suyo.</li></ul>`;
     $('#howBody').innerHTML = h;
   }
@@ -762,13 +790,13 @@
   } else go('home', true);
   function padNote() { const n = pads().length; $('#padInfo').textContent = (n ? `Mandos conectados: ${n}. ${n === 1 ? 'El mando es de Yorka.' : 'Mando 1 Lucho, mando 2 Yorka.'} Stick para caminar, A construye, X y Y habilidades, LB y RB cambian de torre. ` : '') + 'El mouse o el dedo sirven para los dos: toca un retrato para elegir a quién mueves.'; }
   function howPause() {
-    $('#howPause').innerHTML = touchy && !G.S.coop || touchy && G.S.online
+    $('#howPause').innerHTML = (touchy && !G.S.coop || touchy && G.S.online
       ? '<li><b>Construir:</b> elige una torre abajo, toca el lugar y vuelve a tocar para confirmar.</li><li><b>Héroe:</b> toca el suelo para moverlo. Las habilidades están junto a su retrato.</li><li><b>Cámara:</b> arrastra con un dedo y pellizca para acercar.</li>'
       : G.S.online
       ? '<li><kbd>WASD</kbd> o <kbd>flechas</kbd> caminar · <kbd>1</kbd>–<kbd>6</kbd> torre · <kbd>F</kbd> construir enfrente.</li><li><kbd>Q</kbd> <kbd>E</kbd> habilidades · <kbd>Espacio</kbd> oleada · <kbd>T</kbd> velocidad.</li><li>La pausa y la velocidad son para los dos.</li>'
       : G.S.coop
       ? '<li><b>Lucho:</b> <kbd>WASD</kbd> caminar, <kbd>1</kbd>–<kbd>6</kbd> o <kbd>R</kbd> torre, <kbd>F</kbd> construir, <kbd>Q</kbd> <kbd>E</kbd> habilidades.</li><li><b>Yorka:</b> <kbd>flechas</kbd> caminar, <kbd>,</kbd> torre, <kbd>.</kbd> construir, <kbd>K</kbd> <kbd>L</kbd> habilidades.</li><li><kbd>Espacio</kbd> oleada · <kbd>T</kbd> velocidad · <kbd>P</kbd> pausa · <kbd>M</kbd> sonido.</li>'
-      : '<li><kbd>WASD</kbd> o <kbd>flechas</kbd> caminar · <kbd>1</kbd>–<kbd>6</kbd> torre · <kbd>F</kbd> construir enfrente.</li><li><kbd>Q</kbd> <kbd>E</kbd> habilidades (se lanzan donde está el mouse).</li><li><kbd>Espacio</kbd> oleada · <kbd>T</kbd> velocidad · <kbd>U</kbd>/<kbd>X</kbd> mejorar o vender · <kbd>Z</kbd>/<kbd>C</kbd> girar cámara.</li>';
+      : '<li><kbd>WASD</kbd> o <kbd>flechas</kbd> caminar · <kbd>1</kbd>–<kbd>6</kbd> torre · <kbd>F</kbd> construir enfrente.</li><li><kbd>Q</kbd> <kbd>E</kbd> habilidades (se lanzan donde está el mouse).</li><li><kbd>Espacio</kbd> oleada · <kbd>T</kbd> velocidad · <kbd>U</kbd>/<kbd>X</kbd> mejorar o vender · <kbd>Z</kbd>/<kbd>C</kbd> girar cámara.</li>').replace('–<kbd>6</kbd>', '–<kbd>' + KEYS.length + '</kbd>');
   }
   // Back to the menu. Online, leaving a game takes both phones back to the room (tell=false: the partner already left).
   function toMenu(tell = true) {
@@ -818,7 +846,7 @@
   canvas.addEventListener('pointerleave', () => { hover.on = false; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('wheel', e => { e.preventDefault(); G.cam.zoom *= Math.exp(e.deltaY * .0012); clampCam(); }, { passive: false });
-  function cancel() { if (sel.build || sel.aim || sel.tower) { selectBuild(null); } }
+  function cancel() { if (sel.build || sel.aim || sel.tower || sel.blk) { selectBuild(null); } }
   function click(cx, cy, touch, shift) {
     const S = G.S; if (S.mode !== 'play' || S.paused) return; const g = ground(cx, cy); if (!g) return; const h = activeHero();
     if (sel.aim) { if (G.useAbility(G.heroes[sel.aim.h], sel.aim.i, g.x, g.z)) { setAim(null); showTip(''); } return; }
@@ -841,7 +869,7 @@
   let tipMark = false;
   function enemyAt(cx, cy, touch) {
     const r = canvas.getBoundingClientRect(); let best = null, bd = touch ? 30 : 22;
-    for (const e of G.enemies) { if (e.alive === false || e.hid || !e.g) continue; v3.set(e.x, (e.y || 0) + e.g.H * .5, e.z).project(G.camera); const d = Math.hypot((v3.x + 1) / 2 * r.width + r.left - cx, (1 - v3.y) / 2 * r.height + r.top - cy) - (e.def.boss ? 22 : e.def.big ? 9 : 0); if (d < bd) { bd = d; best = e; } }
+    for (const e of G.enemies) { if (e.alive === false || !e.g) continue; v3.set(e.x, (e.y || 0) + e.g.H * .5, e.z).project(G.camera); const d = Math.hypot((v3.x + 1) / 2 * r.width + r.left - cx, (1 - v3.y) / 2 * r.height + r.top - cy) - (e.def.boss ? 22 : e.def.big ? 9 : 0); if (d < bd) { bd = d; best = e; } }
     return best;
   }
 
@@ -871,12 +899,12 @@
     if (c === 'KeyV' || c === 'KeyJ') return duoClick();
     for (const h of G.heroes) {
       const k = ctrlOf(h); if (!k) continue;
-      const pi = k.pick.indexOf(c); if (pi >= 0) { kbPick(h, KEYS[pi]); h.kb = true; return; }
+      const pi = k.pick.indexOf(c); if (pi >= 0) { if (KEYS[pi]) { kbPick(h, KEYS[pi]); h.kb = true; } return; }
       if (has(k.cycle, c)) return heroCycle(h);
       if (has(k.act, c)) { h.kb = true; return G.heroAct(h); }
       if (has(k.ab, c)) return heroAbility(h, k.ab.indexOf(c));
     }
-    if (c === 'Escape') { if (sel.build || sel.aim || sel.tower) cancel(); else setPause(true); }
+    if (c === 'Escape') { if (sel.build || sel.aim || sel.tower || sel.blk) cancel(); else setPause(true); }
     else if (c === 'KeyT') setSpeed(S.speed % 3 + 1); else if (c === 'KeyM') $('#btnSound').click();
     else if (c === 'KeyU' && sel.tower) $('#tpUp').click(); else if (c === 'KeyX' && sel.tower) $('#tpSell').click();
     else if (c === 'KeyZ') G.cam.yaw -= .2; else if (c === 'KeyC') G.cam.yaw += .2;
@@ -1064,7 +1092,7 @@
       }
     }
     setMusic(S.mode !== 'menu' && S.mode !== 'arcade' && G.map.music || null);
-    hud(); hud2(dt); G.renderer.render(G.scene, G.camera);
+    hud(); hud2(dt); tickCards(Math.min(.25, raw)); G.renderer.render(G.scene, G.camera);
     if (!degraded && SET.quality === 'auto' && S.mode === 'play') { frames++; if (raw > .045) slow++; if (frames >= 120) { if (slow > 70) { degraded = true; applyQuality(); } frames = 0; slow = 0; } }
   }
   // What "Otros juegos" (otros.js) borrows from the menu.

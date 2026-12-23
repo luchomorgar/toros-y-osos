@@ -6,7 +6,7 @@
   const NET = G.NET = { role: null, me: 0, out: [], cmd: false };
   const host = () => NET.role === 'host', guest = () => NET.role === 'guest';
   const sfx = n => { if (host()) NET.out.push(['s', n]); G.sfx && G.sfx(n); };
-  const ui = (f, ...a) => { if (host()) { NET.out.push(['u', f, a]); if (NET.cmd && f === 'toast') return; } G.ui && G.ui[f] && G.ui[f](...a); };
+  const ui = (f, ...a) => { if (host()) { NET.out.push(['u', f, a]); if (NET.cmd && f === 'toast' && a[1] === 'bad') return; } G.ui && G.ui[f] && G.ui[f](...a); };
   const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
 
   const rnd = (a, b) => a + Math.random() * (b - a), d2 = (ax, az, bx, bz) => (ax - bx) * (ax - bx) + (az - bz) * (az - bz);
@@ -194,6 +194,9 @@
     home: { key: 'home', day: 1, name: 'Home office', desc: 'Torres y mejoras 25% más baratas, pero disparan 10% más lento.', gold: 1, spd: 1, hp: 1, cost: .75, fire: .9, tone: 'down' },
     cierre: { key: 'cierre', day: 1, name: 'Cierre de mes', desc: '+50% de oro por enemigo. Dicen que esta vez sí cierran a tiempo…', gold: 1.5, spd: 1.1, hp: 1, cost: 1, rush: 'auditoria', tone: 'hot' },
     auditoria: { key: 'auditoria', day: 1, alarm: 1, name: '¡Auditoría!', desc: 'Llegó la auditoría sorpresa: enemigos más rápidos y más duros.', gold: 1, spd: 1.25, hp: 1.15, cost: 1, tone: 'alarm' },
+    // Hora de salida: the two surprises of the office. That map has no market: it sets them itself for one wave (mapa-oficina.js)
+    entrega: { key: 'entrega', day: 1, proper: 1, alarm: 1, name: '¡Se adelantó la entrega!', desc: 'Siempre sí era para hoy: enemigos más rápidos y más duros, pero +50% de oro.', gold: 1.5, spd: 1.25, hp: 1.15, cost: 1, tone: 'alarm' },
+    dueno: { key: 'dueno', day: 1, proper: 1, name: '¡Viene el dueño!', desc: 'Todos corren para que los vean trabajando: los enemigos y también tus torres.', gold: 1, spd: 1.35, hp: 1, cost: 1, fire: 1.25, tone: 'hot' },
     // El Olimpo: the mood of the gods on each wave
     calma: { key: 'calma', day: 1, proper: 1, quiet: 1, name: 'Los dioses duermen', desc: 'Nadie se mete. Un día normal en el Olimpo.', gold: 1, spd: 1, hp: 1, cost: 1, tone: '' },
     atenea: { key: 'atenea', day: 1, proper: 1, name: 'Favor de Atenea', desc: 'La diosa de la estrategia está de su lado: tus torres disparan 25% más rápido.', gold: 1, spd: 1, hp: 1, cost: 1, fire: 1.25, tone: 'up' },
@@ -280,6 +283,9 @@
     normal: { name: 'Normal', hp: 1, spd: 1, lives: 20, gold: 250, bounty: 1 },
     hard: { name: 'Difícil', hp: 1.3, spd: 1.08, lives: 12, gold: 230, bounty: .95 }
   };
+  // How many waves a map has (twenty, unless it brings its own). In the rules, 20 means «all of them».
+  G.fullWaves = m => m && m.kit && m.kit.waves ? m.kit.waves.length : WAVES.length;
+  const maxWaves = (n, m) => n === undefined || n === 20 ? G.fullWaves(m) : n;
   G.waveMul = w => (1 + .12 * (w - 1)) * Math.pow(1.04, w - 1);
   function waveGroups(n) {
     const m = S.map || G.map, sw = m.swap || {}, single = !m.paths.S;
@@ -289,7 +295,7 @@
     return g.flatMap(([t, c, gap, delay, lane]) => [[t, Math.ceil(c * .6), gap, delay, lane], [t, Math.ceil(c * .6), gap, delay + gap * .5, lane === 'N' ? 'S' : 'N']]);
   }
   function rawGroups(n) {
-    const kw = (S.map || G.map).kit;            // a special map has its own twenty waves, and its own way of going on after them
+    const kw = (S.map || G.map).kit;            // a special map has its own waves (twenty or more), and its own way of going on after them
     if (kw && kw.waves) return n <= kw.waves.length ? kw.waves[n - 1] : G.KIT.endless(kw, n);
     if (n <= WAVES.length) return WAVES[n - 1];
     const k = n - 20, f = 1 + k * .14, base = { g: [24, .4], w: [20, .45], o: [12, 1.4], b: [16, .6], h: [4, 3], S: [6, 2], t: [3, 5] }, pool = Object.keys(base), out = [];
@@ -414,13 +420,13 @@
     }
     if (d.onHurt) amt = d.onHurt(e, amt, kind, src);
     const real = Math.min(amt, e.hp); e.hp -= amt; if (kind !== 'dot') e.hit = .12;
-    if (e.hp <= 0) { if (src) src.kills = (src.kills || 0) + 1; credit(src, real, true, d.boss); kill(e); return; }
+    if (e.hp <= 0) { if (src) src.kills = (src.kills || 0) + 1; credit(src, real, true, d.boss || (d.last && d.last(e))); kill(e); return; }   // last: what is left of a boss that split
     credit(src, real);
     if (d.phases) while (e.alive && e.ph < d.phases.length && e.hp <= e.max * d.phases[e.ph][0]) d.phases[e.ph++][1](e, G.core);   // a boss changes as it loses health
   }
   function kill(e) {
     e.alive = false; removeEnemy(e);
-    const d = e.def, gold = Math.round(d.gold * S.diff.bounty * S.mk.gold * (S.mod ? S.mod.bounty : 1));
+    const d = e.def, gold = Math.round((d.pay ? d.pay(e, S) : d.gold) * S.diff.bounty * S.mk.gold * (S.mod ? S.mod.bounty : 1));   // pay: worth more gold than experience
     burst(e.x, e.y + .3, e.z, d.col, d.boss ? 70 : d.big ? 24 : 10, d.boss ? 5 : 3, d.boss ? .2 : .11);
     S.gold += gold; S.earned += gold; S.kills++; ui('float', '+' + gold, e.x, e.y + e.g.H + .2, e.z, 'gold');
     heroXp(d.gold);
@@ -431,6 +437,8 @@
     if (d.boss) { G.cam.shake = .5; sfx('bossdie'); ui('toast', '¡' + d.name + (d.fem ? ' derrotada!' : ' derrotado!'), 'good'); } else sfx('die');
   }
   function leak(e) {
+    if (e.def.onLeak) e.def.onLeak(e, G.core);
+    if (!e.def.lives) { e.alive = false; removeEnemy(e); if (S.focus === e.id) S.focus = 0; return; }   // it only came to be chased: it takes nothing with it
     e.alive = false; removeEnemy(e); S.lives = Math.max(0, S.lives - e.def.lives); G.cam.shake = .35; sfx('leak'); S.leaks = (S.leaks || 0) + 1; if (S.focus === e.id) S.focus = 0;
     const pe = e.path.pts[e.path.pts.length - 1]; S.waveLost = (S.waveLost || 0) + e.def.lives;
     ui('float', '−' + Math.min(e.def.lives, 20), pe.x, 1.6, pe.z, 'life'); burst(pe.x + .1, .6, pe.z, '#ff5a4a', 14, 3);
@@ -551,12 +559,12 @@
   G.sellValue = t => Math.round(t.spent * .7);
   G.sell = function (t) { S.gold += G.sellValue(t); if (t.owner >= 0) stat(t.owner, 'sold'); dropTower(t); G.towers.splice(G.towers.indexOf(t), 1); burst(t.x, .4, t.z, '#b9bdc8', 16, 2.6, .12); sfx('sell'); };
   // A tower leaves the board: its model, its meeting bubble and whatever its own mechanic had put on the map.
-  function dropTower(t) { meetFx(t, false); if (t.def.kit) G.KIT.gone(t); scene.remove(t.g); Wd.tower[I(t.cx, t.cz)] = null; }
+  function dropTower(t) { meetFx(t, false); if (t.def.kit) G.KIT.gone(t); scene.remove(t.g); dropG(t.g); Wd.tower[I(t.cx, t.cz)] = null; }
   // Who a tower aims at. The enemy the players marked comes first; a hidden one cannot be aimed at.
   function pick(t, range, skip) {
     let best = null, bs = -1e9; const r2 = range * range, md = t.def.strong ? 1 : t.mode || 0, fo = S.focus;
     for (const e of G.enemies) {
-      if (!e.alive || (e.hid && !t.def.sees) || (e.fly && !t.def.air) || e === skip || d2(e.x, e.z, t.x, t.z) > r2) continue;
+      if (!e.alive || (e.hid && !(Array.isArray(t.def.sees) ? t.def.sees[t.lv] : t.def.sees)) || (e.fly && !t.def.air) || e === skip || d2(e.x, e.z, t.x, t.z) > r2) continue;
       if (fo && e.id === fo) return e;
       const pr = e.d - e.path.len + (e.fly ? 8 : 0), s = md === 1 ? e.hp : md === 2 ? -e.hp : md === 3 ? -pr : pr; if (s > bs) { bs = s; best = e; }
     }
@@ -660,8 +668,8 @@
   function clearProps() { for (const p of G.props) { scene.remove(p.g); dropG(p.g); if (p.bar) scene.remove(p.bar); p.dead = true; } G.props = []; }
 
   /* ---------- projectiles ---------- */
-  // A new kind of shot for a special map (the guest draws shots by the position of their kind in PK: every phone loads the same files in the same order).
-  G.projKind = (name, color, size, emissive, basic) => { if (PM[name]) return; PM[name] = basic ? new T.MeshBasicMaterial({ color }) : new T.MeshLambertMaterial({ color, emissive: emissive || 0 }); PS[name] = size; PK.push(name); };
+  // A new kind of shot for a special map; `color` can also be the material itself, or the six of its box (the guest draws shots by the position of their kind in PK: every phone loads the same files in the same order).
+  G.projKind = (name, color, size, emissive, basic) => { if (PM[name]) return; PM[name] = typeof color === 'object' ? color : basic ? new T.MeshBasicMaterial({ color }) : new T.MeshLambertMaterial({ color, emissive: emissive || 0 }); PS[name] = size; PK.push(name); };
   function shoot(kind, x, y, z, target, dmg, dk, o) {
     const m = new T.Mesh(unit, PM[kind]), s = PS[kind]; m.scale.set(s[0], s[1], s[2]); m.position.set(x, y, z); m.castShadow = kind !== 'arrow'; scene.add(m);
     G.projs.push(Object.assign({ id: ++pid, kind, m, target, dmg, dk, sx: x, sy: y, sz: z, t: 0, tx: target ? target.x : 0, ty: target ? target.y + target.g.H * .5 : 0, tz: target ? target.z : 0 }, o));
@@ -705,7 +713,7 @@
   G.heroes = [];
   G.half = (cx, cz) => G.map.half(cx, cz);
   G.heroNeed = lv => Math.round(35 * Math.pow(lv, 1.6));
-  G.heroDmg = h => h.def.dmg * (1 + .14 * (h.lv - 1)) * (S.mod ? S.mod.hero : 1);
+  G.heroDmg = h => h.def.dmg * (1 + .14 * (h.lv - 1)) * (S.mod ? S.mod.hero * (S.mod['hero.' + h.key] || 1) : 1);
   function nearestWalk(x, z) { let best = null, bd = 99; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const cx = Math.floor(x) + i, cz = Math.floor(z) + j; if (!Wd.walkable(cx, cz)) continue; const d = Math.hypot(cx + .5 - x, cz + .5 - z); if (d < bd) { bd = d; best = { x: cx + .5, z: cz + .5 }; } } return best || { x, z }; }
   // Models own their geometry (the material is shared), so a model that leaves for good frees it.
   const disposeObj = G.disposeObj = o => o.traverse(m => { if (m.geometry) m.geometry.dispose(); });
@@ -856,14 +864,16 @@
   /* ---------- waves ---------- */
   G.earlyBonus = () => S.wave > 0 && !S.waveActive && S.timer > 0 ? Math.ceil(S.timer) * 2 : 0;
   G.startWave = function () {
-    if (S.waveActive || S.mode !== 'play' || S.pick) return;
+    if (S.waveActive || S.mode !== 'play') return; if (S.pick) { ui('toast', 'Primero elijan su regalo.', 'bad'); return; }
     const b = G.earlyBonus(), pe = Wd.paths.N.pts[Wd.paths.N.pts.length - 1]; if (b) { S.gold += b; S.earned += b; ui('float', '+' + b + ' por adelantar', pe.x - 1, 1.6, pe.z, 'gold'); }
     S.wave++; S.queue = []; for (const [type, n, gap, delay, lane] of waveGroups(S.wave)) for (let i = 0; i < n; i++) S.queue.push({ t: delay + i * gap, type, lane });
-    S.queue.sort((a, b) => a.t - b.t); S.waveT = 0; S.waveActive = true; S.timer = 0; S.crashed = false; S.waveLost = 0; sfx('wave');
+    S.waveT = 0; S.waveActive = true; S.timer = 0; S.crashed = false; S.waveLost = 0;
+    const kw = S.map.kit && S.map.kit.wave && S.map.kit.wave(S.wave, G.core);      // a special map may slip something else into the wave, and announce it itself
+    S.queue.sort((a, b) => a.t - b.t); sfx('wave');
     const lanes = new Set(S.queue.map(q => q.lane)), boss = S.queue.find(q => EN[q.type].boss);
     const say = S.map.kit && S.map.kit.say && S.map.kit.say[S.wave - 1];
-    ui('banner', 'Oleada ' + S.wave, boss ? '¡Viene ' + (EN[boss.type].art || '') + EN[boss.type].name + '!' : say ? say : !S.mk.quiet ? (S.mk.day ? 'Hoy: ' : 'Mercado: ') + (S.mk.proper ? S.mk.name : S.mk.name.toLowerCase()) : !S.map.paths.S ? 'Todos por el mismo camino' : lanes.size > 1 ? 'Atacan por ' + S.map.laneNames.N + ' y por ' + S.map.laneNames.S : 'Vienen por ' + S.map.laneNames[lanes.has('N') ? 'N' : 'S']);
-    for (const q of S.queue) if (!S.seen[q.type]) { S.seen[q.type] = 1; ui('newEnemy', q.type); }
+    if (kw) ui('banner', kw[0], kw[1]); else ui('banner', 'Oleada ' + S.wave, boss ? '¡Viene ' + (EN[boss.type].art || '') + EN[boss.type].name + '!' : say ? say : !S.mk.quiet ? (S.mk.day ? 'Hoy: ' : 'Mercado: ') + (S.mk.proper ? S.mk.name : S.mk.name.toLowerCase()) : !S.map.paths.S ? 'Todos por el mismo camino' : lanes.size > 1 ? 'Atacan por ' + S.map.laneNames.N + ' y por ' + S.map.laneNames.S : 'Vienen por ' + S.map.laneNames[lanes.has('N') ? 'N' : 'S']);
+    for (const q of S.queue) if (!S.seen[q.type] && !EN[q.type].onEnter) { S.seen[q.type] = 1; ui('newEnemy', q.type); }
   };
   function endWave() {
     S.waveActive = false; const bonus = 25 + S.wave * 5; S.gold += bonus; S.earned += bonus; let inc = 0;
@@ -874,6 +884,7 @@
     if (rv) { const lost = S.waveLost || 0; if (!lost) { rev = 15 + 2 * S.wave; revT = rv.lv[0]; } else if (lost <= 2) { rev = 5 + S.wave; revT = rv.lv[1]; } else revT = rv.lv[2]; ui('float', revT + (rev ? ' +' + rev : ''), S.map.goal.x, 3, S.map.goal.z, rev ? 'gold' : 'life'); }
     S.gold += inc + int + rev; S.earned += inc + int + rev; sfx('clear'); save(); if (!S.waveLost) S.perfect = (S.perfect || 0) + 1;
     if (S.map.blockade && S.blk < S.map.blockade.max) S.blk++;
+    if (S.map.kit && S.map.kit.done) S.map.kit.done(S.wave, G.core);
     if (S.maxW && S.wave === S.maxW && !S.endless) { S.mode = 'win'; sfx('win'); tally(true); G.dropSave(S.gid); ui('end', true); return; }
     ui('toast', 'Oleada superada: +' + (bonus + inc + int + rev) + ' de oro' + (int ? ' (' + int + ' de interés)' : '') + (revT ? '. ' + rv.name + ': ' + revT.toLowerCase() : ''), 'good'); S.timer = 20;
     if (S.map.market) setMarket(G.marketAt(S.wave + 1));
@@ -881,7 +892,8 @@
     G.autosave();
   }
   function updWave(dt) {
-    if (S.waveActive) { S.waveT += dt; while (S.queue.length && S.queue[0].t <= S.waveT) { const q = S.queue.shift(); spawn(q.type, q.lane); } if (!S.queue.length && !G.enemies.length) endWave(); else if (S.mk.rush && !S.crashed && S.waveT > 9) crash(); }
+    // (an enemy with onEnter comes unannounced: its card shows when it steps in)
+    if (S.waveActive) { S.waveT += dt; while (S.queue.length && S.queue[0].t <= S.waveT) { const q = S.queue.shift(), e = spawn(q.type, q.lane); if (e.def.onEnter) { if (!S.seen[q.type]) { S.seen[q.type] = 1; ui('newEnemy', q.type); } e.def.onEnter(e, G.core); } } if (!S.queue.length && !G.enemies.length) endWave(); else if (S.mk.rush && !S.crashed && S.waveT > 9) crash(); }
     else if (S.wave > 0 && S.timer > 0 && !S.pick) { S.timer -= dt; if (S.timer <= 0) G.startWave(); }
   }
   // The bubble bursts (or the month does not close): everything speeds up and a panic wave pours out of both entrances.
@@ -955,18 +967,18 @@
   /* ---------- game flow ---------- */
   function clear() {
     for (const id in projMesh) { scene.remove(projMesh[id]); delete projMesh[id]; }
-    for (const e of G.enemies) removeEnemy(e); for (const t of G.towers) { meetFx(t, false); scene.remove(t.g); Wd.tower[I(t.cx, t.cz)] = null; } for (const p of G.projs) scene.remove(p.m); for (const f of G.fx) scene.remove(f.m);
+    for (const e of G.enemies) removeEnemy(e); for (const t of G.towers) { meetFx(t, false); scene.remove(t.g); dropG(t.g); Wd.tower[I(t.cx, t.cz)] = null; } for (const p of G.projs) scene.remove(p.m); for (const f of G.fx) scene.remove(f.m);
     for (const t of G.towers) if (t.def.kit && G.KIT) G.KIT.gone(t, true);
     clearProps(); if (G.KIT) G.KIT.clear();
     G.enemies = []; G.towers = []; G.projs = []; G.fx = [];
   }
-  // rules: { gold: extra starting gold, lives: 'normal' | 'double' | 'one', waves: 10 | 20 | 0 (no end) }
+  // rules: { gold: extra starting gold, lives: 'normal' | 'double' | 'one', waves: 10 | 20 (all of them) | 0 (no end) }
   G.newGame = function (diffKey, coop, heroKey, rules = {}) {
     clear(); const d = DIFF[diffKey], m = G.map, tn = m.tune || {};
     S = G.S = { mode: 'play', map: m, mk: MARKET.flat, plan: null, seed: (Math.random() * 1e6) | 0, erupt: 16, crashed: false, coop: !!coop, diff: d, diffKey, gold: d.gold + (coop ? 50 : 0) + (tn.gold || 0), lives: Math.max(5, d.lives + (tn.lives || 0)), wave: 0, waveActive: false, waveT: 0, queue: [], timer: 0, speed: 1, paused: false, endless: false, kills: 0, earned: 0, seen: {}, t: 0 };
     Object.assign(S, { st: [newSt(), newSt()], focus: 0, leaks: 0, perfect: 0, duo: 0, gifts: [], pick: null, mod: null, blk: m.blockade ? m.blockade.n : 0 });
     S.rules = rules; S.gold += rules.gold || 0; if (rules.lives === 'double') S.lives *= 2; if (rules.lives === 'one') S.lives = 1;
-    S.maxW = rules.waves === undefined ? WAVES.length : rules.waves; if (!S.maxW) S.endless = true;
+    S.maxW = maxWaves(rules.waves, m); if (!S.maxW) S.endless = true;
     placeHeroes(coop ? [['lucho', 'N'], ['yorka', 'S']] : [[heroKey || 'lucho', 'ALL']]);
     for (const h of G.heroes) h.remote = NET.role === 'host' && h.idx !== NET.me;
     for (const mk of G.markers) mk.visible = false;
@@ -981,7 +993,7 @@
   G.fxKit = { ring: (...a) => ringFx(...a), flash: (...a) => flashFx(...a), tick: dt => tickFx(dt) };
   /* What the special maps (especial.js and each mapa-*.js) use from the rules. fxk(name, …) runs one of the map's own effects here and on the guest's phone. */
   const fxk = (name, ...a) => { if (host()) NET.out.push(['k', name, a]); const k = G.map.kit; if (k && k.fx && k.fx[name]) k.fx[name](...a); };
-  G.core = { T, unit, TW, EN, V, P, ST, get S() { return S; }, get scene() { return scene; }, get camera() { return camera; }, hurt, kill, spawn, place, removeEnemy, shoot, burst, particle, particleBurst, ringFx, flashFx, lightning, addFx, heroHurt, heroXp, sfx, ui, rnd, d2, pick, setModel, meetFx, nearestWalk: (x, z) => nearestWalk(x, z), roadAt, roadPt, addProp, delProp, blockHurt, stat, fxk, costMul, r2 };
+  G.core = { T, unit, TW, EN, V, P, ST, get S() { return S; }, get scene() { return scene; }, get camera() { return camera; }, hurt, kill, spawn, place, removeEnemy, shoot, burst, particle, particleBurst, ringFx, flashFx, lightning, addFx, heroHurt, heroXp, sfx, ui, rnd, d2, pick, setModel, meetFx, nearestWalk: (x, z) => nearestWalk(x, z), roadAt, roadPt, addProp, delProp, blockHurt, stat, fxk, costMul, setMarket, r2 };
   /* Orders that also work from the guest's phone (net.js sends them to the phone that runs the game): G.cmdX(name, hero, …). */
   const tAt = (cx, cz) => Wd.inb(cx, cz) ? Wd.tower[I(cx, cz)] : null;
   G.XC = {
@@ -1001,7 +1013,7 @@
   };
   G.blockWhy = (x, z) => { const b = S.map.blockade, cx = Math.floor(x), cz = Math.floor(z); if (!b) return 'Aquí no se puede bloquear.'; if (S.blk <= 0) return 'No les quedan bloqueos. Ganan uno al superar cada oleada.'; if (!Wd.inb(cx, cz) || Wd.kind[I(cx, cz)] !== Wd.K.PATH) return 'El bloqueo va sobre el camino.'; const pd = roadAt(cx + .5, cz + .5); for (const k in pd) if (pd[k] < (b.far || 5) || pd[k] > Wd.paths[k].len - 2.5) return pd[k] < (b.far || 5) ? 'Muy cerca de donde salen: bloqueen más adelante.' : 'Muy cerca de la terminal: bloqueen más atrás.'; if (!Object.keys(pd).length) return 'El bloqueo va sobre el camino.'; if (G.props.some(p => p.block && Math.hypot(p.x - cx - .5, p.z - cz - .5) < 2.2)) return 'Ya hay un bloqueo ahí cerca.'; return ''; };
   G.cmdX = (name, h, ...a) => S.mode === 'play' && G.XC[name] ? G.XC[name](h, ...a) : false;
-  G.continueEndless = function () { S.endless = true; S.mode = 'play'; S.timer = 15; };
+  G.continueEndless = function () { S.endless = true; S.mode = 'play'; S.timer = 15; if (KIT()) KIT().afterWave(S.wave); };
 
   /* ---------- saved games: everything needed to pick a game up again later ---------- */
   // Shots in the air are left out; the rest comes back as it was.
@@ -1023,7 +1035,7 @@
     const s = st.S;
     if (G.map.key !== st.map) G.loadMap(st.map);
     G.newGame(s.diffKey, s.coop, st.heroes[0][0], s.rules || {});
-    Object.assign(S, { gold: s.gold, lives: s.lives, wave: s.wave, waveActive: !!s.waveActive, waveT: s.waveT, queue: (s.queue || []).filter(q => EN[q[1]]).map(([t, type, lane]) => ({ t, type, lane })), timer: s.timer, plan: s.plan || S.plan, seed: s.seed, erupt: s.erupt, meet: s.meet || 14, crashed: !!s.crashed, endless: !!s.endless, maxW: s.maxW, kills: s.kills, earned: s.earned, built: s.built, seen: s.seen || {}, t: s.t, waveLost: s.waveLost || 0, gid: st.gid || S.gid });
+    Object.assign(S, { gold: s.gold, lives: s.lives, wave: s.wave, waveActive: !!s.waveActive, waveT: s.waveT, queue: (s.queue || []).filter(q => EN[q[1]]).map(([t, type, lane]) => ({ t, type, lane })), timer: s.timer, plan: s.plan || S.plan, seed: s.seed, erupt: s.erupt, meet: s.meet || 14, crashed: !!s.crashed, endless: !!s.endless, maxW: maxWaves(s.maxW, G.map), kills: s.kills, earned: s.earned, built: s.built, seen: s.seen || {}, t: s.t, waveLost: s.waveLost || 0, gid: st.gid || S.gid });
     Object.assign(S, { focus: s.focus || 0, leaks: s.leaks || 0, perfect: s.perfect || 0, duo: s.duo || 0, gifts: Array.isArray(s.gifts) ? s.gifts : [], pick: s.pick || null, blk: s.blk === undefined ? S.blk : s.blk, kx: s.kx || null });
     if (Array.isArray(s.st)) s.st.forEach((o, i) => { if (S.st[i] && o) Object.assign(S.st[i], o); });
     if (S.map.kit) G.KIT.loaded();
@@ -1083,7 +1095,7 @@
   let snapN = 0;
   G.snapshot = function () {
     return {
-      S: [S.gold, S.lives, S.wave, S.waveActive ? 1 : 0, S.queue ? S.queue.length : 0, r1(S.timer || 0), S.mk.key, S.endless ? 1 : 0, S.mode, S.speed, S.paused ? 1 : 0, S.kills, S.earned, S.maxW, r1(G.cam.shake), S.focus || 0, Math.round(S.duo || 0), S.blk || 0, S.pick ? [S.pick.who, S.pick.opts, S.pick.rare ? 1 : 0] : 0, S.gifts || [], S.leaks || 0, S.perfect || 0, S.kx || 0],
+      S: [S.gold, S.lives, S.wave, S.waveActive ? 1 : 0, S.queue ? S.queue.length : 0, r1(S.timer || 0), S.mk.key, S.endless ? 1 : 0, S.mode, S.speed, S.paused ? 1 : 0, S.kills, S.earned, S.maxW, r1(G.cam.shake), S.focus || 0, Math.round(S.duo || 0), S.blk || 0, S.pick ? [S.pick.who, S.pick.opts, S.pick.rare ? 1 : 0] : 0, S.gifts || [], S.leaks || 0, S.perfect || 0, S.kx || 0, r2(S.t)],
       st: S.mode !== 'play' || (snapN++ % 12) === 0 ? S.st : undefined,
       h: G.heroes.map(h => [r2(h.x), r2(h.z), r2(h.ang), Math.round(h.hp), Math.round(h.max), h.lv, Math.round(h.xp), r1(h.ko), r1(h.cds[0]), r1(h.cds[1]), h.buff > 0 ? 1 : 0, h.combos, h.kills, h.tp, h.swing > .5 ? 1 : 0]),
       e: G.enemies.filter(e => e.alive).map(e => [e.id, e.type, r2(e.x), r2(e.z), r2(e.ang), Math.round(e.hp), Math.round(e.max), e.frozen > 0 ? 1 : 0, r2(e.sc), e.slowT > 0 ? 1 : 0, e.dash > 0 ? 1 : 0, (e.burnT > 0 ? 1 : 0) | (e.stun > 0 ? 2 : 0) | (e.rev > 0 ? 4 : 0) | (e.hid ? 8 : 0) | (e.sh > 0 ? 16 : 0)]),
@@ -1110,7 +1122,7 @@
     const s = sn.S, prevMk = S.mk && S.mk.key;
     Object.assign(S, { gold: s[0], lives: s[1], wave: s[2], waveActive: !!s[3], timer: s[5], mk: MARKET[s[6]] || MARKET.flat, endless: !!s[7], mode: s[8], speed: s[9], paused: !!s[10], kills: s[11], earned: s[12], maxW: s[13] });
     S.queue = { length: s[4] }; if (s[14] > G.cam.shake) G.cam.shake = s[14];
-    S.focus = s[15] || 0; S.duo = s[16] || 0; S.blk = s[17] || 0; S.pick = s[18] ? { who: s[18][0], opts: s[18][1], rare: !!s[18][2] } : null; S.leaks = s[20] || 0; S.perfect = s[21] || 0; S.kx = s[22] || null;
+    S.focus = s[15] || 0; S.duo = s[16] || 0; S.blk = s[17] || 0; S.pick = s[18] ? { who: s[18][0], opts: s[18][1], rare: !!s[18][2] } : null; S.leaks = s[20] || 0; S.perfect = s[21] || 0; S.kx = s[22] || null; if (s[23] !== undefined) S.t = s[23];
     if (s[19] && (!S.gifts || s[19].length !== S.gifts.length)) { S.gifts = s[19]; if (S.map.kit) G.KIT.loaded(); }
     if (sn.st) S.st = sn.st;
     if (S.mode === 'play' && !S.waveActive && S.wave > (S.savedW || 0)) { S.savedW = S.wave; save(1); }
@@ -1208,7 +1220,7 @@
   G.startMirror = function (diffKey, rules) {
     clear(); for (const id in projMesh) { scene.remove(projMesh[id]); delete projMesh[id]; }
     const d = DIFF[diffKey] || DIFF.normal;
-    S = G.S = { mode: 'play', map: G.map, mk: MARKET.flat, coop: true, diff: d, diffKey, gold: 0, lives: 0, wave: 0, waveActive: false, queue: { length: 0 }, timer: 0, speed: 1, paused: false, endless: false, kills: 0, earned: 0, seen: {}, t: 0, rules: rules || {}, maxW: 20, mirror: true, st: [newSt(), newSt()], focus: 0, duo: 0, gifts: [], pick: null, mod: null, blk: 0 };
+    S = G.S = { mode: 'play', map: G.map, mk: MARKET.flat, coop: true, diff: d, diffKey, gold: 0, lives: 0, wave: 0, waveActive: false, queue: { length: 0 }, timer: 0, speed: 1, paused: false, endless: false, kills: 0, earned: 0, seen: {}, t: 0, rules: rules || {}, maxW: maxWaves((rules || {}).waves, G.map), mirror: true, st: [newSt(), newSt()], focus: 0, duo: 0, gifts: [], pick: null, mod: null, blk: 0 };
     if (G.map.kit) G.KIT.newGame();
     placeHeroes([['lucho', 'N'], ['yorka', 'S']]);
     for (const mk of G.markers) mk.visible = false;

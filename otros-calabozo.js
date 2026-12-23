@@ -111,7 +111,7 @@
     crit: ['Ojo de halcón', 'Uno de cada siete disparos pega triple', 3, 0], fire: ['Brasas', 'Tus disparos dejan ardiendo al enemigo', 3, 0], venom: ['Veneno', 'Tus disparos envenenan: daño lento que se acumula', 3, 0],
     thorn: ['Espinas', 'Quien te golpea sale lastimado', 2, 0], greed: ['Bolsa sin fondo', 'Los enemigos sueltan 30% más monedas', 2, 0], magnet: ['Imán', 'Monedas y corazones vuelan hacia ti', 1, 0],
     smoke: ['Capa de humo', 'Vuelves a rodar 25% antes', 2, 0],
-    multi: ['Disparo doble', 'Un proyectil más en cada disparo', 2, 1], ric: ['Rebote', 'El disparo salta a otro enemigo cercano', 2, 1], pierce: ['Punta de diamante', 'Tus disparos atraviesan a un enemigo más', 2, 1],
+    multi: ['Disparo doble', 'Un proyectil más en cada disparo, aunque cada uno pega un poco menos', 2, 1], ric: ['Rebote', 'El disparo salta a otro enemigo cercano', 2, 1], pierce: ['Punta de diamante', 'Tus disparos atraviesan a un enemigo más', 2, 1],
     orb: ['Escudo que gira', 'Da vueltas a tu alrededor: golpea y detiene disparos', 3, 1], vamp: ['Colmillo', 'Cada baja tuya te cura un poco', 2, 1], boom: ['Pólvora', 'Los enemigos que derrotas pueden estallar', 2, 1],
     rbomb: ['Bomba al rodar', 'Dejas una bomba cada vez que ruedas', 1, 1], big: ['Munición gorda', 'Disparos más grandes: pegan 35% más y empujan', 1, 1], glass: ['Amuleto de cristal', 'En cada sala, un escudo detiene el primer golpe', 2, 1],
     lucky: ['Trébol', 'Caen más corazones y la tienda te cobra 20% menos', 1, 1], split: ['Astillas', 'Al pegar, el disparo suelta dos esquirlas', 1, 1], bank: ['Interés compuesto', 'Al despejar una sala ganan 10% de sus monedas (hasta 12)', 1, 1],
@@ -909,6 +909,7 @@
   function cleared() {
     const t = S.room.type; S.ph = OPEN; S.rooms++; A.ev('s', 'clear');
     for (const h of A.heroes) { if (!h.alive && h.down && A.heroes.length > 1) revive(h, .35); if (rk(h, 'bank') && S.coins > 0) { const v = Math.min(12, Math.ceil(S.coins * .1)); S.coins += v; S.earned += v; h.st.c += v; FLT('+' + v + ' de interés', h.x, 2, h.z, 'gold'); } }
+    if (!S.won && alive().length) S.endT = 0;                              // both had fallen, and clearing the room put them back on their feet
     if (t === 'fight') { A.ev('to', 'Sala despejada', 'good'); if (A.heroes.some(h => h.alive && h.hp < h.max * .35) && Math.random() < .6 * S.df.heart) drop(1, 12, 6.5, 1, 1); }
     offer();
   }
@@ -921,7 +922,7 @@
     A.ev('wx'); A.ev('k', .8); A.ev('f', r2(m.x), 1, r2(m.z), 4, '#fff2b0', .5);
     if (boss) { S.bosses++; A.ev('bn', '¡' + d.n + ' cayó!', S.fl < 2 ? 'Se abre la escalera' : '¡Lo lograron!'); if (S.fl === 2) A.ev('s', 'cwin'); } else { A.ev('to', d.n + ' cayó', 'good'); drop(2, m.x, m.z); }
     for (let i = 0; i < (boss ? 3 : 2); i++) drop(1, m.x, m.z);
-    S.big = { t: boss ? 1.2 : .9, boss, x: m.x, z: m.z };
+    S.big = { t: boss ? 1.2 : .9, boss, x: m.x, z: m.z }; S.endT = 0;
   }
   function bigDone(b) {
     if (b.boss && S.fl === 2) { S.won = 1; S.endT = 2.6; A.ev('vi'); for (const h of A.heroes) if (!h.alive && h.down) revive(h, .5); S.ph = OPEN; S.rooms++; return; }
@@ -981,7 +982,7 @@
     else { tr.T = 30; tr.t0 = r2(S.rt + 1.6); }
   }
   function trialEnd(ok, msg) {
-    const tr = S.tr; if (tr.done) return; tr.done = 1; tr.ok = ok ? 1 : 0;
+    const tr = S.tr; if (tr.done) return; tr.done = 1; tr.ok = ok ? 1 : 0; if (TRIALS[tr.sub] === 'plates') { tr.gate = [1, 1]; gates(); }
     for (const m of A.mobs) if (m.alive) { m.alive = false; A.ev('b', r2(m.x), .6, r2(m.z), '#c98bff', 6, 2, .1); } forget(); S.pend = 0;
     S.pk = S.pk.filter(p => p.k !== 3);
     if (ok) { A.ev('bn', '¡Reto superado!', msg || ''); A.ev('s', 'crelic'); const z = TRIALS[tr.sub] === 'altar' ? 8 : 7; S.chest = mkThing('ch', 11, z, -1, 1); A.ev('b', 12, .6, z + .5, '#ffe07a', 14, 3, .1); }
@@ -996,7 +997,7 @@
       for (let s = 0; s < 2; s++) {
         const px = PLX[s] + .5, gx = s ? 16.5 : 7.5;
         tr.press[s] = st.cx === PLX[s] || hs.some(h => hyp(h.x - px, h.z - 4.5) < .62) ? 1 : 0;
-        const open = tr.press[s] || tr.seal[s] || hs.some(h => Math.abs(h.x - gx) < .85 && h.z > 5.6 && h.z < 8.4) ? 1 : 0;
+        const open = tr.press[s] || tr.seal[s] || hs.some(h => Math.abs(h.x - gx) < .78 && h.z > 5.6 && h.z < 8.4) ? 1 : 0;
         if (open !== tr.gate[s]) { tr.gate[s] = open; A.ev('s', open ? 'cplate' : 'cshut'); gates(); }
         if (!tr.seal[s]) { const on = hs.some(h => hyp(h.x - SEALX[s], h.z - 7) < 1); tr.prog[s] = clamp(tr.prog[s] + (on ? dt / 1.2 : -dt), 0, 1); if (tr.prog[s] >= 1) { tr.seal[s] = 1; A.ev('s', 'cseal'); A.ev('r', SEALX[s], 7, 2, '#c98bff', .6); A.ev('to', tr.seal[1 - s] ? '¡Los dos sellos!' : 'Un sello listo. Falta el otro', 'good'); } }
       }
@@ -1222,7 +1223,7 @@
         'Al despejar una sala se abren <b>puertas</b>. El letrero de cada una dice qué hay detrás: <b>Combate</b>, <b>Tesoro</b> (una reliquia), <b>Tienda</b>, <b>Fuente</b> (cura), <b>Reto</b> (una prueba con premio) o <b>Élite</b> (pelea dura, cofre dorado). Párate en la puerta para pasar.',
         'La vida <b>no vuelve sola</b>: se recupera con corazones que sueltan los enemigos, en la fuente o comprando pociones. Las monedas son para la tienda.',
         'Las <b>reliquias</b> duran toda la aventura y se combinan entre sí: disparo doble, rebote, fuego, veneno, un escudo que gira, una mascota… En pareja cada quien elige la suya, y hay reliquias que solo funcionan <b>juntos</b>.',
-        'Tus dos <b>habilidades</b>: Lucho tiene Lluvia de monedas y Embestida; Yorka tiene Congelar e Inspirar (que aquí <b>cura</b> a los dos).',
+        'Tus dos <b>habilidades</b>: Lucho tiene Lluvia de monedas y Embestida; Yorka tiene Congelar e Inspirar (que aquí <b>cura</b> a los dos y solo se recarga mientras hay pelea).',
         'A los enemigos con <b>escudo</b> no les entra nada de frente: se lo rompes a golpes o los rodeas (en pareja, uno por cada lado).',
         'En pareja: si uno cae, el otro lo levanta quedándose a su lado. Si caen los dos, se acabó. En los retos casi siempre conviene repartirse.',
         'Con una <b>llave</b> (de la tienda, de los élites o de alguna caja) se abre la <b>cámara secreta</b>: el mejor cofre del piso.',
@@ -1304,7 +1305,7 @@
       A.spread(dt); trapStep(dt); pickStep(dt);
       if (S.ph === FIGHT) { if (S.tr) trialStep(dt); else fightStep(dt); }
       if (S.ph === OPEN) { chestStep(); doorStep(dt); }
-      if (!S.won && !S.endT && !A.heroes.some(h => h.alive || h.fenT > 0)) S.endT = 1.5;
+      if (!S.won && !S.endT && !(S.big && S.big.boss) && !A.heroes.some(h => h.alive || h.fenT > 0)) S.endT = 1.5;
     },
     view,
     ev: EV,
@@ -1335,7 +1336,7 @@
       let tip = '', html = ''; const t = S.room ? S.room.type : '', tr = S.tr, ch = A.things.find(x => x.type === 'ch' && x.alive), dn = A.heroes.find(x => x !== h && !x.alive && x.down);
       if (A.over) tip = '';
       else if (!h.alive && h.down) tip = h.fenT > 0 ? 'La pluma de fénix arde…' : two ? 'Caíste. ' + kit().pName() + ' puede levantarte' : '';
-      else if (dn && S.ph !== LEAVE) tip = hyp(dn.x - h.x, dn.z - h.z) < 1.5 ? 'Levantando a ' + dn.name + '…' : 'Ve con ' + dn.name + ' para levantarle';
+      else if (dn && S.ph !== LEAVE) tip = hyp(dn.x - h.x, dn.z - h.z) < 1.9 ? 'Levantando a ' + dn.name + '…' : 'Ve con ' + dn.name + ' para levantarle';
       else if (S.ph === OPEN && h.pkL) tip = '';
       else if (S.ph === OPEN && o && o.pkL) tip = kit().pName() + ' está eligiendo su reliquia…';
       else if (S.ph === OPEN && S.dsel === -2) tip = 'Tienen que pasar los dos por la misma puerta';
@@ -1390,7 +1391,7 @@
     },
     packHero: h => [h.max, h.down ? 1 : 0, Math.round(Math.max(0, h.q) * 10), Math.round(Math.max(0, h.e) * 10), Math.round(Math.max(0, h.ds) * 10), h.gl, Math.round(Math.max(0, h.insp) * 10), Math.round(h.rev * 10), h.fenT > 0 ? 1 : 0, h.rs, h.pkL ? h.pkL.map(k => RKK.indexOf(k)) : 0, h.pkG, h.pkN, Math.ceil(h.pkT || 0)],
     unpackHero(h, a, i) {
-      h.max = a[i]; h.down = a[i + 1]; h.q = a[i + 2] / 10; h.e = a[i + 3] / 10; if (!(h === A.my && (h.rollT > 0 || a[i + 4] === 0 && h.ds > rollCd(h) - .5))) h.ds = a[i + 4] / 10; h.gl = a[i + 5]; h.insp = a[i + 6] / 10; h.rev = a[i + 7] / 10; h.fenT = a[i + 8];
+      h.max = a[i]; h.down = a[i + 1]; h.q = a[i + 2] / 10; h.e = a[i + 3] / 10; if (!(h === A.my && (h.rollT > 0 || a[i + 4] === 0 && A.t - h.rollAt < .6))) h.ds = a[i + 4] / 10; h.gl = a[i + 5]; h.insp = a[i + 6] / 10; h.rev = a[i + 7] / 10; h.fenT = a[i + 8];
       const p = a[i + 9]; if (p !== h.rs) { h.rs = p; h.rk = {}; RKK.forEach((k, j) => { if (+p[j]) h.rk[k] = +p[j]; }); }
       h.pkL = a[i + 10] ? a[i + 10].map(j => RKK[j]) : null; h.pkG = a[i + 11]; h.pkN = a[i + 12]; h.pkT = a[i + 13];
     },

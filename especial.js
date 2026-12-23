@@ -17,12 +17,16 @@
    K.addEnemy(key, def)   an enemy, as in game.js, with the newer traits: shield (hits it stops), stealth (how near a hero
                           must be to see it), leap (it jumps blockades), trample (with `charge`: it runs them over),
                           guard (share of damage it takes unless something holds it), enrage: [share of health, speed ×],
-                          jam: [radius, how much it slows the towers], aura: { r, haste, heal }, phases: [[share, fn(e, C)]],
-                          onHurt(e, amt, kind, src) → amt, onDie(e, C), ai(e, dt, C), siege (damage to blockades)
+                          jam: [radius, how much it slows the towers], cut: [radius, share of their range it takes], aura: { r, haste, heal }, phases: [[share, fn(e, C)]],
+                          onHurt(e, amt, kind, src) → amt, onDie(e, C), onLeak(e, C) (it got to the goal; lives: 0, and it takes
+                          none), onEnter(e, C) (it comes unannounced: its card shows when it does), pay(e, S) → gold it leaves
+                          (instead of `gold`), ai(e, dt, C), siege (damage to blockades)
    K.addMap(key, def)     a map as in world.js plus
-       kit: { towers: [six keys], heroes: { lucho: { ab: [..], … }, yorka: { … } }, duo: { name, desc, shout, kills, use(heroes, C, solo) },
+       kit: { towers: [the keys of its six to eight towers], heroes: { lucho: { ab: [..], … }, yorka: { … } }, duo: { name, desc, shout, kills, use(heroes, C, solo) },
               gifts: [{ id, name, desc, ico, mod: { 'dmg': .1, 'rate.<tower>': .2, cost: -.1, … }, now(C, h), flag, rare, max }],
-              waves: [twenty lists of [type, count, gap, delay, lane]], say: [a line for the banner of each wave], face: enemy on the menu card,
+              waves: [a list of [type, count, gap, delay, lane] for each wave], say: [a line for the banner of each wave], face: enemy on the menu card,
+              wave(n, C) → [title, line] or nothing (as wave n starts, its list already in S.queue), done(n, C) (when it is over),
+              news: { key: { name, desc, tag, make } } (cards for C.ui('news', key)), extra: [enemies that come without being in `waves`],
               fx: { name(...args) } effects run on both phones with C.fxk(name, …), step(dt, C), start(C) }
    An ability of a hero: { id, name, cd, aim (radius, if it is aimed), desc, icon (svg), use(h, x, z, C) → false if it could not be used }.
 */
@@ -60,10 +64,10 @@
   const mul = K.mul = (stat, t) => { const m = C.S.mod; return m ? (m[stat] || 1) * (m[stat + '.' + t.type] || 1) : 1; };
   const kb = (t, k) => t.kbT > 0 && t.kb[k] ? 1 + t.kb[k] : 1;
   K.dmg = t => lv(t, 'dmg') * mul('dmg', t) * kb(t, 'dmg');
-  K.range = t => lv(t, 'range') * mul('range', t) * kb(t, 'range');
+  K.range = t => lv(t, 'range') * mul('range', t) * kb(t, 'range') * (1 - (t.cut || 0));
   K.speed = t => (t.buff > 0 ? 1.5 : 1) * (C.S.mk.fire || 1) * mul('rate', t) * kb(t, 'rate') * (1 - (t.jam || 0));
   K.flag = name => (C.S.mod && C.S.mod.f[name]) || 0;
-  K.boost = function (t, a, sec) { if (!(t.kbT > 0)) t.kb = {}; for (const k in a) if (a[k]) t.kb[k] = Math.max(t.kb[k] || 0, a[k]); t.kbT = sec; };
+  K.boost = function (t, a, sec) { const now = C.S.t, b = t.kb = t.kb || {}, u = t.kbE = t.kbE || {}; for (const k in b) if (!(u[k] > now)) delete b[k]; for (const k in a) if (a[k] && a[k] >= (b[k] || 0)) { b[k] = a[k]; u[k] = now + sec; } t.kbT = sec; };
 
   /* ---------- hits ---------- */
   function status(t, e) {
@@ -93,7 +97,7 @@
   const targets = K.targets = function (t, range, n) {
     if (n <= 1) { const e = C.pick(t, range); return e ? [e] : []; }
     const r2 = range * range, md = t.def.strong ? 1 : t.mode || 0, fo = C.S.focus, list = [];
-    for (const e of G.enemies) { if (!e.alive || (e.hid && !t.def.sees) || (e.fly && !t.def.air) || d2(e.x, e.z, t.x, t.z) > r2) continue; const pr = e.d - e.path.len + (e.fly ? 8 : 0); list.push([e.id === fo ? 1e9 : md === 1 ? e.hp : md === 2 ? -e.hp : md === 3 ? -pr : pr, e]); }
+    for (const e of G.enemies) { if (!e.alive || (e.hid && !(Array.isArray(t.def.sees) ? t.def.sees[t.lv] : t.def.sees)) || (e.fly && !t.def.air) || d2(e.x, e.z, t.x, t.z) > r2) continue; const pr = e.d - e.path.len + (e.fly ? 8 : 0); list.push([e.id === fo ? 1e9 : md === 1 ? e.hp : md === 2 ? -e.hp : md === 3 ? -pr : pr, e]); }
     list.sort((a, b) => b[0] - a[0]); return list.slice(0, n).map(a => a[1]);
   };
   function face(t, x, z, dt) { const g = t.g; if (!g.head || g.spin) return; let da = Math.atan2(x - t.x, z - t.z) - g.head.rotation.y; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; g.head.rotation.y += da * Math.min(1, dt * 12); }
@@ -148,8 +152,8 @@
       if (t.cd > 0 || d.quiet) return;
       const list = []; for (const e of G.enemies) if (e.alive && !e.hid && (!e.fly || d.air) && d2(e.x, e.z, t.x, t.z) <= r2) list.push(e);
       if (!list.length) return; t.cd = lv(t, 'rate');
-      const dmg = K.dmg(t); for (const e of list) hit(t, e, dmg, d.dk || 'magic');
-      let n = lv(t, 'charm'); if (n) { list.sort((a, b) => b.d - a.d); for (const e of list) { if (n <= 0) break; if (e.alive && e.rev <= 0 && !e.def.boss && ST.charm(e, lv(t, 'charmT', 2))) n--; } }
+      const dmg = K.dmg(t); for (const e of list) hit(t, e, dmg, d.dk || 'magic'); if (d.onPulse) d.onPulse(t, r, C);
+      let n = lv(t, 'charm'); if (n) { list.sort((a, b) => b.d - a.d); for (const e of list) { if (n <= 0) break; if (e.alive && e.rev <= 0 && !e.def.boss && (e.chN || 0) < 4 && ST.charm(e, lv(t, 'charmT', 2))) { e.chN = (e.chN || 0) + 1; n--; } } }
       C.ringFx(t.x, t.z, r, d.flash || 0x9fe3ff, .45, .1); if (d.snd) C.sfx(d.snd);
     }
   };
@@ -273,11 +277,11 @@
   };
   K.links = []; let linkSig = '', wt = 0;
   function relink() {
-    let sig = ''; const posts = []; for (const t of G.towers) if (t.def.mech === 'link') { posts.push(t); sig += t.cx + ',' + t.cz + ',' + t.lv + ';'; }
+    let sig = (C.S.gifts || []).length + '|'; const posts = []; for (const t of G.towers) if (t.def.mech === 'link') { posts.push(t); sig += t.cx + ',' + t.cz + ',' + t.lv + ';'; }
     if (sig === linkSig) return; linkSig = sig;
     for (const w of K.links) C.scene.remove(w.g); K.links = []; for (const t of posts) t.nl = 0;
     const pairs = [];
-    for (let i = 0; i < posts.length; i++) for (let j = i + 1; j < posts.length; j++) { const a = posts[i], b = posts[j]; if (a.type !== b.type) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d <= Math.min(lv(a, 'range'), lv(b, 'range')) + .01) pairs.push([d, a, b]); }
+    for (let i = 0; i < posts.length; i++) for (let j = i + 1; j < posts.length; j++) { const a = posts[i], b = posts[j]; if (a.type !== b.type) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d <= Math.min(K.range(a), K.range(b)) + .01) pairs.push([d, a, b]); }
     pairs.sort((p, q) => p[0] - q[0] || p[1].cx - q[1].cx || p[1].cz - q[1].cz || p[2].cx - q[2].cx || p[2].cz - q[2].cz);
     for (const [d, a, b] of pairs) { if (a.nl >= lv(a, 'links', 2) || b.nl >= lv(b, 'links', 2)) continue; a.nl++; b.nl++; K.links.push(wire(a, b, d)); }
   }
@@ -300,7 +304,7 @@
   }
   // bank: gold at the end of every wave, interest on what is saved, gold for what dies near it
   M.bank = {};
-  K.income = function (t) { const s = C.S, int = lv(t, 'interest'); return Math.round(lv(t, 'income') * mul('income', t)) + (int ? Math.min(lv(t, 'cap', 60), Math.floor(s.gold * int)) : 0); };
+  K.income = function (t) { if (t.def.pay) return Math.round(t.def.pay(t, C) * mul('income', t)); const s = C.S, int = lv(t, 'interest'); return Math.round(lv(t, 'income') * mul('income', t)) + (int ? Math.min(lv(t, 'cap', 60), Math.floor(s.gold * int)) : 0); };
 
   K.tower = function (t, dt) {
     const d = t.def, m = M[d.mech], g = t.g;
@@ -318,7 +322,7 @@
   K.rows = function (def, l) {
     const v = (k, d = 0) => { const a = def[k]; return a === undefined ? d : Array.isArray(a) ? a[l] : a; }, m = def.mech, R = [], D = v('dmg');
     if (m === 'troop') R.push([def.unit || 'Soldados', v('n', 2)], ['Vida de cada uno', Math.round(v('hp'))], ['Golpe', n1(D)], ['Vuelven en', n1(v('rate')) + ' s']);
-    else if (m === 'bank') { if (v('income')) R.push(['Oro por oleada', '+' + v('income')]); if (v('interest')) R.push(['Interés', pct(v('interest')) + ' (máx. ' + v('cap', 60) + ')']); if (v('kill')) R.push(['Por cada baja cerca', '+' + v('kill')]); }
+    else if (m === 'bank') { if (def.pays) R.push(['Oro por oleada', v('pays')]); else if (v('income')) R.push(['Oro por oleada', '+' + v('income')]); if (v('interest')) R.push(['Interés', pct(v('interest')) + ' (máx. ' + v('cap', 60) + ')']); if (v('kill')) R.push(['Por cada baja cerca', '+' + v('kill')]); }
     else if (m === 'beam') { R.push(['Daño por segundo', n1(D)]); if (v('ramp')) R.push(['Sube hasta', '×' + n1(1 + v('rampMax', 2))]); }
     else if (m === 'link') R.push(['Cable: daño por segundo', n1(D)], ['Se une a otro a', n1(v('range')) + ' casillas'], ['Cables', v('links', 2)]);
     else { if (D) R.push(['Daño', n1(D)]); if (v('rate') && !def.quiet) R.push(['Cada', n1(v('rate')) + ' s']); }
@@ -357,7 +361,7 @@
   };
   K.afterWave = function (w) {
     const s = C.S, k = kit(); if (!k.gifts || !k.gifts.length || s.mode !== 'play') return;
-    const boss = w % 5 === 0; if (!(boss || (w % 3 === 0 && w <= 20))) return;
+    const boss = w % 5 === 0; if (!(boss || (w % 3 === 0 && w <= G.fullWaves(G.map)))) return;
     const opts = K.offer(boss); if (!opts.length) return;
     s.pick = { who: s.coop ? 1 - s.gifts.length % 2 : 0, opts, rare: boss }; C.sfx('level');
   };
@@ -387,20 +391,22 @@
     for (const t of G.towers) if (t.def.mech === 'bank') { const g = lv(t, 'kill'); if (g && d2(t.x, t.z, e.x, e.z) <= Math.pow(lv(t, 'range'), 2)) { C.S.gold += g; C.S.earned += g; t.earned += g; } }
     const k = kit(); if (k.onKill) k.onKill(e, C);
   };
-  K.onCombo = () => charge(2);
+  // a combo charges it too, but not each one: with both heroes on the same enemy there are three a second, and it filled up in 22 s
+  let cbT = 0; K.onCombo = () => { const t = C.S.t; if (t >= cbT && t - cbT < 1.4) return; cbT = t; charge(2); };
 
-  /* ---------- waves after the twentieth ---------- */
+  /* ---------- waves after the last one: its last ten again, each time with more ---------- */
   K.endless = function (k, n) {
     if (k.endless) return k.endless(n);
-    const base = k.waves, f = 1 + (n - base.length) * .1, w = base[10 + (n - base.length - 1) % 10];
+    const base = k.waves, f = 1 + (n - base.length) * .1, w = base[base.length - 10 + (n - base.length - 1) % 10];
     return w.map(([t, c, gap, delay, lane]) => [t, EN[t].boss ? c : Math.ceil(c * f), gap / Math.min(2, f), delay, lane]);
   };
 
   /* ---------- every frame ---------- */
   let tq = 0, ret = null;
   function slowTick() {
-    let jam = false, aura = false; for (const e of G.enemies) { if (e.def.jam) jam = true; if (e.def.aura) aura = true; }
-    for (const t of G.towers) t.jam = 0;
+    let jam = false, aura = false; for (const e of G.enemies) { if (e.def.jam || e.def.cut) jam = true; if (e.def.aura) aura = true; }
+    for (const t of G.towers) { t.jam = 0; t.cut = 0; }
+    if (jam) for (const e of G.enemies) { const c = e.def.cut; if (!c || !e.alive || e.stun > 0 || e.frozen > 0) continue; for (const t of G.towers) if (!t.def.income && d2(t.x, t.z, e.x, e.z) <= c[0] * c[0]) t.cut = Math.max(t.cut, c[1]); }
     if (jam) for (const e of G.enemies) { const j = e.def.jam; if (!j || !e.alive || e.stun > 0 || e.frozen > 0 || e.rev > 0) continue; for (const t of G.towers) if (!t.def.income && d2(t.x, t.z, e.x, e.z) <= j[0] * j[0]) t.jam = Math.max(t.jam, j[1]); }
     if (aura) for (const e of G.enemies) {
       const a = e.def.aura; if (!a || !e.alive || e.stun > 0 || e.frozen > 0 || e.rev > 0) continue;
@@ -428,7 +434,7 @@
     relink();
     const now = performance.now() * .004; for (const w of K.links) for (let i = 0; i < w.bulbs.length; i++) w.bulbs[i].scale.setScalar(.085 + (Math.sin(now + i * 1.7) > .2 ? .03 : 0) + (w.hot > 0 ? .03 : 0));
     // enemies that get in the way of the towers show it
-    for (const o of G.enemies) { const j = o.def.jam; if (j && o.alive !== false && Math.random() < dt * 5) { const a = Math.random() * 6.283; C.particle(o.x + Math.cos(a) * j[0] * .8, .3 + Math.random(), o.z + Math.sin(a) * j[0] * .8, 0, .5, 0, o.def.jamCol || '#b9bdc8', .08, .7, 0); } }
+    for (const o of G.enemies) { const j = o.def.jam || o.def.cut; if (j && o.alive !== false && Math.random() < dt * 5) { const a = Math.random() * 6.283; C.particle(o.x + Math.cos(a) * j[0] * .8, .3 + Math.random(), o.z + Math.sin(a) * j[0] * .8, 0, .5, 0, o.def.jamCol || '#b9bdc8', .08, .7, 0); } }
     // the two of them, charged and close: sparks between them
     if (s.duo >= 100 && s.mode === 'play') {
       const st = K.duoState(), col = (kit().duo.col) || '#ff8fc4';

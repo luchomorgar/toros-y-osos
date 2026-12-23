@@ -26,7 +26,7 @@
     '<div id="arcOv" class="ov dim hidden"><div class="sheet glass" id="arcSheet"></div></div>';
   document.body.appendChild(el);
   const pad = $('#arcPad'), infoEl = $('#arcInfo'), sideEl = $('#arcSide'), tipEl = $('#arcTip'), actsEl = $('#arcActs'), ovEl = $('#arcOv'), sheetEl = $('#arcSheet'), banEl = $('#arcBanner'), waitEl = $('#arcWait');
-  A.toast = function (text, cls = '') { const b = $('#arcToasts'); while (b.childElementCount > 2) b.firstChild.remove(); const t = document.createElement('div'); t.className = 'toast glass ' + cls; t.textContent = text; b.appendChild(t); setTimeout(() => t.remove(), 3100); };
+  A.toast = function (text, cls = '') { const b = $('#arcToasts'); while (b.childElementCount > 2) b.firstChild.remove(); const t = document.createElement('div'); t.className = 'toast glass ' + cls; t.textContent = text; b.appendChild(t); setTimeout(() => t.remove(), 4600); };
   A.banner = function (a, b) { banEl.firstChild.textContent = a; banEl.lastChild.textContent = b || ''; banEl.className = ''; void banEl.offsetWidth; banEl.className = 'show'; };
   let lastInfo = '', lastSide = '', lastTip = '';
   A.tip = t => { if (t !== lastTip) { lastTip = t; tipEl.textContent = t; } };
@@ -386,7 +386,7 @@
   Net.on('left', () => { if (A.on && A.net) { A.stop(); A.note('Se cerró la sala'); } });
   // A note on the menu, for when the game is already put away: on the Otros juegos screen, or in the online room.
   A.note = t => { const n = $('#moreNote'); if (n && !$('#scrMore').classList.contains('hidden')) { n.textContent = t; n.classList.remove('hidden'); } else if (kit.note) kit.note(t); };
-  A.AV = 7;
+  A.AV = 8;
   // What a player asks for: the phone that runs the game does it.
   A.cmd = function (c, d) { if (A.net === 'guest') sendArc({ a: 'c', c, d: d || {} }); else if (gm.cmd && A.my) gm.cmd(A.my, c, d || {}); };
   A.host = () => A.net !== 'guest';
@@ -451,7 +451,9 @@
   }
   A.pause = function (on) { if (A.over || !A.on) return; if (A.net) sendArc({ a: 'p', on: on ? 1 : 0 }); showPause(on); };
   $('#arcMenu').addEventListener('click', () => A.pause(true));
+  let shAt = 0;                                                             // a sheet that opens under a thumb that was playing: its first taps are not an answer
   ovEl.addEventListener('click', e => {
+    if (performance.now() - shAt < 450) return;
     const b = e.target.closest('[data-o]'); if (!b) return; const o = b.dataset.o; G.sfx('click');
     if (o === 'go') A.pause(false);
     else if (o === 'quit') A.stop(true);
@@ -460,7 +462,7 @@
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && A.on && !A.net && !A.over) showPause(true); });
   // A sheet in the middle of the screen for whatever a game needs to ask (it stops nothing by itself).
-  A.sheet = html => { if (html) { sheetEl.innerHTML = html; ovEl.classList.remove('hidden'); } else ovEl.classList.add('hidden'); };
+  A.sheet = html => { if (html) { sheetEl.innerHTML = html; if (ovEl.classList.contains('hidden')) shAt = performance.now(); ovEl.classList.remove('hidden'); } else ovEl.classList.add('hidden'); };
   A.sheetOpen = () => !ovEl.classList.contains('hidden');
 
   // The game is over. d: { title, sub, rows: [[label, value]], rec: true when it is a new record }. Each phone may word it its own way.
@@ -469,7 +471,7 @@
     if (!A.on || A.over) return; A.over = true; A.paused = false; kit.keepAwake(false); el.classList.add('over');
     const v = gm.endView ? gm.endView(d) : d;
     sheetEl.innerHTML = `<h2>${v.title}${v.sub ? '<small>' + v.sub + '</small>' : ''}</h2>${v.rec ? '<p class="newrec">¡Nuevo récord!</p>' : ''}<dl>${(v.rows || []).map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl><div class="stack"><button class="btn" data-o="again">Jugar otra vez</button><button class="btn alt" data-o="quit">Salir</button></div>`;
-    ovEl.classList.remove('hidden'); G.sfx(v.win === false ? 'lose' : 'win');
+    ovEl.classList.remove('hidden'); shAt = performance.now(); G.sfx(v.win === false ? 'lose' : 'win');
   }
 
   /* ---------- every frame ---------- */

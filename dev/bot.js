@@ -10,7 +10,7 @@
   const KP = {
     troya: { plan: ['trArt', 'trFal', 'trArt', 'trVin', 'trFue', 'trArt', 'up', 'trLir', 'trVin', 'trZeu', 'up', 'trFal', 'up', 'up', 'trFue', 'trVin', 'up', 'trZeu', 'up', 'trArt', 'up', 'trLir', 'up', 'up', 'trFal', 'up', 'trZeu', 'up', 'trArt', 'up', 'up', 'trFue', 'up', 'up', 'trZeu', 'up', 'up'], air: 'trArt', br: { trFal: 0, trArt: 1, trFue: 0, trZeu: 0, trLir: 0, trVin: 0 } },
     navidad: { plan: ['nvBol', 'nvCas', 'nvBol', 'nvBot', 'nvPon', 'nvBol', 'up', 'nvLuz', 'nvBot', 'nvCoh', 'up', 'nvCas', 'up', 'up', 'nvPon', 'nvBot', 'up', 'nvCoh', 'up', 'nvBol', 'up', 'nvLuz', 'up', 'up', 'nvCas', 'up', 'nvCoh', 'up', 'nvBol', 'up', 'up', 'nvPon', 'up', 'up', 'nvCoh', 'up', 'up'], air: 'nvBol', br: { nvCas: 0, nvBol: 1, nvLuz: 0, nvPon: 0, nvCoh: 0, nvBot: 0 } },
-    oficina: { plan: ['ofEng', 'ofEng', 'ofGar', 'ofEng', 'ofAho', 'ofTri', 'up', 'ofSis', 'ofAho', 'ofEng', 'up', 'ofGar', 'up', 'up', 'ofCaf', 'ofAho', 'up', 'ofTri', 'up', 'ofEng', 'up', 'ofSis', 'up', 'up', 'ofGar', 'up', 'ofTri', 'up', 'ofEng', 'up', 'up', 'ofCaf', 'up', 'up', 'ofTri', 'up', 'up'], air: 'ofEng', br: { ofEng: 0, ofGar: 0, ofCaf: 0, ofTri: 1, ofSis: 0, ofAho: 0 } }
+    oficina: { plan: ['ofEng', 'ofEng', 'ofGar', 'ofEng', 'ofAho', 'ofTri', 'up', 'ofRec', 'ofAho', 'ofEng', 'up', 'ofPau', 'up', 'up', 'ofCaf', 'ofAho', 'up', 'ofTri', 'up', 'ofEng', 'up', 'ofSis', 'up', 'up', 'ofGar', 'up', 'ofTri', 'up', 'ofEng', 'up', 'up', 'ofCaf', 'up', 'up', 'ofRec', 'up', 'ofTri', 'up', 'up'], air: 'ofEng', br: { ofEng: 0, ofGar: 0, ofCaf: 0, ofTri: 1, ofSis: 0, ofAho: 0, ofRec: 1, ofPau: 0 } }
   };
   const kp = KIT ? KP[G.map.key] || { plan: KIT.towers.concat('up', KIT.towers, 'up', 'up'), air: KIT.towers.find(k => TW[k].air && TW[k].mech === 'shot') || KIT.towers[0], br: {} } : null;
   const samp = k => { const out = [], p = P[k]; for (let d = 0; d < p.len; d += .5) { let i = 0; while (i < p.pts.length - 2 && d > p.cum[i + 1]) i++; const a = p.pts[i], b = p.pts[i + 1], t = (d - p.cum[i]) / (p.cum[i + 1] - p.cum[i]); out.push([a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t]); } return out; };
@@ -23,7 +23,7 @@
   function bestCell(lane, type) {
     let b = null, bs = -1; const d = TW[type], troop = d.mech === 'troop', R = kp && !troop && Array.isArray(d.range) && d.range[0] ? Math.min(4.5, d.range[0]) : 3, own = lane === 'N' ? SN : SS, oth = lane === 'N' ? SS : SN;
     for (const c of cells) {
-      if (!Wd.buildable(c.x, c.z) || (COOP && G.half(c.x, c.z) !== lane)) continue; if (d.place && d.place(c.x, c.z)) continue;
+      if (!Wd.buildable(c.x, c.z) || (COOP && G.half(c.x, c.z) !== lane)) continue; if (d.place && d.place(c.x, c.z)) continue; if (!G.canBuild(type, c.x, c.z, hOf(lane))) continue;      // (a hero may be standing there)
       const air = airOne(type) && G.S.wave >= 5 && built % 3 === 2;
       const s = isBank(type) ? -(c.n + c.s) + 100 : air ? cov(c.x, c.z, lane === 'N' ? FN : FS, 3.2) + Math.random()
         : troop ? cov(c.x, c.z, own, 1.7) * 2 + cov(c.x, c.z, oth, 1.7) + Math.random() * 2

@@ -1,13 +1,14 @@
 'use strict';
-/* Hora de salida: the new office map (see especial.js). Friday, 5:59 pm, floor 14. Last-minute work pours out of the
+/* Hora de salida: the new office map (see especial.js). Friday, 5:35 pm, floor 14 (one minute per wave, up to 5:59). Last-minute work pours out of the
    meeting room and out of the Director's office, and all of it wants to land on the desks of Lucho and Yorka before six.
-   Everything here is its own: six towers, the powers of the two, the enemies, the bosses, the waves, the gifts, the power
-   of the two together and the tune. The old map «El Corporativo» (world.js) is another office: nothing is shared with it. */
+   Everything here is its own: eight towers, the powers of the two (Lucho works in Finance, Yorka in Human Resources), the
+   enemies, five bosses, twenty-five waves, two surprises (the delivery that came early and the owner who drops by), whoever
+   runs past with your money, the gifts, the power of the two together and the tune. The old map «El Corporativo» (world.js) is another office: nothing is shared with it. */
 (() => {
   const K = G.KIT, C = G.core, T = THREE, V = VOX, E = V.ENEMY, PC = V.C, { EN, ST, rnd, d2, r2 } = C;
   const GO = PC.gold, GOD = PC.goldD, RED = '#e0433a', REDD = '#b82e2a', BLU = '#3b82f6', BLUD = '#2a5fc0', NAVY = '#1f2a52', GRY = '#aeb4bf', GRYD = '#8e95a3', GRYL = '#d3d6dc', DRK = '#2a2d36', BLK = '#1c1c22',
     PAP = '#f6f3ea', WHT = '#ffffff', YEL = '#ffd23d', YELD = '#e0a91a', TEAL = '#2f8f8a', WD = '#b07a4a', WDL = '#c99664', WDD = '#8a5a34', PNK = '#ff8fc4', PNKD = '#e86aa6', GRN = '#3fae6a', GRND = '#2a8550', ORG = '#ff8a2a',
-    COF = '#5a3a22', WAT = '#7cc4f0', WATD = '#5aa8dc', WATL = '#bfe6ff', SKIN = '#e0b48f', FLOOR = '#5a6170';
+    CREAM = '#f1e3c8', JEAN = '#46608f', KRA = '#d8a868', KRAD = '#b8874a', BILL = '#6cc486', BILLD = '#2f8a50', ANT = '#8a3b24', ANTD = '#6a2a18', COF = '#5a3a22', WAT = '#7cc4f0', WATD = '#5aa8dc', WATL = '#bfe6ff', SKIN = '#e0b48f', FLOOR = '#5a6170';
   const timer = (life, f) => { const m = new T.Mesh(C.unit, new T.MeshBasicMaterial()); m.visible = false; C.addFx(m, life, (o, k) => f(k)); };
 
   /* ---------- sounds and the tune ---------- */
@@ -28,6 +29,12 @@
     ofCaida() { const s = G.synth; s.tone(520, 60, .6, 'sawtooth', .07); s.noise(.3, .12, 500, .1); },
     ofTel() { const s = G.synth; for (let i = 0; i < 2; i++) { s.tone(1400, 1400, .09, 'square', .045, i * .24); s.tone(1750, 1750, .09, 'square', .045, i * .24 + .09); } },
     ofSello() { const s = G.synth; s.noise(.08, .25, 600); s.tone(140, 80, .14, 'square', .09); },
+    ofRecluta() { const s = G.synth; s.arp([523, 659, 880], 'square', .06, .035, .09); s.tone(880, 1175, .14, 'triangle', .05, .18); },
+    ofDinero() { const s = G.synth; s.tone(988, 988, .07, 'square', .05); s.tone(1319, 1319, .26, 'square', .05, .08); s.tone(2637, 2637, .2, 'triangle', .04, .1); },
+    ofTijera() { const s = G.synth; for (let i = 0; i < 2; i++) { s.noise(.07, .16, 6500, i * .16); s.tone(2600, 1500, .07, 'square', .035, i * .16); s.tone(700, 420, .08, 'sawtooth', .04, i * .16 + .06); } },
+    ofAlarma() { const s = G.synth; for (let i = 0; i < 5; i++) s.tone(i & 1 ? 1865 : 1480, i & 1 ? 1865 : 1480, .06, 'square', .035, i * .065); },
+    ofDueno() { const s = G.synth; s.arp([392, 494, 587, 784], 'sawtooth', .16, .05, .22); s.tone(196, 196, .5, 'triangle', .08); },
+    ofPausa() { const s = G.synth; s.tone(1900, 2100, .16, 'square', .03); s.tone(330, 330, .08, 'triangle', .08, .2); s.tone(440, 440, .08, 'triangle', .08, .32); s.tone(550, 550, .12, 'triangle', .08, .44); },
     ofLunes() { const s = G.synth; s.tone(330, 150, .8, 'sine', .1); s.tone(196, 110, .7, 'triangle', .05, .15); },
     ofCambio() { const s = G.synth; s.tone(300, 900, .25, 'sawtooth', .05); s.tone(900, 300, .25, 'sawtooth', .05, .25); }
   }, { ofSalida: [40, 40, 40, 40, 120], ofCaida: 60, ofSello: 30 });
@@ -43,22 +50,24 @@
 
   /* ---------- letters made of little boxes, for what the models have written on them ---------- */
   const GLY = { 0: '###|# #|# #|# #|###', 1: ' # |## | # | # |###', 2: '###|  #|###|#  |###', 3: '###|  #| ##|  #|###', 4: '# #|# #|###|  #|  #', 5: '###|#  |###|  #|###', 6: '###|#  |###|# #|###', 7: '###|  #| # | # | # ', 8: '###|# #|###|# #|###', 9: '###|# #|###|  #|###',
-    ':': '   | # |   | # |   ', '+': '   | # |###| # |   ', '?': '###|  #| ##|   | # ', '!': ' # | # | # |   | # ', '#': '# #|###|# #|###|# #', $: ' ##|## | # | ##|## ', '%': '# #|  #| # |#  |# #', '-': '   |   |###|   |   ', '/': '  #|  #| # |#  |#  ', '(': ' # |#  |#  |#  | # ', ' ': '   |   |   |   |   ',
-    A: ' # |# #|###|# #|# #', C: '###|#  |#  |#  |###', D: '## |# #|# #|# #|## ', E: '###|#  |## |#  |###', F: '###|#  |## |#  |#  ', I: '###| # | # | # |###', K: '# #|# #|## |# #|# #', L: '#  |#  |#  |#  |###', M: '# #|###|###|# #|# #', N: '###|# #|# #|# #|# #',
-    O: '###|# #|# #|# #|###', P: '###|# #|###|#  |#  ', R: '## |# #|## |# #|# #', S: '###|#  |###|  #|###', T: '###| # | # | # | # ', U: '# #|# #|# #|# #|###', V: '# #|# #|# #|# #| # ', X: '# #|# #| # |# #|# #', Z: '###|  #| # |#  |###' };
+    ':': '   | # |   | # |   ', '+': '   | # |###| # |   ', '?': '###|  #| ##|   | # ', '!': ' # | # | # |   | # ', '#': '# #|###|# #|###|# #', $: ' ####|# #  | ### |  # #|#### ', '%': '# #|  #| # |#  |# #', '-': '   |   |###|   |   ', '/': '  #|  #| # |#  |#  ', '(': ' # |#  |#  |#  | # ', ' ': '   |   |   |   |   ',
+    A: ' # |# #|###|# #|# #', B: '## |# #|## |# #|## ', C: '###|#  |#  |#  |###', D: '## |# #|# #|# #|## ', E: '###|#  |## |#  |###', F: '###|#  |## |#  |#  ', G: '###|#  |# #|# #|###', H: '# #|# #|###|# #|# #', I: '###| # | # | # |###', J: '  #|  #|  #|# #|###', K: '# #|# #|## |# #|# #', L: '#  |#  |#  |#  |###',
+    M: '#   #|## ##|# # #|#   #|#   #', N: '#  #|## #|# ##|#  #|#  #', O: '###|# #|# #|# #|###', P: '###|# #|###|#  |#  ', Q: '###|# #|# #|###|  #', R: '## |# #|## |# #|# #', S: '###|#  |###|  #|###', T: '###| # | # | # | # ', U: '# #|# #|# #|# #|###', V: '#   #|#   #|#   #| # # |  #  ', W: '# #|# #|###|###|# #', X: '# #|# #| # |# #|# #', Y: '# #|# #| # | # | # ', Z: '###|  #| # |#  |###' };
   // write `str` on a face of a model: 'f' front (+z), 'b' back, 'r' the +x side, 'l' the -x side; c: centre along the face, top: its top edge, p: where the face is, u: size of a dot
   const wr = (b, str, c, top, p, u, col, face = 'f', d = .2) => {
-    const n = str.length, w = n * 4 - 1;
-    for (let ch = 0; ch < n; ch++) {
-      const rows = (GLY[str[ch]] || GLY[' ']).split('|');
-      for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) {
-        if (rows[j][i] !== '#') continue; let k = i; while (k < 2 && rows[j][k + 1] === '#') k++;
-        const o = (ch * 4 + (i + k) / 2 - (w - 1) / 2) * u, len = (k - i + 1) * u, y = top - (j + 1) * u;
+    const gs = [...str].map(ch => (GLY[ch] || GLY[' ']).split('|')), w = gs.reduce((a, g) => a + g[0].length + 1, -1); let at = 0;
+    for (const rows of gs) {
+      const n = rows[0].length;
+      for (let j = 0; j < 5; j++) for (let i = 0; i < n; i++) {
+        if (rows[j][i] !== '#') continue; let k = i; while (k < n - 1 && rows[j][k + 1] === '#') k++;
+        const o = (at + (i + k) / 2 - (w - 1) / 2) * u, len = (k - i + 1) * u, y = top - (j + 1) * u;
         if (face === 'f') b.push([c + o, y, p, len, u, d, col]); else if (face === 'b') b.push([c - o, y, p, len, u, d, col]); else if (face === 'r') b.push([p, y, c - o, d, u, len, col]); else b.push([p, y, c + o, d, u, len, col]);
         i = k;
       }
+      at += n + 1;
     }
   };
+  const eyes = (b, x, y, z, w = 1, h = 1.1, c = '#17171c') => b.push([x, y, z, w, h, .18, c], [-x, y, z, w, h, .18, c]);
   const ring = (b, y, r, w, h, col) => { for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) b.push([sx * r, y, sz * r, w, h, w, col]); };
 
   /* ---------- the pending work: things with legs ---------- */
@@ -76,37 +85,51 @@
   const lump = (b, s, H, kind = 'slime') => { const g = new T.Group(); g.add(V.mesh(b, s)); g.kind = kind; g.H = H * s; return g; };
   // «¿Te puedo hacer una preguntita?»: a speech balloon that hops along
   const mPregunta = () => { const b = [[0, 1.6, 0, 6.4, 4.8, 2.6, WHT], [0, 2.1, 0, 7.2, 3.8, 2.3, WHT], [0, 1.6, 0, 6.6, .4, 2.7, '#c9d4ea'], [-1.7, .3, 0, 1.6, 1.5, 1.5, WHT], [-2.5, -.3, 0, .9, .8, 1, WHT]]; wr(b, '?', 0, 6, 1.36, .72, BLU); wr(b, '?', 0, 6, -1.36, .72, BLU, 'b'); return lump(b, .062, 6.8); };
-  // a friendly reminder: a pad of yellow notes with a smile
-  const mNota = () => thing((b, L) => {
-    b.push([0, L, 0, 5.4, 5.4, 2.6, YEL], [0, L + 4.6, 0, 5.5, .8, 2.7, YELD], [2.1, L, 1.2, 1.2, 1.2, .3, '#fff3a8']);
-    for (const z of [-.6, 0, .6]) b.push([2.72, L + .3, z, .06, 4.2, .12, YELD], [-2.72, L + .3, z, .06, 4.2, .12, YELD]);
-    for (const [f, zz] of [['f', 1.32], ['b', -1.32]]) { const m = f === 'f' ? 1 : -1; b.push([1.2 * m, L + 2.7, zz, .8, 1, .12, DRK], [-1.2 * m, L + 2.7, zz, .8, 1, .12, DRK], [0, L + 1.2, zz, 2.4, .45, .12, DRK], [1.4 * m, L + 1.6, zz, .5, .45, .12, DRK], [-1.4 * m, L + 1.6, zz, .5, .45, .12, DRK]); }
-  }, { s: .056, L: 2.2, lx: 1.3, ax: 3.1, hand: YELD });
-  // a notification: a little red badge with wings
-  const mNoti = () => {
-    const s = .062, g = new T.Group(), b = [[0, 0, 0, 4, 4.6, 1.9, RED], [0, .6, 0, 4.9, 3.4, 1.8, RED], [0, 1.2, 0, 5.3, 2.2, 1.6, '#ff6a5e']];
-    wr(b, '1', 0, 4.2, 1, .72, WHT); wr(b, '1', 0, 4.2, -1, .72, WHT, 'b');
-    const body = V.mesh(b, s); body.rotation.x = -.55; g.add(body);
-    const wing = sx => { const m = V.mesh([[sx * 2, 0, 0, 3.6, .4, 2.4, WHT], [sx * 4.3, 0, -.2, 1.7, .35, 1.6, '#dfe6ff']], s); m.position.set(sx * 2.3 * s, 2.4 * s, -.5 * s); g.add(m); };
-    wing(1); wing(-1); g.kind = 'bat'; g.H = .42; return g;
+  // «¿Cómo vas?»: the one who rolls by on the chair every five minutes, mug in hand
+  const mComoVas = () => {
+    const s = .064, g = new T.Group(), SH = '#f28a3c', SHD = '#cf6a22', HR = '#5a3a22', CH = '#3f74d8', CHD = '#2d57ab', b = [
+      [0, .9, 0, 7.2, .5, 1.1, GRYD], [0, .9, 0, 1.1, .5, 7.2, GRYD], [0, 1.4, 0, 1.1, 1.8, 1.1, GRYD], [0, 3.2, 0, 6.8, 1, 6, CH], [0, 3, 0, 6.2, .3, 5.4, CHD], [0, 4.6, -3.2, 7.6, 7.4, 1.2, CH], [0, 5.4, -3.9, 5.6, 5.4, .3, CHD], [3.75, 4.2, .4, .8, 1.6, 4.4, GRYD], [3.75, 5.8, .4, 1.2, .5, 4.8, CHD], [0, 4.2, -3, 1.2, 1, .9, GRYD],
+      [1.55, 4.2, 1.8, 2.1, 1.7, 4.8, JEAN], [-1.55, 4.2, 1.8, 2.1, 1.7, 4.8, JEAN], [1.55, 2.6, 4.7, 1.9, 2.6, 1.8, JEAN], [-1.55, 2.2, 5.1, 1.9, 2.6, 1.8, JEAN], [1.55, 1.6, 5.3, 2, 1, 3, WHT], [-1.55, 1.4, 5.9, 2, 1, 3, WHT], [1.55, 1.6, 5.3, 2.05, .3, 3.05, RED], [-1.55, 1.4, 5.9, 2.05, .3, 3.05, RED],
+      [0, 5, -.6, 5.8, 5.4, 3.2, SH], [0, 5, -.6, 5.9, .6, 3.3, SHD], [0, 9.9, .5, 2.4, .5, 1.2, WHT], [.75, 7.4, 1.04, .3, 2.6, .1, GRND], [-.75, 7.4, 1.04, .3, 2.6, .1, GRND], [0, 6, 1.08, 1.6, 1.6, .12, WHT], [0, 6.9, 1.16, 1, .4, .06, GRND],
+      [0, 10.4, -.4, 6.6, 5.6, 5.6, SKIN], [0, 15.8, -.6, 6.9, 1.1, 5.9, HR], [0, 12.6, -3.3, 6.9, 3.6, .6, HR], [3.4, 13, -1, .5, 2.9, 4.4, HR], [-3.4, 13, -1, .5, 2.9, 4.4, HR], [.8, 16.7, 1, 4.6, .9, 2.8, HR], [-1.6, 16.6, 1.4, 1.6, .6, 1.8, HR],
+      [1.6, 14.5, 2.45, 1.7, .4, .2, HR], [-1.6, 14.9, 2.45, 1.7, .4, .2, HR], [0, 11.2, 2.42, 3.4, 1.3, .2, '#7a3a30'], [0, 11.8, 2.5, 3, .6, .14, WHT],
+      [3.7, 8, -.3, 1.7, 2.3, 2, SH], [4.5, 9.4, -.1, 1.6, 2.2, 1.8, SH], [4.9, 11.4, 0, 1.4, 2.6, 1.5, SKIN], [5.05, 13.8, 0, 1.9, 1.7, 1, SKIN], [4.4, 15.4, 0, .5, 1, .8, SKIN], [5.1, 15.4, 0, .5, 1.2, .8, SKIN], [5.8, 15.3, 0, .5, .9, .8, SKIN],
+      [-3.65, 6.8, -.2, 1.7, 3.5, 2, SH], [-3.7, 6.8, 1.7, 1.5, 1.4, 2.6, SKIN], [-3.7, 6.6, 3.6, 2, 2.2, 2, WHT], [-3.7, 8.7, 3.6, 1.5, .15, 1.5, COF], [-5, 7, 3.6, .5, 1.3, .6, WHT]];
+    eyes(b, 1.6, 12.9, 2.45, 1.1, 1.2); wr(b, '?', -3.7, 8.5, 4.64, .3, RED);
+    g.add(V.mesh(b, s)); E.wheels(g, s, [[3.6, 0], [-3.6, 0], [0, 3.6], [0, -3.6]], 1.9); g.kind = 'ram'; g.H = 18 * s; return g;
   };
-  // «99+»: a golden bell loaded with them
-  const mBell = () => {
-    const b = [[0, .9, 0, 6.2, 1, 6.2, GO], [0, 1.9, 0, 5.2, 3.4, 5.2, GO], [0, 5.3, 0, 3.8, 1.4, 3.8, GO], [0, 6.7, 0, 1.3, 1, 1.3, GOD], [0, 0, 0, 1.5, 1, 1.5, GOD], [-1.6, 2.4, 2.62, .7, 2.4, .1, '#ffe9a8'],
-      [2, 4.6, 2.3, 5.2, 3, 1.4, RED], [-2, 4.6, -2.3, 5.2, 3, 1.4, RED]];
-    wr(b, '99+', 2, 7.05, 3.02, .4, WHT); wr(b, '99+', -2, 7.05, -3.02, .4, WHT, 'b');
-    const g = lump(b, .085, 7.7, 'float'); g.H = .7; return g;
+  // «Final_final_v3»: a fat folder held together with rubber bands, and with bags under its eyes
+  const mFinal = () => thing((b, L) => {
+    b.push([0, L, -1.5, 7.6, 6.2, .5, KRAD], [-2.1, L + 6.2, -1.5, 3, .9, .5, KRAD], [0, L, 0, 7.4, .5, 3.4, KRAD], [0, L, 1.55, 7.6, 5.4, .5, KRA]);
+    for (const [x, y, z, w, h, c] of [[.2, .4, -1, 6.8, 6.1, WHT], [-.2, .4, -.5, 6.9, 5.7, PAP], [.3, .4, 0, 6.8, 6.4, '#fff3a8'], [-.1, .4, .5, 6.9, 5.8, WHT], [.1, .4, 1, 6.8, 6, PAP]]) b.push([x, L + y, z, w, h, .4, c]);
+    b.push([0, L + .3, 0, 7.9, .55, 4.1, RED], [2.7, L - .15, 0, .6, 6, 4.1, RED], [2.7, L + .2, 2.05, 1.1, .8, .4, REDD]);
+    b.push([-.75, L + 1.05, 1.86, 5.4, 2.75, .12, WHT]); wr(b, 'FINAL', -.75, L + 3.6, 1.94, .23, REDD); wr(b, 'V3', -.75, L + 2.3, 1.94, .23, BLU);
+    b.push([.8, L + 4.05, 1.86, 1, 1, .14, '#17171c'], [-2.2, L + 4.05, 1.86, 1, 1, .14, '#17171c'], [.8, L + 4.7, 1.92, 1.2, .35, .12, KRAD], [-2.2, L + 4.7, 1.92, 1.2, .35, .12, KRAD]);
+  }, { s: .066, L: 2.2, lx: 1.9, ax: 4.3, hand: KRA });
+  // what comes out of it: «v4», «ahora sí» and «ahora sí la buena»
+  const mVersion = n => thing((b, L) => {
+    const c = ['#cfe6ff', '#ffe49a', '#c4efcc'][n], cd = [BLU, YELD, GRN][n], t = [['V4'], ['AHORA', 'SI'], ['LA', 'BUENA']][n];
+    b.push([0, L, 0, 5, 6, .9, c], [1.9, L + 5, .1, 1.3, 1.1, .95, WHT], [0, L, 0, 5.1, .5, 1, cd]); t.forEach((q, i) => t.length > 1 ? wr(b, q, 0, L + 3.45 - i * 1.4, .5, .22, cd) : wr(b, q, 0, L + 3.3, .5, .42, cd)); eyes(b, 1.05, L + 4, .5, .8, .9);
+    for (const y of [.75, 5.4]) b.push([-.7, L + y, .5, 2.6, .18, .08, cd]);
+  }, { s: .05, L: 2, lx: 1.1, ax: 2.9, hand: [BLU, YELD, GRN][n] });
+  // the office group chat: a phone that flies, 99+ unread (the gossip that comes out of it is the paper plane of vox.js)
+  const mGrupo = () => {
+    const s = .078, TE = '#1f9b8e', b = [[0, 0, 0, 6.8, 11, 1.3, '#23262f'], [0, .7, .62, 6, 9.6, .14, '#efe6d6'], [0, 8.8, .72, 6, 1.5, .1, TE], [0, .7, .72, 6, 1, .1, WHT], [2.4, .8, .8, .8, .8, .1, TE], [0, 1.6, -.7, 5.6, 7.6, .1, '#31353f'], [1.6, 8.6, -.75, 1.6, 1.6, .2, '#11131a'], [3.5, 6.4, 0, .2, 1.6, .7, GRYD]];
+    [[-2.2, '#e0b48f', '#2a2019'], [-1.2, '#c98a62', '#5a3a22'], [-.2, '#f0c9a4', '#c9ccd4']].forEach(([x, k, h]) => b.push([x, 9.1, .8, .8, .9, .1, k], [x, 9.75, .84, .85, .3, .1, h]));
+    b.push([1.5, 9.4, .8, 2, .3, .08, WHT]);
+    for (const [x, y, w, c] of [[-.8, 7.1, 3.8, WHT], [-1.2, 5.7, 3, WHT], [1, 4.4, 3.4, '#c9f0c0'], [-.6, 3, 4.2, WHT], [-1.5, 1.9, 2.4, WHT]]) b.push([x, y, .76, w, 1, .1, c], [x - w * .12, y + .4, .83, w * .6, .22, .05, '#9aa0aa']);
+    b.push([3.7, 10, .5, 6, 3.3, 1.7, RED], [3.7, 10.5, .5, 6.6, 2.3, 1.6, RED]); wr(b, '99+', 3.7, 12.7, 1.38, .44, WHT);
+    b.push([-4.9, 6.6, .3, 3, 2, 1, WHT], [-4.2, 6, .3, .8, .7, .8, WHT], [-5.6, 7.3, .85, .5, .5, .1, GRYD], [-4.9, 7.3, .85, .5, .5, .1, GRYD], [-4.2, 7.3, .85, .5, .5, .1, GRYD], [4.6, 3.4, .3, 2.6, 1.8, 1, '#c9f0c0'], [4, 2.8, .3, .8, .7, .8, '#c9f0c0'], [4.6, 4, .85, 1.5, .3, .1, BILLD]);
+    const g = lump(b, s, 13, 'float'); g.H = 1; return g;
   };
-  // a spreadsheet: a fat block of cells with a green header and a padlock
-  const mHoja = () => thing((b, L) => {
-    b.push([0, L, 0, 6.4, 5.6, 3.4, WHT], [0, L + 4.6, 0, 6.6, 1.1, 3.6, GRND], [-2.75, L, 0, 1, 4.6, 3.5, '#dfe6e0']);
-    for (const y of [1.15, 2.3, 3.45]) b.push([0, L + y, 0, 6.5, .12, 3.5, '#b9c4bc']);
-    for (const x of [-.6, 1.3]) for (const zz of [1.72, -1.72]) b.push([x, L, zz, .12, 4.6, .06, '#b9c4bc']);
-    for (const [f, zz] of [[1, 1.74], [-1, -1.74]]) b.push([.35 * f, L + 2.45, zz, 1.5, .9, .1, '#bfe8c8'], [2.25 * f, L + 1.3, zz, 1.5, .9, .1, '#ffd0c8'], [.35 * f, L + .15, zz, 1.5, .9, .1, '#ffe9a8'],
-      [2.2 * f, L + 3.3, zz + .06 * f, 1.5, 1.2, .2, GO], [2.2 * f, L + 4.4, zz + .06 * f, 1, .6, .2, GOD], [2.2 * f, L + 3.7, zz + .14 * f, .4, .5, .12, DRK]);
-  }, { s: .062, L: 2.2, lx: 1.7, ax: 3.6, hand: GRN });
-  // «#REF!»: what is left when somebody deletes a column
-  const mError = () => { const b = [[0, 0, 0, 5.8, 2.8, 2.2, '#ffe3e0'], [0, 0, 0, 6.1, .35, 2.4, RED], [0, 2.5, 0, 6.1, .35, 2.4, RED], [2.9, 0, 0, .35, 2.8, 2.4, RED], [-2.9, 0, 0, .35, 2.8, 2.4, RED]]; wr(b, '#REF', 0, 2.25, 1.12, .32, REDD); wr(b, '#REF', 0, 2.25, -1.12, .32, REDD, 'b'); return lump(b, .058, 3.2); };
+  // «gasto hormiga»: an ant with its take-away coffee on its back and your coin in its mouth
+  const mHormiga = () => {
+    const s = .06, b = [[0, 1.7, -3.6, 3.8, 3.2, 4, ANT], [0, 2.1, -3.6, 4.2, 2.4, 3.2, ANT], [0, 2.3, -5.4, 2.6, 1.8, .8, ANTD], [0, 1.9, -.7, 2.2, 2.2, 2.4, ANTD], [0, 2.1, 2.4, 3.8, 3.4, 3.2, ANT], [0, 2.5, 2.4, 4.2, 2.4, 2.6, ANT],
+      [1.1, 3.6, 4.05, 1.3, 1.5, .2, WHT], [-1.1, 3.6, 4.05, 1.3, 1.5, .2, WHT], [1, 3.8, 4.18, .6, .8, .12, '#17171c'], [-1, 3.8, 4.18, .6, .8, .12, '#17171c'], [1.1, 5.5, 2.8, .35, 1.8, .35, ANTD], [-1.1, 5.5, 2.8, .35, 1.8, .35, ANTD], [1.4, 7.1, 3.3, .7, .7, .9, ANTD], [-1.4, 7.1, 3.3, .7, .7, .9, ANTD],
+      [0, 1.3, 4.7, 2.4, 2.4, .5, GO], [0, 1.8, 4.7, 1.5, 1.4, .62, GOD],
+      [0, 4.6, -3.2, 2.6, 4, 2.6, WHT], [0, 5.5, -3.2, 2.8, 1.8, 2.8, '#b07a4a'], [0, 8.6, -3.2, 3, .7, 3, COF], [0, 9.3, -3.2, 2.4, .3, 2.4, COF], [.6, 9.6, -2.6, .5, .1, .5, BLK], [0, 6, -1.76, 1.1, .9, .1, WHT]];
+    const g = V.quadruped(b, [[0, -2.2, 0, .5, 2.4, .5, ANTD], [0, -2.2, .2, .7, .4, .9, ANTD]], 2, 2.2, 1.7, s), m = V.mesh([[2.2, 0, -.6, .5, 2.4, .5, ANTD], [-2.2, 0, -.6, .5, 2.4, .5, ANTD]], s); g.add(m); g.H = 10 * s; return g;
+  };
   // the follow-up meeting: a table that walks, with its chairs, a laptop, papers and cold coffee
   const mJunta = () => {
     const b = [[0, 3, 0, 9.4, .7, 5.4, WD], [0, 2.5, 0, 8.6, .5, 4.6, WDD], [-2.2, 3.7, .4, 2.6, .2, 1.8, GRYD], [-2.2, 3.9, -.5, 2.6, 1.7, .2, DRK], [-2.2, 4.1, -.38, 2.2, 1.3, .06, '#7dc4ff'],
@@ -179,6 +202,45 @@
       },
       arm(a, side) { if (!o.short) a.push([0, -5.02, 0, 1.85, 1, 1.97, SK]); if (o.arm) o.arm(a, side); } });
   }
+  // the pyramid man: shiny suit, huge smile, and the pyramid that «is not a pyramid»; and one of his recruits
+  const mPiramide = () => staff({ s: .066, jacket: '#1fa0a8', pants: '#1fa0a8', shirt: WHT, tie: '#ff5fa2', hair: '#1c1c22', quiff: 1, smile: 1, brows: '#1c1c22', shoes: '#c9a06a',
+    extra(b, L, y) {
+      b.push([0, y + .5, 3.12, 3.8, 1.2, .2, '#7a3a30'], [0, y + .75, 3.2, 3.4, .8, .16, WHT], [2.1, L + 3.5, 1.9, .9, .9, .12, GO]);
+      const p = y + 7.4; b.push([0, p, 0, 8.4, 1.9, 3.4, GO], [0, p + 1.9, 0, 5.6, 1.9, 2.8, '#ffd76a'], [0, p + 3.8, 0, 2.8, 1.9, 2.2, '#fff0b8']);
+      const pe = (x, yy, z, c) => b.push([x, yy, z, .8, .8, .12, c], [x, yy + .8, z, .55, .55, .12, SKIN]);
+      for (const x of [-3, -1, 1, 3]) pe(x, p + .25, 1.74, '#7a4a10'); for (const x of [-1.5, .5]) pe(x + .5, p + 2.15, 1.44, '#a0660f'); pe(0, p + 4.05, 1.14, '#1fa0a8');
+    },
+    arm(a, side) { a.push([0, -4.6, 0, 2, .6, 2.1, GO]); if (side < 0) a.push([0, -7.6, .6, 1.2, 3.4, 4.8, '#ff5fa2'], [0, -4.3, .6, .5, .5, 1.6, '#c93f7d'], [-.65, -6.6, .6, .1, 1.4, 1.4, WHT]); } });
+  const mRecluta = () => staff({ s: .042, shirt: '#9fe0e2', pants: '#3a3f52', hair: '#6b4423', smile: 1, tie: '#ff5fa2',
+    extra(b, L, y) { b.push([0, y + 6.6, 0, 3.4, 1, 2.4, GO], [0, y + 7.6, 0, 1.8, 1, 1.6, '#ffd76a'], [1.7, y + 3.1, 3.12, .4, .4, .1, WHT], [-1.7, y + 3.1, 3.12, .4, .4, .1, WHT]); },
+    arm(a, side) { if (side > 0) a.push([-.4, -6.4, 1.8, 3.4, 2.4, 2.6, '#ff5fa2'], [-.4, -4, 1.8, 3.5, .3, 2.7, '#c93f7d']); } });
+
+  // the two who run past with your money: the one who owes you (new trainers, shopping bags) and the pay packet
+  const mDebe = () => staff({ s: .066, shirt: '#59636f', sleeve: '#59636f', jacket: '#59636f', pants: '#2b3350', shoes: '#39d98a', hair: '#2a2019', shades: 1, grim: 1,
+    extra(b, L, y) {
+      b.push([0, y + 5.4, -.1, 7.6, 1.6, 6.6, '#d9483b'], [0, y + 5.4, 3.7, 5.4, .5, 2.4, '#b43428'], [0, y - .9, .4, 7.6, 1.5, 6.4, '#4a535e'], [0, L + 1.2, 1.9, 4, 1.5, .2, '#4a535e'], [1.75, .1, .55, 2.9, .35, 4.2, WHT], [-1.75, .1, .55, 2.9, .35, 4.2, WHT], [2.4, y + .9, 3.1, .5, 1, .5, '#8fd8ff']);
+      b.push([-.9, L + 3.4, 1.9, .3, 1.8, .1, GO], [.9, L + 3.4, 1.9, .3, 1.8, .1, GO], [0, L + 3, 1.95, 1.3, 1, .14, GO]);
+    },
+    arm(a, side) { const c = side > 0 ? '#ff5fa2' : '#3b82f6', d = side > 0 ? '#e04a8a' : '#2a5fc0'; a.push([0, -4.4, 0, 1.95, .5, 2.05, GO], [0, -10, .3, 1.8, 4, 4, c], [0, -6.1, .3, 1.9, .5, 4.1, d], [0, -6, 1.2, .3, 1, .3, WHT], [0, -6, -.6, .3, 1, .3, WHT], [side * .95, -8.8, .3, .1, 1.4, 1.6, WHT]); } });
+  const mQuincena = () => thing((b, L) => {
+    const S1 = '#c79a5c', S2 = '#a87c40';
+    b.push([0, L, 0, 6.4, .8, 5.6, S2], [0, L + .8, 0, 7.4, 4.4, 6.4, S1], [0, L + 5.2, 0, 6, 1.2, 5.2, S1], [0, L + 6.4, 0, 3.4, .8, 3, RED], [0, L + 7.2, 0, 5, .9, 4.2, S1], [0, L + 7.7, 0, 3.4, .8, 2.8, GO], [1, L + 8.2, .4, 1.4, 1, .4, GO], [-.9, L + 8.2, -.4, 1.4, .8, .4, GOD]);
+    b.push([0, L + 4.3, 0, 7.6, 1, 6.6, WHT], [0, L + 4.3, 0, 7.65, .22, 6.65, BLU]); wr(b, '$', 0, L + 2.5, 3.22, .4, BILLD); eyes(b, 1.5, L + 2.7, 3.22, 1, 1.3); wr(b, '15', 0, L + 5.25, 3.34, .16, RED);
+    b.push([-3.6, .2, -4.4, 1.4, 1.4, .4, GO], [2.2, 1.2, -5.2, 1.4, 1.4, .4, GO], [.2, .1, -6, 1.2, 1.2, .4, GOD]);
+  }, { s: .064, L: 2.6, lx: 1.7, ax: 4.3, ay: 6.4, hand: '#c79a5c', shoe: BLU, H: 12 });
+
+  // the two surprises: an alarm clock with legs, and the owner, straight from the beach
+  const mReloj = () => thing((b, L) => {
+    b.push([0, L, 0, 6, 8.6, 3.2, RED], [0, L + 1.2, 0, 8.6, 6.2, 3.2, RED], [0, L + .6, 0, 7.6, 7.4, 3.2, RED], [0, L + 1, 1.62, 6, 6.6, .16, WHT], [0, L + 1.7, 1.62, 6.8, 5.2, .18, WHT], [2.6, L + 8.4, 0, 3, 1.6, 3, GO], [-2.6, L + 8.4, 0, 3, 1.6, 3, GO], [2.6, L + 10, 0, 1.8, .7, 1.8, GO], [-2.6, L + 10, 0, 1.8, .7, 1.8, GO], [0, L + 8.6, 0, .5, 2.4, .5, GRYD], [0, L + 10.8, 0, 1.6, 1, 1.2, GRYD]);
+    for (const [x, y] of [[0, 6.8], [0, 1.4], [2.9, 4.1], [-2.9, 4.1]]) b.push([x, L + y, 1.74, .6, .6, .1, DRK]);
+    b.push([0, L + 4.2, 1.8, .5, 2.8, .14, DRK], [.8, L + 4.1, 1.82, 2, .5, .14, RED], [0, L + 4, 1.86, .8, .8, .14, DRK]); eyes(b, 1.5, L + 4.9, 1.74, .9, 1); b.push([0, L + 2.2, 1.74, 1.8, 1, .12, '#7a3a30'], [1.5, L + 6.1, 1.76, 1.3, .3, .1, DRK], [-1.5, L + 6.1, 1.76, 1.3, .3, .1, DRK]);
+  }, { s: .075, L: 2.6, lx: 1.9, ax: 4.9, ay: 7.6, hand: WHT, H: 14 });
+  const mDueno = () => staff({ s: .082, jacket: '#f6efdc', pants: '#f6efdc', shirt: '#7ec8e8', hair: '#d9d2c4', shoes: '#8a5a34', smile: 1, brows: '#d9d2c4', shades: 1,
+    extra(b, L, y) {
+      b.push([0, y + 5.6, -.1, 10, .6, 9, '#efe0b8'], [0, y + 6.2, -.2, 6.8, 2.2, 5.8, '#efe0b8'], [0, y + 6.2, -.2, 6.95, .8, 5.95, '#2a2d36'], [0, y + 1.5, 3.16, 3.4, .7, .3, '#d9d2c4'], [1.1, L + 3, 1.84, .3, 2, .1, GO], [-1.1, L + 3, 1.84, .3, 2, .1, GO], [0, L + 2.3, 1.88, 1.3, 1, .14, GO], [2.3, L + 3.5, 1.95, 1, 1, .12, RED]);
+    },
+    arm(a, side) { if (side < 0) a.push([0, -4.6, 0, 2, .6, 2.1, GO], [0, -7.8, 1.7, .6, 8.6, .6, '#6b4423'], [0, .6, 1.5, .9, .8, 2, GO], [0, -7.9, 1.7, .8, .5, .8, GO]); else a.push([0, -6.4, .8, .4, 1.6, .9, GO], [0, -6.6, .8, 1.4, .5, 1.4, GO], [0, -7.6, 1.2, .3, 1.2, .5, GRYL], [0, -7.4, .4, .3, 1, .5, GRYL]); } });
+
   // the consultant: sharp suit, dark glasses, a briefcase and a pie chart
   const mConsultor = () => staff({ s: .054, jacket: '#8fa3bf', pants: '#8fa3bf', shirt: '#f4f4ee', tie: YEL, hair: '#3a2a1c', quiff: 1, shades: 1, smile: 1,
     arm(a, side) { if (side < 0) a.push([0, -7.4, .2, .9, 2.6, 3.6, '#6b4423'], [0, -4.9, .2, .5, .4, 1.4, '#3a2a1c']); else a.push([0, -6.4, 1.4, 2.6, 2.6, .3, WHT], [.5, -5.4, 1.58, 1.2, 1.3, .1, RED], [-.6, -6.2, 1.58, 1.1, 1.9, .1, BLU], [.5, -6.2, 1.58, 1.1, .8, .1, YEL]); } });
@@ -220,6 +282,26 @@
       if (side < 0) a.push([0, -6, 1.2, .5, .5, 2.6, WDD], [0, -7.3, 3.6, .5, 3.1, .5, GRYD], [0, -4.7, 3.6, .5, .5, 2.6, GRYD], [0, -7.3, 2.5, .5, 3.1, .5, GRYD], [0, -7.3, 4.7, .5, 3.1, .5, GRYD], [0, -7.3, 3.6, .5, .5, 2.6, GRYD], [0, -6.8, 3.6, .2, 2.1, 1.8, WATL]);
       else a.push([1.2, -7.2, .4, .4, 4, 3, WDL], [1.44, -6.9, .4, .1, 3.2, 2.4, WHT], [1.5, -4.6, .4, .1, .5, .5, GRN], [1.5, -5.4, .4, .1, .5, .5, GRN], [1.5, -6.2, .4, .1, .5, .5, RED], [1.3, -3.5, .4, .5, .6, 1.2, GRYD]);
     } });
+  // Budget cuts: a giant pair of scissors with a tie and good shoes. At a quarter of its health it cuts itself in two: `one` is each half.
+  const mTijera = one => {
+    const s = one ? .08 : .092, g = new T.Group(), body = new T.Group(), HD = '#d8352e', HDD = '#a82420', PV = 10.4, TI = one ? .12 : .37, put = (o, b, x, y, z, rz = 0) => { const q = V.mesh(b, s); q.position.set(x * s, y * s, z * s); q.rotation.z = rz; o.add(q); return q; };
+    const half = sx => {   // a blade with its eye, its eyebrow and its ring; they all turn together around the screw
+      const i = -sx, h = new T.Group(), b = [[0, -1.6, 0, 4.2, 9, 1, '#dfe5ee'], [i * 2.1, 1.4, 0, .35, 13.4, .6, WHT], [sx * 1.5, .4, .54, .35, 7, .1, '#aeb7c6'], [0, -4.2, 0, 1.9, 3.2, 1.3, HD]];
+      for (let k = 0; k < 14; k++) { const w = 4.2 * (1 - Math.pow((k + 1) / 15, 1.5)); b.push([i * (2.1 - w / 2), 7.4 + k * .55, 0, w, .6, 1, '#dfe5ee']); }
+      b.push([0, -5.4, 0, 5, 1.6, 2, HD], [0, -10.2, 0, 5, 1.6, 2, HD], [2.5, -9.4, 0, 1.6, 4.6, 2, HD], [-2.5, -9.4, 0, 1.6, 4.6, 2, HD], [0, -10.3, 0, 4, .4, 2.1, HDD], [sx * .3, 4.2, .58, 3, 3.2, .16, WHT], [i * .1, 4.4, .7, 1.5, 1.9, .16, '#17171c'], [i * .4, 5.5, .8, .5, .5, .1, WHT]);
+      h.position.set(0, PV * s, sx * .55 * s); h.rotation.z = -sx * TI; put(h, b, 0, 0, 0); put(h, [[0, 0, 0, 3.8, 1, .5, '#5a1410']], sx * .3, 7.8, .85, sx * (TI - .02)); body.add(h);
+    };
+    if (one) half(one); else { half(1); half(-1); }
+    const b = [[0, PV - 1.2, 1.2, 2.4, 2.4, .9, GO], [0, PV - .9, 1.7, 1.6, .35, .15, GOD], [0, PV - .2, 1.7, .35, .35, .15, GOD]];
+    if (!one) b.push([1.3, PV - 2.2, 1.3, 2.4, .9, .5, WHT], [-1.3, PV - 2.2, 1.3, 2.4, .9, .5, WHT], [0, PV - 3.2, 1.5, 1.7, 1.3, .5, NAVY], [0, PV - 7.6, 1.5, 2, 4.6, .35, NAVY], [0, PV - 8.4, 1.5, 1.1, .9, .35, NAVY], [0, PV - 5, 1.7, 2.05, .5, .1, GO], [0, PV - 6.4, 1.7, 2.05, .5, .1, GO]);
+    put(body, b, 0, 0, 0); g.add(body);
+    const lx = one ? 1.9 : 3.6; for (const x of [lx, -lx]) put(g, [[0, -4, 0, 1, 4, 1, DRK], [0, -4, .9, 2.8, 1.4, 4.4, BLK], [0, -2.8, -.1, 2.2, .6, 2.2, DRK]], x, 4, 0);
+    const t = [[0, -4.6, 0, .8, 4.6, .8, DRK], [0, -5.6, 0, 1.5, 1.3, 1.5, WHT]], m = t.slice(), ax = one ? 1.6 : 2.6;
+    if (one !== -1) { t.push([.3, -9, .9, 5, 3.6, .3, YEL], [.3, -9, .92, 5.1, .35, .32, YELD]); wr(t, '-30%', .3, -6.5, 1.1, .29, REDD); }
+    if (one !== 1) m.push([-.2, -7.8, .9, 2.6, 2.4, .25, BILL], [-.2, -7.1, 1.05, 1.1, 1, .1, BILLD], [-.7, -10.6, 1.3, 2.6, 2, .25, BILL], [-.7, -10.2, 1.45, 1, .8, .1, BILLD]);
+    put(g, t, ax, PV - .4, .9, .85); put(g, m, -ax, PV - .4, .9, -.85);
+    g.kind = 'walk'; g.H = 25 * s; return g;
+  };
   // the Director: he never leaves his chair, so the chair has wheels. Golf club on the shoulder, gold watch, grey hair.
   const mDirector = () => {
     const s = .1, g = new T.Group(), SU = '#1f2a52', SUD = '#16203a', HR = '#c9ccd4', LE = '#1c1c22', b = [
@@ -234,12 +316,12 @@
     g.add(V.mesh(b, s)); E.wheels(g, s, [[3.5, 0], [-3.5, 0], [0, 3.5], [0, -3.5]], 1.4); g.kind = 'ram'; g.H = 16.4 * s; return g;
   };
 
-  // The heroes come dressed for the office (over whatever they are wearing): badge on a lanyard, Lucho with his mug and Yorka with her clipboard.
+  // The heroes come dressed for the office (over whatever they are wearing): Lucho, from Finance, with his badge, his calculator and an invoice he is not going to accept; Yorka, from Human Resources, with her badge and her clipboard.
   function dress(g, who) {
     if (who === 'lucho') {
-      const s = .062;
-      g.body.add(V.mesh([[.9, 5.9, 1.78, .3, 2, .1, BLU], [-.9, 5.9, 1.78, .3, 2, .1, BLU], [0, 4.3, 1.84, 1.8, 1.8, .14, WHT], [-.4, 5.1, 1.93, .7, .8, .05, '#dba878'], [.4, 5.4, 1.93, .6, .2, .05, GRYD], [0, 4.6, 1.93, 1.3, .25, .05, BLU]], s));
-      g.armL.add(V.mesh([[0, -6.2, 1.2, 1.6, 1.7, 1.6, WHT], [0, -4.6, 1.2, 1.2, .12, 1.2, COF], [1.05, -5.9, 1.2, .45, 1, .5, WHT], [0, -5.7, 2.02, .9, .7, .06, RED]], s));
+      const s = .062, t = [[.9, 5.9, 1.78, .3, 2, .1, GRND], [-.9, 5.9, 1.78, .3, 2, .1, GRND], [0, 4.2, 1.84, 2, 1.9, .14, WHT], [0, 5.6, 1.93, 2, .5, .05, GRND]]; wr(t, '$', 0, 5.4, 1.96, .22, BILLD); g.body.add(V.mesh(t, s));
+      const c = [[.3, -7.2, 1.2, 2.8, 3.8, .7, DRK], [.3, -4.7, 1.58, 2.2, .9, .1, '#bfe8c8']]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) c.push([.3 + (i - 1) * .75, -6.9 + j * .7, 1.6, .5, .45, .1, i === 2 ? ORG : GRYL]); g.armL.add(V.mesh(c, s));
+      const n = [[0, -8.8, 1.4, 4.2, 5.5, .2, WHT], [0, -4, 1.52, 3.3, .44, .06, NAVY], [0, -8.4, 1.52, 3.3, .22, .06, '#b9bec9']]; for (let i = 0; i < 4; i++) n.push([-.33, -4.95 - i * .82, 1.52, i % 2 ? 2.2 : 2.9, .22, .06, '#b9bec9']); wr(n, 'NO', .1, -5.2, 1.58, .37, RED); g.armR.add(V.mesh(n, s));
     } else {
       const s = .06;
       g.body.add(V.mesh([[1.5, 5.3, 1.68, .3, 1.2, .1, PNK], [1.5, 3.7, 1.74, 1.6, 1.7, .14, WHT], [1.2, 4.5, 1.83, .6, .7, .05, '#f3d2b8'], [1.5, 3.95, 1.83, 1.2, .22, .05, PNK]], s));
@@ -248,7 +330,7 @@
     return g;
   }
 
-  /* ---------- the six towers ---------- */
+  /* ---------- the eight towers ---------- */
   const S0 = .113, TWR = V.TOWER;
   function mk(b, top, hb, hy, spin) { const g = new T.Group(); g.add(V.mesh(b, S0)); if (hb) { const h = new T.Group(); h.position.y = hy * S0; h.add(V.mesh(hb, S0)); g.add(h); g.head = h; } if (spin) g.spin = true; g.top = top * S0; return g; }
   // Engrapadora: a giant stapler on a desk
@@ -361,34 +443,107 @@
     if (act) hb.push([0, .7, .4, .3, 3.4, .3, WHT], [0, 4.1, .4, .5, .5, .5, BLU]);
     const g = mk(b, h + 3.4, hb, .7 + h); g.head.position.x = -1.9 * S0; g.head.position.z = -.9 * S0; return g;
   };
-  // Caja de ahorro: a piggy bank on top of the strongbox
-  TWR.ofAho = lv => {
-    const agu = lv === 4, tan = lv === 5, h = 3 + Math.min(lv, 3) * .4, y = .9 + h, SF = '#2f5d50', SFD = '#234a40', b = [[0, 0, 0, 8.4, .4, 8.4, FLOOR], [0, .4, 0, 6.6, h, 5.8, SF], [0, .4 + h, 0, 7, .5, 6.2, SFD], [0, .7, 2.92, 5.4, h - .6, .1, SFD], [-1, .4 + h * .5, 3.02, 1.6, 1.6, .14, GRYL], [-1, .4 + h * .5 + .5, 3.1, .6, .6, .12, DRK], [1.6, .4 + h * .35, 3.04, .4, 1.6, .3, lv >= 3 ? GO : GRYL]];
-    const coins = (x, z, n) => { for (let i = 0; i < n; i++) b.push([x, .4 + i * .32, z, 1.3, .26, 1.3, i & 1 ? GOD : GO]); };
-    if (lv >= 2) coins(3.4, 3.2, 3); if (lv >= 3) { coins(-3.4, 3.3, 5); coins(-2.2, 3.5, 2); b.push([0, .2 + h, 0, 7.1, .3, 6.3, GO]); }
-    const pig = (k, c, c2) => {
-      b.push([0, y + .8 * k, 0, 4.2 * k, 3 * k, 5.2 * k, c], [0, y + 1.6 * k, 2.8 * k, 2 * k, 1.5 * k, .6 * k, c2], [.5 * k, y + 2.1 * k, 3.12 * k, .35 * k, .5 * k, .1, DRK], [-.5 * k, y + 2.1 * k, 3.12 * k, .35 * k, .5 * k, .1, DRK],
-        [1.3 * k, y + 3.2 * k, 2.3 * k, .5 * k, .5 * k, .12, DRK], [-1.3 * k, y + 3.2 * k, 2.3 * k, .5 * k, .5 * k, .12, DRK], [1.5 * k, y + 3.8 * k, 1.6 * k, 1 * k, 1 * k, .6 * k, c2], [-1.5 * k, y + 3.8 * k, 1.6 * k, 1 * k, 1 * k, .6 * k, c2],
-        [0, y + 3.8 * k, -.2, .35, .12, 1.8 * k, DRK], [0, y + 3.9 * k, -.2, .3, 1.5 * k, 1.5 * k, GO], [0, y + 2.4 * k, -2.75 * k, .5 * k, .5 * k, .5 * k, c2]);
-      for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) b.push([sx * 1.4 * k, y, sz * 1.7 * k, 1 * k, .9 * k, 1 * k, c2]);
-    };
-    if (tan) {   // Tanda (pasanaku): the jar with everybody's number, the envelopes and the list
-      b.push([0, y, 0, 3.4, 4, 3.4, WATL], [0, y + 4, 0, 3.7, .5, 3.7, RED], [0, y + 4.5, 0, 1.4, .5, 1.4, REDD], [0, y + .3, 0, 2.8, 2.6, 2.8, '#fff3c0']);
-      for (const [x, yy, z, c] of [[.6, 1.2, 1.42, PNK], [-.7, 2, 1.42, BLU], [.2, .5, 1.42, GRN], [1.42, 1.6, .3, YEL], [-1.42, 1, -.4, PNK]]) b.push([x, y + yy, z, Math.abs(x) > 1.4 ? .08 : .9, .6, Math.abs(x) > 1.4 ? .9 : .08, c]);
-      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + .5, x = Math.cos(a) * 2.9, z = Math.sin(a) * 2.5; b.push([x, y, z, 1.5, .2, 1.1, WHT], [x, y + .2, z, .5, .08, .5, [RED, BLU, GRN, YEL, PNK, ORG][i]]); }
-      return mk(b, y + 5.2);
-    }
-    if (agu) {   // Aguinaldo: a fat golden pig with a bow, and the sack that came with it
-      pig(1.25, GO, GOD); b.push([0, y + 4.75, 1.2, 2.6, 1, .6, RED], [0, y + 4.9, 1.2, .8, .8, .8, REDD], [3.5, .4, -2.8, 2.2, 2.6, 2.2, '#c9a06a'], [3.5, 3, -2.8, 1.2, .6, 1.2, '#b38a55'], [3.5, 3.6, -2.8, 1.6, .5, 1.6, '#c9a06a']); wr(b, '$', 3.5, 2.7, -1.66, .32, GRND); coins(-3.4, -2.9, 4);
-      return mk(b, y + 6.2);
-    }
-    pig(1, PNK, PNKD);
-    return mk(b, y + 5);
+  // the desk three of them stand on; it returns how high its top is
+  const mesa = (b, h, top, trim) => {
+    b.push([0, 0, 0, 8.4, .4, 8.4, FLOOR]); ring(b, .4, 3.4, .7, h, GRYD); b.push([0, .4 + h, 0, 8, .6, 8, top], [0, h, 0, 7.4, .4, 7.4, WDD]);
+    if (trim) for (const q of [1, -1]) b.push([0, .55 + h, q * 4.02, 8, .3, .1, GO], [q * 4.02, .55 + h, 0, .1, .3, 8, GO]); return 1 + h;
   };
+  const pila = (b, x, y, z, n, r = 1.5) => { for (let i = 0; i < n; i++) b.push([x + (i % 3 - 1) * .1, y + i * .42, z + (i % 2) * .1, r, .34, r, i % 2 ? GOD : GO]); };
+  // Inversión segurísima: a desk with the market on the screen and a money plant that grows with the level
+  TWR.ofAho = lv => {
+    const tan = lv === 4, agr = lv === 5, n = Math.min(lv, 3), b = [], y = mesa(b, 2.3 + n * .25, lv >= 3 ? WDL : WD, lv >= 3), up = '#39d98a', dn = '#ff5a4a';
+    b.push([0, y - 1.5, 4.1, 7.8, 1.4, .2, tan ? GRND : agr ? RED : NAVY]); wr(b, tan ? 'TANDA' : agr ? 'X3 O NADA' : 'SEGURISIMA', 0, y - .35, 4.24, .175, tan ? WHT : GO);
+    if (tan) {   // Tanda (pasanaku): the jar with everybody's number, the envelopes and the board that always says the same
+      b.push([-1.2, y, .4, 3.4, 4, 3.4, WATL], [-1.2, y + 4, .4, 3.7, .5, 3.7, RED], [-1.2, y + 4.5, .4, 1.4, .5, 1.4, REDD], [-1.2, y + .3, .4, 2.8, 2.6, 2.8, '#fff3c0']);
+      for (const [x, yy, z, c] of [[-.6, 1.2, 1.82, PNK], [-1.9, 2, 1.82, BLU], [-1, .5, 1.82, GRN], [.22, 1.6, .7, YEL], [-2.62, 1, 0, PNK]]) { const s = x > .2 || x < -2.6; b.push([x, y + yy, z + .3, s ? .08 : .9, .6, s ? .9 : .08, c]); }
+      for (let i = 0; i < 5; i++) { const x = -3.1 + i * 1.5; b.push([x, y, 3.1, 1.3, .2, 1, WHT], [x, y + .2, 3.1, .5, .08, .5, [RED, BLU, GRN, YEL, PNK][i]]); }
+      b.push([1.9, y, -2.4, .4, 7.4, .4, GRYD], [1.9, y + 3.8, -2.1, 4.6, 3.6, .3, WDD], [1.9, y + 4.1, -1.94, 4, 3, .1, '#2a4a3a']); wr(b, '+150', 1.9, y + 6.7, -1.86, .24, '#ffe9a8'); wr(b, 'SIEMPRE', 1.9, y + 5.1, -1.86, .13, WHT); pila(b, 2.9, y, .6, 6);
+      return mk(b, y + 8);
+    }
+    const w = lv === 1 ? 4.6 : 6.2, mx = lv === 1 ? -1.4 : -1.1;
+    b.push([mx, y, -1.6, 3, .4, 2, DRK], [mx, y + .4, -1.8, .8, 1.4, .8, GRYD], [mx, y + 1.6, -1.6, w, 5, .7, BLK], [mx, y + 1.9, -1.22, w - .6, 4.4, .1, '#101a30']);
+    const V2 = agr ? [[.3, .9, 1], [1, 1.2, 1], [.2, 2, 0], [.1, 1, 0], [.4, 1.8, 1], [1.4, 1.6, 1], [1, 1.6, 0], [1.6, 2.4, 1]] : [[.4, 1, 1], [1, 1.1, 1], [1.7, .8, 0], [1.2, 1.4, 1], [2.3, 1.2, 1], [1.5, 1.7, 0], [.4, 1.4, 0], [1.6, 2.2, 1]];
+    V2.slice(0, lv === 1 ? 6 : 8).forEach(([p, h, u], i) => { const x = mx - (w - .6) / 2 + .5 + i * .66, c = u ? up : dn; b.push([x, y + 2.1 + p, -1.14, .42, h, .12, c], [x, y + 1.9 + p, -1.12, .1, Math.min(h + .5, 4.2 - p), .06, c]); });
+    if (agr) {   // Perfil agresivo: a rocket that may well not take off, and two dice
+      b.push([3, y, -.6, 2.6, .4, 2.6, GRYD], [3, y + 1.6, -.6, 1.7, 5.6, 1.7, WHT], [3, y + 7.2, -.6, 1.3, .9, 1.3, RED], [3, y + 8.1, -.6, .7, .8, .7, RED], [3, y + 5, .3, .9, .9, .12, '#7dc4ff'], [3, y + 3, -.6, 1.8, .5, 1.8, RED], [4.1, y + 1.4, -.6, .5, 2, 1.2, RED], [1.9, y + 1.4, -.6, .5, 2, 1.2, RED], [3, y + .9, -.6, 1.2, .8, 1.2, ORG], [3, y + .4, -.6, .8, .6, .8, YEL], [3.7, y + .4, .2, .8, .8, .8, '#f4f4ee'], [2.3, y + .4, .3, .7, .7, .7, '#e6e6ea']);
+      for (const [x, z, k] of [[-2.8, 2.4, 5], [-1, 2.7, 2]]) { b.push([x, y, z, 1.4, 1.4, 1.4, k === 5 ? RED : WHT]); const c = k === 5 ? WHT : BLK; for (const [i, j] of k === 5 ? [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]] : [[1, 1], [-1, -1]]) b.push([x + i * .38, y + .57 + j * .38, z + .72, .28, .28, .06, c], [x + i * .38, y + 1.4, z + j * .38, .28, .06, .28, c]); }
+      pila(b, 1.2, y, 2.7, 3); return mk(b, y + 9);
+    }
+    const ph = lv === 1 ? 1.8 : lv === 2 ? 3.4 : 4.6, coin = (x, yy, z) => b.push([x, y + yy, z, 1.3, 1.3, .3, GO], [x, y + yy + .35, z + .06, .6, .6, .3, GOD]);
+    b.push([3.05, y, -.7, 1.9, 1.6, 1.9, '#c96a3a'], [3.05, y + 1.5, -.7, 2.2, .45, 2.2, '#a8532a'], [3.05, y + 1.9, -.7, 1.6, .15, 1.6, COF], [3.05, y + 2, -.7, .4, ph, .4, GRND], [3.7, y + 2 + ph * .35, -.7, 1.4, .3, .3, GRND]);
+    coin(3.05, 1.9 + ph, -.7); coin(4.1, 2 + ph * .37, -.5); if (lv > 1) { b.push([2.1, y + 2 + ph * .57, -.7, 1.4, .3, .3, GRND]); coin(1.9, 2 + ph * .57, -.5); coin(2.6, 2.6, .1); } if (lv > 2) { coin(3.9, 5.3, 0); pila(b, 1.6, y, 2.8, 7); pila(b, 3.2, y, 2.6, 4); }
+    b.push([-2.6, y, 2.2, 1.4, 1.5, 1.4, WHT], [-2.6, y + 1.5, 2.2, 1.1, .1, 1.1, COF], [-.3, y, 2.4, 2.6, .1, 1.9, WHT], [-.3, y + .1, 2.4, 2, .05, .2, RED]);
+    return mk(b, y + 8);
+  };
+  // Lighter to draw: `bake` turns a model that never moves into a single mesh; `light` leaves only the body casting a shadow (for the small ones that come by the dozen).
+  const bake = g => {
+    g.updateMatrixWorld(true); const L = []; g.traverse(o => { if (o.isMesh) L.push(o); }); let nv = 0, ni = 0; for (const m of L) { nv += m.geometry.attributes.position.count; ni += m.geometry.index.count; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), Q = new Float32Array(nv * 3), I = new Uint32Array(ni), v = new T.Vector3(), nm = new T.Matrix3(), inv = g.matrixWorld.clone().invert(), mt = new T.Matrix4(); let a = 0, b = 0;
+    for (const m of L) {
+      const q = m.geometry.attributes, n = q.position.count; mt.multiplyMatrices(inv, m.matrixWorld); nm.getNormalMatrix(mt);
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(q.position, i).applyMatrix4(mt).toArray(P, (a + i) * 3); v.fromBufferAttribute(q.normal, i).applyMatrix3(nm).normalize().toArray(N, (a + i) * 3); }
+      Q.set(q.color.array.subarray(0, n * 3), a * 3); const x = m.geometry.index; for (let i = 0; i < x.count; i++) I[b + i] = x.getX(i) + a; a += n; b += x.count; m.geometry.dispose();
+    }
+    const o = new T.BufferGeometry(); o.setAttribute('position', new T.BufferAttribute(P, 3)); o.setAttribute('normal', new T.BufferAttribute(N, 3)); o.setAttribute('color', new T.BufferAttribute(Q, 3)); o.setIndex(new T.BufferAttribute(I, 1));
+    const m = new T.Mesh(o, L[0].material); m.castShadow = m.receiveShadow = true; for (const c of g.children.slice()) g.remove(c); g.add(m); return g;
+  };
+  const light = g => { g.children.forEach((c, i) => { if (i) c.traverse(o => { o.castShadow = false; }); }); return g; };
+  const crowd = f => () => light(f());
+  // Reclutamiento: the desk of Human Resources, its poster and the queue of hopefuls waving their CV
+  const joven = (sh, hr, o = {}) => staff({ s: o.s || .043, shirt: o.shirt || WHT, jacket: o.jacket, pants: '#3a3f52', tie: sh, hair: hr, smile: 1, long: o.long, quiff: o.quiff, gafete: o.gafete, extra: o.extra,
+    arm(a, side) { if (side > 0 && !o.noCv) a.push([-.4, -6.6, 1.3, 2.6, 3.4, .25, WHT], [-.7, -4.1, 1.46, .8, .7, .06, '#dba878'], [0, -5.2, 1.46, 1.8, .16, .05, GRYD], [0, -5.7, 1.46, 1.8, .16, .05, GRYD]); if (o.arm) o.arm(a, side); } });
+  const mochila = c => (b, L, y) => b.push([0, L + .6, -2.6, 4.6, 4.4, 2, c], [0, L + 1, -3.7, 3, 2, .5, '#ffffff'], [1.8, L + 2, 1.75, .6, 3, .2, c], [-1.8, L + 2, 1.75, .6, 3, .2, c]);
+  TWR.ofRec = lv => {
+    const con = lv === 4, pra = lv === 5, b = [], CO = con ? GRND : pra ? ORG : PNKD, h = 5;
+    b.push([0, 0, 0, 8.4, .4, 8.4, FLOOR], [-.6, .4, -1, 6, 2.6, 2.6, WDL], [-.6, 3, -1, 6.6, .5, 3.2, WD], [-.6, .8, .34, 5, 1.8, .1, WHT]); wr(b, 'RH', -.6, 2.45, .42, .28, CO);
+    b.push([-3.4, .4, -3.2, .5, 11, .5, GRYD], [3.4, .4, -3.2, .5, 11, .5, GRYD], [0, 11.4 - h, -3.2, 7.6, h, .4, con ? GRN : pra ? '#ffb37a' : PNK], [0, 11.7 - h, -2.98, 7, h - .6, .1, WHT]);
+    if (con) { wr(b, 'CON', 0, 10.7, -2.9, .28, CO); wr(b, 'CONTRATO', 0, 8.7, -2.9, .2, CO); b.push([3.3, 5.5, -2.8, 1.7, 1.7, .2, GO], [3.3, 5.9, -2.7, .9, .9, .2, RED]); }
+    else if (pra) { wr(b, 'X5', 0, 10.9, -2.9, .38, CO); wr(b, 'SIN SUELDO', 0, 8.3, -2.9, .165, CO); }
+    else { wr(b, 'SE', 0, 10.8, -2.9, .34, CO); wr(b, 'BUSCA', 0, 8.7, -2.9, .3, CO); }
+    if (lv >= 3) b.push([0, 11.4, -3.2, 8, .35, .6, GO], [-3.4, 11.7, -3.2, .8, .6, .8, GO], [3.4, 11.7, -3.2, .8, .6, .8, GO]);
+    b.push([-2.3, 3.5, -1, 1.5, lv >= 2 ? 1.3 : .5, 1.8, PAP], [-2.3, lv >= 2 ? 4.8 : 4, -1, 1.4, .15, 1.7, WHT], [.8, 3.5, -.6, 1.9, .1, 1.5, WHT], [.8, 3.6, -1.1, .9, .06, .3, '#9aa0aa'], [2.1, 3.5, -1.3, .8, 1, .8, YEL]);
+    const g = mk(b, 12), jr = (x, z, ry, p) => { p.position.set(x * S0, .4 * S0, z * S0); p.rotation.y = ry; p.armL.rotation.x = -2.7; g.add(p); };
+    if (con) { jr(2.6, 2.6, .1, joven(GRND, '#2a2019', { s: .056, jacket: '#2b3350', quiff: 1, gafete: 0 })); b.length = 0; }
+    else if (pra) { jr(3.1, 2.7, .15, joven(ORG, '#2a2019', { shirt: '#ffd23d', extra: mochila(BLU) })); jr(-3, 3, -.05, joven(BLU, '#7a4a24', { shirt: '#9fe0e2', long: 1, extra: mochila(PNKD) })); jr(0, 3.2, .05, joven(RED, '#c9a06a', { shirt: '#c4efcc', extra: mochila(ORG) })); }
+    else { jr(3, 2.5, .15, joven(BLU, '#2a2019')); if (lv >= 2) jr(-2.9, 2.9, -.05, joven(ORG, '#7a4a24', { long: 1 })); if (lv >= 3) jr(.2, 3.2, 0, joven(GRN, '#c9a06a')); }
+    return bake(g);
+  };
+  // Pausa activa: a mat, a loudspeaker and the instructor nobody asked for (g.inst: she never stops moving, see its fx)
+  TWR.ofPau = lv => {
+    const bai = lv === 4, yog = lv === 5, b = [[0, 0, 0, 8.4, .4, 8.4, FLOOR]], bo = (x, y, r) => b.push([x, y - r, -1.38, r * 2, r * 2, .12, '#3a3d46'], [x, y - r * .7, -1.3, r * 1.4, r * 1.4, .12, GRYD], [x, y - r * .3, -1.24, r * .6, r * .6, .14, YEL]);
+    const nota = (x, y, z, c) => b.push([x, y, z, .9, .7, .4, c], [x + .4, y + .4, z, .25, 2, .3, c], [x + .8, y + 2, z, 1, .4, .3, c]);
+    let px = 0, py = .78, pz = 1.4;
+    if (bai) {   // Clase de baile: a floor of lights and a mirror ball
+      const CO = ['#ff5fa2', '#ffd23d', '#7ad0ff', '#39d98a', '#b28dff'];
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) b.push([(i - 1.5) * 1.95, .4, -.6 + j * 1.95, 1.85, .4, 1.85, CO[(i * 2 + j * 3) % 5]]);
+      b.push([-2.6, .4, -2.9, 3, 6.2, 2.2, BLK], [2.6, .4, -2.9, 3, 6.2, 2.2, BLK], [-3.7, .4, -3.6, .5, 13, .5, GRYD], [3.7, .4, -3.6, .5, 13, .5, GRYD], [0, 13, -3.6, 8, .5, .5, GRYD], [0, 12, -3, .2, 1.4, .2, GRYL], [0, 9.6, -3, 2.6, 2.6, 2.6, '#dfe5ee'], [0, 10.1, -3, 3.1, 1.6, 2, WHT], [0, 10.1, -3, 2, 1.6, 3.1, '#c9d4ea']);
+      for (const x of [-2.6, 2.6]) { b.push([x, 1, -1.78, 2.2, 2.2, .12, '#3a3d46'], [x, 1.5, -1.7, 1.2, 1.2, .12, PNK], [x, 4, -1.78, 1.6, 1.6, .12, '#3a3d46'], [x, 4.4, -1.7, .8, .8, .12, '#7ad0ff']); }
+      for (const [x, y, c] of [[1, 10.9, '#7ad0ff'], [-.8, 10.3, PNK], [.2, 11.4, YEL]]) b.push([x, y, -1.42, .5, .5, .1, c]); nota(-1.4, 7.6, -3, YEL); nota(.9, 6.8, -3, PNK); py = .88; pz = 1.6;
+    } else if (yog) {   // Yoga en la silla: no need to get up
+      b.push([0, .4, .6, 7.6, .3, 6.6, '#5fb8a0'], [0, .7, .6, 6.8, .05, 5.8, '#7fd0b8'], [-3.1, .4, -3, 1.6, 1.4, 1.6, '#c96a4a'], [-3.1, 1.8, -3, .4, 4.6, .4, GRND], [-3.7, 3.6, -3, 1.4, .4, .8, GRN], [-2.4, 4.6, -3, 1.4, .4, .8, GRN], [-3.1, 6.2, -3, 1.6, .4, 1.6, GRN],
+        [3.1, .4, -3, 1.4, .8, 1.4, '#e9c46a'], [3.1, 1.2, -3, 1, .3, 1, GO], [3.2, .7, 2.9, .8, 1.1, .8, WHT], [3.2, 1.8, 2.9, .25, .5, .25, ORG], [-3.2, .7, 2.9, .8, .8, .8, WHT], [-3.2, 1.5, 2.9, .25, .5, .25, ORG]);
+      b.push([0, .7, .2, 4.4, .4, .7, GRYD], [0, .7, .2, .7, .4, 4.4, GRYD], [0, 1.1, .2, .8, 1.3, .8, GRYD], [0, 2.4, .2, 4.6, .7, 4.2, '#8a5fd0'], [0, 3.1, -1.8, 4.4, 4.4, .7, '#8a5fd0']); py = 1.5; pz = .5;
+    } else {
+      b.push([0, .4, .8, 7.6, .35, 6, '#8a5fd0'], [0, .75, .8, 6.8, .05, 5.2, '#a07fe0'], [-2.5, .4, -2.7, 3.4, lv >= 2 ? 7.6 : 5, 2.6, BLK]); bo(-2.5, 2.4, 1.35); if (lv >= 2) { bo(-2.5, 5.7, 1.05); b.push([-2.5, 7.15, -1.36, 2, .3, .1, '#39d98a']); } else b.push([-2.5, 4.4, -1.36, 2, .3, .1, '#39d98a']);
+      if (lv >= 2) { b.push([2.6, .4, -2.7, 3, 5, 2.6, BLK], [2.6, 3.9, -1.36, 2.4, 1, .1, PNK]); bo(2.6, 2.2, 1.15); wr(b, '1 2 3', 2.6, 4.72, -1.26, .12, WHT); nota(1.9, 7, -2.6, YEL); }
+      nota(-3.8, lv >= 2 ? 9 : 6.6, -2.2, PNK); if (lv >= 3) { nota(3.4, 8.8, -2, '#7ad0ff'); b.push([0, .4, 3.95, 7.9, .4, .3, GO], [-2.5, 8, -2.7, 3.5, .3, 2.7, GO], [2.6, 5.4, -2.7, 3.1, .3, 2.7, GO]); }
+    }
+    const g = mk(b, bai ? 13 : 11), p = staff({ s: .062, shirt: '#ff5fa2', short: 1, pants: '#2fb8a8', shoes: WHT, hair: '#3a2a1c', smile: 1, brows: '#3a2a1c',
+      extra(b, L, y) { b.push([0, y + 4.5, 0, 7.4, 1.1, 6.6, YEL], [0, L + 1.8, 1.8, 2.6, 1.4, .1, YEL], [0, L, 0, 6.2, .6, 3.6, '#1f9b8e'], [1.4, y - .3, 1.8, .7, .7, .5, GRYL]); }, arm(a) { a.push([0, -4.6, 0, 2, .7, 2.1, YEL]); } });
+    p.position.set(px, py * S0, pz * S0); p.armL.rotation.z = 2.6; p.armR.rotation.z = -1.4; if (yog) { p.legL.rotation.x = p.legR.rotation.x = -1.35; p.armR.rotation.z = -2.6; } else p.legR.rotation.z = -.35; g.add(p); p.by = py * S0; g.inst = p; return g;
+  };
+  // the people it sends down the corridor
+  K.troopKind('ofBeca', () => light(joven(BLU, '#2a2019', { s: .046, gafete: PNK })), { col: '#9fd0ff', r: .3, eng: 3 });
+  K.troopKind('ofPlaz', () => staff({ s: .06, jacket: '#2b3350', pants: '#2b3350', shirt: WHT, tie: GRND, hair: '#2a2019', quiff: 1, smile: 1, gafete: 0, brows: '#2a2019', arm(a, side) { if (side < 0) a.push([0, -7.4, .2, .9, 2.6, 3.6, '#6b4423'], [0, -4.9, .2, .5, .4, 1.4, '#3a2a1c']); } }), { col: '#2b3350', r: .4, eng: 5 });
+  K.troopKind('ofPrac', () => light(joven(ORG, '#7a4a24', { s: .04, shirt: YEL, extra: mochila(BLU) })), { col: '#ffd23d', r: .26, eng: 2 });
 
   G.projKind('ofGrapa', 0xd3d6dc, [.06, .06, .34], 0x3a3d46);
   G.projKind('ofBotella', 0x7cc4f0, [.24, .3, .24], 0x1c4a6a);
-  G.projKind('ofTarjeta', 0xffffff, [.2, .03, .3], 0x55575f);
+  // the invoice Lucho sends back: a sheet with its red stamp on both sides
+  const cvs = document.createElement('canvas'); cvs.width = 64; cvs.height = 84;
+  { const c = cvs.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, 64, 84); c.fillStyle = '#1f2a52'; c.fillRect(6, 6, 52, 7); c.fillStyle = '#b9bec9'; for (let i = 0; i < 6; i++) c.fillRect(6, 19 + i * 10, i % 2 ? 34 : 50, 4); c.strokeStyle = c.fillStyle = '#e0433a'; c.lineWidth = 5; c.strokeRect(9, 28, 46, 32); c.font = '900 27px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('NO', 32, 45); }
+  const facT = new T.CanvasTexture(cvs); facT.colorSpace = T.SRGBColorSpace; const facM = new T.MeshBasicMaterial({ map: facT }), facW = new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0x55575f });
+  G.projKind('ofFactura', [facW, facW, facM, facM, facW, facW], [.4, .03, .54]);
   G.projKind('ofNota', 0xff8fc4, [.2, .2, .04], 0x7a2a52);
   G.projKind('ofGlobo', 0xffffff, [.34, .26, .1], 0x8a8f9c);
   G.projKind('ofSello', 0xe0433a, [.26, .2, .26], 0x5a1410);
@@ -476,11 +631,38 @@
       }
       C.sfx('ofReset');
     } });
-  K.addTower('ofAho', { name: 'Caja de ahorro', cost: 150, up: [120, 190], mech: 'bank', max: 5, plural: 'cajas de ahorro',
-    desc: 'No ataca. Lo que juntan entre todos les deja oro al terminar cada oleada. Máximo 5.',
-    br: [{ name: 'Aguinaldo', cost: 260, desc: 'Llegó completo y a tiempo: muchísimo más oro por oleada.' },
-      { name: 'Tanda (pasanaku)', cost: 230, desc: 'Esta oleada te toca a ti: además del oro fijo, te da 8% del oro que tengas guardado (hasta 120 por tanda). Conviene ahorrar.' }],
-    income: [35, 62, 100, 172, 85], interest: [0, 0, 0, 0, .08], cap: 120 });
+  K.addTower('ofRec', { name: 'Reclutamiento', cost: 120, up: [95, 150], mech: 'troop', unit: 'Becarios', who: 'los becarios', reach: 2.4,
+    desc: '«Se busca: menor de 25 años con 30 de experiencia.» Manda becarios al pasillo a detener a los enemigos. Si uno cae, al rato llega otro. Tiene que estar cerca del pasillo.',
+    br: [{ name: 'Con contrato', cost: 240, desc: 'Solo dos, pero fuertes: aguantan muchísimo y sí pegan.' },
+      { name: 'Practicantes', cost: 240, desc: 'Cinco a la vez, sin sueldo pero con experiencia.' }],
+    n: [2, 2, 3, 2, 5], hp: [80, 120, 170, 480, 120], dmg: [6, 10, 15, 38, 10], atk: [.9, .9, .85, .9, .7], rate: [9, 8, 7, 8, 4], troop: ['ofBeca', 'ofBeca', 'ofBeca', 'ofPlaz', 'ofPrac'] });
+  K.addTower('ofPau', { name: 'Pausa activa', cost: 130, up: [100, 160], mech: 'pulse', air: false, dk: 'magic', flash: 0xff8fc4, snd: 'ofPausa', pcol: '#ff8fc4',
+    desc: '«¡Todos de pie! Estirando ese cuello…» Cada tanto pone a los enemigos cercanos a hacer ejercicio: dejan de avanzar un momento y quedan cansados. Casi no hace daño, y lo que vuela no le hace caso.',
+    br: [{ name: 'Clase de baile', cost: 260, desc: 'Llega más lejos y dura el doble.' },
+      { name: 'Yoga en la silla', cost: 250, desc: 'También cura a Lucho y a Yorka y libera a las torres distraídas.' }],
+    dmg: [5, 8, 12, 15, 14], rate: [5, 4.7, 4.4, 5, 4.4], range: [2.4, 2.6, 2.8, 3.7, 3], stun: 1, stunT: [.9, 1.05, 1.2, 2.4, 1.3], slow: [.2, .25, .3, .35, .35], slowT: 2.5, heal: [0, 0, 0, 0, 7],
+    onPulse(t, r) {
+      C.fxk('pausa', t.x, t.z, r, K.lv(t, 'stunT', 1));
+      if (t.lv === 4) for (const o of G.towers) if (o !== t && o.stun > 0 && d2(o.x, o.z, t.x, t.z) <= r * r) { o.stun = 0; o.meet = 0; if (o.stars) o.stars.visible = false; C.meetFx(o, false); C.burst(o.x, o.g.top, o.z, '#9ff0d0', 8, 1.8, .09); }
+    },
+    fx(t, dt) {
+      const p = t.g.inst; if (!p) return; const a = t.ph = (t.ph || 0) + dt * (t.stun > 0 ? 0 : t.lv === 3 ? 7.5 : t.lv === 4 ? 1.8 : 4.5);
+      if (t.lv === 4) { p.armL.rotation.z = 2.7 + Math.sin(a) * .3; p.armR.rotation.z = -2.7 + Math.sin(a) * .3; p.rotation.z = Math.sin(a) * .1; return; }
+      p.armL.rotation.z = 1.5 + Math.sin(a) * 1.2; p.armR.rotation.z = -1.5 + Math.sin(a) * 1.2; p.rotation.y = Math.sin(a * .5) * (t.lv === 3 ? .8 : .3); p.position.y = p.by + Math.abs(Math.sin(a)) * .07; p.legR.rotation.z = -.2 - Math.max(0, Math.sin(a)) * .4; p.legL.rotation.z = .2 + Math.max(0, -Math.sin(a)) * .4;
+    },
+    rows(R, l) { if (l === 4) R.push(['Torres distraídas', 'Las libera']); } });
+  // what the market feels like paying: [least, most] at each level; the aggressive one may pay nothing up to three waves running
+  K.addTower('ofAho', { name: 'Inversión segurísima', cost: 140, up: [115, 180], mech: 'bank', max: 5, plural: 'inversiones',
+    desc: 'No dispara: cada oleada paga entre 0 y 90 de oro, según cómo amanezca el mercado. «Rendimientos pasados no garantizan rendimientos futuros.» Máximo 5.',
+    br: [{ name: 'Tanda (pasanaku)', cost: 230, desc: 'Lo único que sí paga: siempre la misma cantidad, oleada tras oleada.' },
+      { name: 'Perfil agresivo', cost: 250, desc: 'Puede pagar el triple. O nada, tres oleadas seguidas.' }],
+    income: [45, 78, 120, 150, 185], pays: ['0 a 90', '0 a 155', '0 a 240', 'siempre 150', '0… o hasta 450'],
+    pay(t) {
+      if (t.lv === 3) return 150; let n = Math.round(Math.random() * [90, 155, 240, 0, 0][t.lv]);
+      if (t.lv === 4) { if ((t.zero || 0) < 3 && Math.random() < .42) { t.zero = (t.zero || 0) + 1; n = 0; } else { t.zero = 0; n = 180 + Math.round(Math.random() * 270); } }
+      if (n < 6) { n = 0; C.ui('float', '«Hoy el mercado amaneció en rojo»', t.x, 1.4, t.z, 'life'); }
+      return n;
+    } });
 
   /* ---------- the enemies: everything that lands on your desk at 5:59 on a Friday ---------- */
   // something thrown at the nearest tower that is still working (a chat, a stamp): `land` says what it does to it
@@ -493,24 +675,62 @@
   const seal = p => { const t = p.tower; if (!G.towers.includes(t)) return; t.stun = Math.max(t.stun, 4.5); t.meet = 0; C.burst(p.ex, p.ey, p.ez, RED, 14, 2.6, .12); C.ringFx(p.ex, p.ez, .8, 0xe0433a, .4); C.sfx('ofSello'); C.ui('float', 'EN REVISIÓN', p.ex, p.ey + .5, p.ez, 'life'); };
   const every = (e, sec, first) => { if (e.c5 === undefined) e.c5 = first; return (e.c5 -= sec) <= 0; };
 
-  K.addEnemy('oq', { name: 'Preguntita rápida', desc: '«¿Te puedo hacer una preguntita?» Débil y lenta… pero nunca viene sola: llegan por docenas.', hp: 28, spd: 1.1, gold: 4, melee: 3, fem: 1, make: mPregunta, col: '#dfe9ff' });
-  K.addEnemy('ov', { name: 'Recordatorio amistoso', desc: '«Solo para no perderlo de vista…» Corre muchísimo y salta por encima del guardia y de cualquier bloqueo.', hp: 34, spd: 2.2, gold: 5, melee: 3, leap: 1, make: mNota, col: YEL });
-  K.addEnemy('on', { name: 'Notificación', desc: 'Llega volando directo a tu escritorio. Solo la alcanzan las torres que le dan a lo que vuela: Engrapadora, Soporte técnico y el Café hirviendo.', hp: 38, spd: 1.9, gold: 6, fly: true, fem: 1, make: mNoti, col: RED });
-  K.addEnemy('ox', { name: 'Campanita «99+»', desc: 'Nadie la ha abierto en semanas. Vuela, aguanta mucho y, al reventar, suelta cuatro notificaciones.', hp: 150, spd: 1.2, gold: 12, lives: 2, fly: true, big: 1, split: 4, child: 'on', fem: 1, make: mBell, col: GO });
-  K.addEnemy('oh', { name: 'Hoja de cálculo', desc: 'Trae las celdas protegidas: su candado para los primeros cinco golpes, por fuertes que sean (rómpelo con golpes rápidos). Y cuando por fin truena, salen corriendo tres errores «#REF».', hp: 105, spd: .8, gold: 10, lives: 2, armor: .15, shield: 5, split: 3, child: 'oe', melee: 9, fem: 1, make: mHoja, col: GRN });
-  K.addEnemy('oe', { name: 'Error «#REF»', desc: 'Lo que queda cuando alguien borra una columna. Chiquito, rápido y frágil.', hp: 22, spd: 1.6, gold: 2, melee: 3, make: mError, col: RED });
+  K.addEnemy('oq', { name: 'Preguntita rápida', desc: '«¿Te puedo hacer una preguntita?» Débil… pero nunca viene sola: llegan por docenas.', hp: 28, spd: 1.1, gold: 4, melee: 3, fem: 1, make: crowd(mPregunta), col: '#dfe9ff' });
+  // What they say as they go, in a white balloon both phones show. Each line waits its turn, so that the corridor does not fill with talk.
+  const said = {}; let lastSay = -9;
+  function talk(key, text, x, y, z, gap = 6) {
+    const now = C.S.t; if (gap && ((said[key] > now - gap && said[key] <= now) || (lastSay > now - .8 && lastSay <= now))) return;
+    said[key] = lastSay = now; C.ui('float', text, r2(x), r2(y), r2(z), 'say');
+  }
+  const says = (e, key, text, gap) => talk(key, text, e.x, e.y + e.g.H + .4, e.z, gap);
+  const none = type => !G.enemies.some(o => o.alive && (Array.isArray(type) ? type.includes(o.type) : o.type === type));
+
+  K.addEnemy('ov', { name: '«¿Cómo vas?»', desc: 'Buenísima persona, y ese es el problema: pasa rodando en su silla cada cinco minutos «nomás a ver cómo vas». Corre muchísimo y esquiva al guardia, a los becarios y a cualquier bloqueo.', hp: 34, spd: 2.2, gold: 5, melee: 3, leap: 1, make: () => light(mComoVas()), col: '#f28a3c',
+    ai(e, dt) { if (e.hi || (e.c6 = (e.c6 || 0) - dt) > 0) return; e.c6 = .25; for (const p of G.props) if (p.block && d2(p.x, p.z, e.x, e.z) < 1) { e.hi = 1; says(e, 'ov1', '«¡Con permisito!»', 9); break; } },
+    onDie(e) { says(e, 'ov2', '«Bueno, te dejo trabajar.»', 14); }, onLeak(e) { says(e, 'ov3', '«¿Y ya merito?»', 8); } });
+  K.addEnemy('on', { name: 'Chisme', desc: '«Yo no te dije nada, pero…» Un avioncito de papel que vuela directo a los escritorios. Casi ninguna torre lo alcanza: solo la Engrapadora, Soporte técnico y el Café hirviendo.', hp: 38, spd: 1.9, gold: 6, fly: true, make: () => E.plane(), col: '#ffffff',
+    onLeak(e) { says(e, 'on', '«Yo no te dije nada, ¿eh?»', 8); } });
+  K.addEnemy('ox', { name: 'El grupo de la oficina', desc: '99+ mensajes sin leer, y la mitad son stickers de buenos días. Vuela, aguanta mucho y, al reventar, suelta cuatro chismes.', hp: 150, spd: 1.2, gold: 12, lives: 2, fly: true, big: 1, split: 4, child: 'on', make: mGrupo, col: '#1f9b8e',
+    ai(e) { if (!e.hi) { e.hi = 1; says(e, 'ox1', '«99+ mensajes sin leer»', 12); } }, onDie(e) { says(e, 'ox2', '«Saliste del grupo.»', 5); } });
+  const VER = ['oe', 'oe2', 'oe3'], verDie = e => { if (none(VER.concat('oh'))) says(e, 'oe', '«Oye… le cambiaron algo.»', 9); };
+  K.addEnemy('oh', { name: '«Final_final_v3»', desc: 'La versión definitiva. Ahora sí. Viene amarrada con ligas que aguantan los primeros cinco golpes, y al romperse salen corriendo la «v4», la «ahora sí» y la «ahora sí la buena».', hp: 105, spd: .8, gold: 10, lives: 2, armor: .15, shield: 5, melee: 9, fem: 1, make: crowd(mFinal), col: KRA,
+    onHurt(e, amt) { if (e.sh <= 0 && !e.hi) { e.hi = 1; C.burst(e.x, .5, e.z, RED, 8, 2.4, .08); says(e, 'oh', '«Esta ya es la buena.»', 8); } return amt; },
+    onDie(e) { VER.forEach((k, i) => C.spawn(k, e.lane, Math.max(0, e.d - i * .38))); } });
+  ['«v4»', '«Ahora sí»', '«Ahora sí la buena»'].forEach((name, i) => K.addEnemy(VER[i], { name, desc: 'Salió de adentro de la «versión final». Chiquita, rápida y frágil.', hp: 22, spd: 1.6, gold: 2, melee: 3, fem: 1, make: () => light(mVersion(i)), col: ['#cfe6ff', '#ffe49a', '#c4efcc'][i], onDie: verDie }));
+  // Each ant takes a coin every two seconds (see `ants` below); knocked down, it only gives back half of what it was carrying.
+  let cafes = 0;
+  K.addEnemy('ohm', { name: 'Gasto hormiga', desc: '«Es solo un cafecito.» El enemigo número uno del departamento de Finanzas: llegan en fila y cada una va sacando monedas de tu oro mientras camina. Al tumbarla solo regresa la mitad de lo que se llevaba: mientras más pronto caiga, menos pierdes.', hp: 46, spd: 1.2, gold: 5, melee: 4, make: () => light(mHormiga()), col: ANT,
+    pay: e => 5 + Math.floor((e.took || 0) / 2),
+    ai(e) { if (!e.hi) { e.hi = 1; says(e, 'ohm', '«Es solo un cafecito.»', 14); } },
+    onLeak() { cafes++; const h = G.heroes.find(o => o.key === 'lucho' && o.ko <= 0), n = 30 + cafes * 4; if (h) talk('ohm2', '«¿Y este cargo de ' + n + ' cafés?»', h.x, 1.8, h.z, 12); } });
+  K.addEnemy('opi', { name: 'El de la pirámide', desc: '«¿Quieres ser tu propio jefe?» No es una pirámide, es una oportunidad: cada cuatro segundos recluta a alguien para que camine con él. Márcalo primero o te llena el pasillo.', hp: 190, spd: .9, gold: 18, lives: 2, melee: 8, make: crowd(mPiramide), col: '#1fa0a8',
+    ai(e, dt) {
+      if (!every(e, dt, 2.2)) return; if ((e.rec || 0) >= 6) { e.c5 = 7; says(e, 'opi2', '«No es pirámide, es multinivel.»', 9); return; }
+      e.c5 = 4; e.rec = (e.rec || 0) + 1; const o = C.spawn('ore', e.lane, Math.max(0, e.d - .5 - (e.rec % 3) * .3)); o.pir = e.id; C.burst(o.x, .4, o.z, GO, 10, 2, .09); C.ringFx(e.x, e.z, 1, 0xffc83d, .4); C.sfx('ofRecluta');
+      if (e.rec % 3 === 2) says(e, 'opi2', '«No es pirámide, es multinivel.»', 9); else says(e, 'opi1', '«¿Quieres ser tu propio jefe?»', 7);
+    },
+    onDie(e) { for (const o of G.enemies) if (o.alive && o.pir === e.id) ST.slow(o, .4, 30); says(e, 'opi3', '«Se cayó la pirámide.»', 3); } });      // without him, his people lose heart
+  K.addEnemy('ore', { name: 'Recluta', desc: 'Ya renunció, ya compró su paquete de bienvenida y ya te mandó mensaje. Chiquito y rápido.', hp: 26, spd: 1.4, gold: 2, melee: 3, make: () => light(mRecluta()), col: '#9fe0e2' });
+  // Those who run past with your money: the fastest of the whole floor. They take no lives; caught, they pay everything at once.
+  const corre = (key, o, hola, adios) => K.addEnemy(key, Object.assign({ tag: 'Trae dinero', spd: 4.8, gold: 10, lives: 0, melee: 0, leap: 1, cash: 1, pay: (e, s) => 60 + 8 * s.wave,
+    onEnter(e) { e.hp = e.max = Math.round(e.max * (1 + Math.max(0, C.S.wave - 9) * .08)); says(e, key, hola, 0); C.sfx('ofDinero'); C.ui('toast', '¡' + o.name + ' va corriendo! Si lo alcanzan, paga todo junto.'.replace('lo', o.fem ? 'la' : 'lo'), 'good'); },
+    onLeak(e) { talk(key + '2', adios, e.x, 1.7, e.z, 0); C.sfx('error'); } }, o));
+  corre('ode', { name: 'El que te debe', desc: '«Te pago el viernes.» Hoy es viernes, y va saliendo con tenis nuevos y bolsas de compras. Nadie corre más rápido. No quita vidas: si lo alcanzas te paga todo con intereses; si se escapa, «se me pasó, el lunes sin falta».', hp: 185, make: mDebe, col: '#59636f',
+    onDie(e) { says(e, 'ode3', '«Te pagó. Con intereses.»', 0); C.burst(e.x, .8, e.z, GO, 26, 3.4, .12); C.sfx('ofDinero'); } }, '«Te pago el viernes.»', '«Se me pasó. El lunes sin falta.»');
+  corre('oqu', { name: 'La quincena', fem: 1, desc: 'Llega y se va. Un costal de dinero que pasa corriendo más rápido que nadie: si la alcanzas te la quedas completa; si no, ni la viste. No quita vidas.', hp: 165, spd: 5.1, make: mQuincena, col: '#c79a5c',
+    onDie(e) { C.burst(e.x, .8, e.z, GO, 32, 3.8, .12); C.sfx('ofDinero'); } }, '«¡Cayó la quincena!»', '«Y ya se fue la quincena.»');
   K.addEnemy('oj', { name: 'Junta de seguimiento', desc: 'Una junta para darle seguimiento a la junta anterior. Las torres que tiene cerca se distraen y trabajan a media máquina. Márcala tocándola para acabar con ella primero.', hp: 150, spd: .85, gold: 14, melee: 6, jam: [2.6, .5], jamCol: '#ffffff', fem: 1, make: mJunta, col: WD });
-  K.addEnemy('oy', { name: '«Ya que estás…»', desc: '«Ya que estás en eso, ¿me ayudas con otra cosita?» Empieza chiquito y no para de crecer: entre más tardes en despacharlo, más vida tiene (llega hasta el triple).', hp: 80, spd: 1, gold: 11, melee: 6, grow: .022, make: mFavor, col: '#fff8d0',
-    ai(e) { const m = e.ofM || (e.ofM = e.max * 3); if (e.max > m) { e.hp *= m / e.max; e.max = m; } } });
-  K.addEnemy('oc', { name: 'Consultor', desc: 'Cobra por hora y camina rápido. Su traje aguanta bien los golpes y, si llega a tu escritorio, además de la vida te factura 25 de oro.', hp: 110, spd: 1.25, gold: 12, melee: 8, armor: .25, steal: 25, make: mConsultor, col: '#8fa3bf' });
-  K.addEnemy('ot', { name: '«¿Tienes cinco minutos?»', desc: 'Se para a platicar con tus torres: la que agarra deja de trabajar un buen rato (nunca son cinco minutos). La Lluvia de bonos de Lucho las libera.', hp: 200, spd: .85, gold: 20, lives: 2, melee: 8, make: mCinco, col: '#6fb1e8',
+  K.addEnemy('oy', { name: '«Ya que estás…»', desc: '«Ya que estás en eso, ¿me ayudas con otra cosita?» Empieza chiquito y no para de crecer: entre más tardes en despacharlo, más vida tiene (llega hasta el triple).', hp: 80, spd: 1, gold: 11, melee: 6, grow: .022, make: crowd(mFavor), col: '#fff8d0',
+    ai(e) { if (e.sc > 1.83) { const q = Math.pow(1.83 / e.sc, 1 / .55); e.max *= q; e.hp *= q; e.sc = 1.83; } } });
+  K.addEnemy('oc', { name: 'Consultor', desc: 'Cobra por hora y camina rápido. Su traje aguanta bien los golpes y, si llega a tu escritorio, además de la vida te factura 25 de oro.', hp: 110, spd: 1.25, gold: 12, melee: 8, armor: .25, steal: 25, make: crowd(mConsultor), col: '#8fa3bf' });
+  K.addEnemy('ot', { name: '«¿Tienes cinco minutos?»', desc: 'Se para a platicar con tus torres: la que agarra deja de trabajar un buen rato (nunca son cinco minutos). La Lluvia de bonos de Lucho las libera.', hp: 200, spd: .85, gold: 20, lives: 2, melee: 8, make: crowd(mCinco), col: '#6fb1e8',
     ai(e, dt) { if (every(e, dt, rnd(1.5, 3))) e.c5 = toss(e, 'ofGlobo', chat, 4.2, 'ofTel') ? 6 : 1; } });
-  K.addEnemy('ok', { name: 'El del pescado', desc: 'Calentó pescado en el microondas. Todos los que tiene cerca caminan más rápido para alejarse, y a Lucho y a Yorka el olor les va quitando vida si se le acercan.', hp: 120, spd: 1, gold: 13, melee: 5, aura: { r: 2.6, haste: 1.35 }, smell: 1, make: mPescado, col: '#8fd0a0',
+  K.addEnemy('ok', { name: 'El del pescado', desc: 'Calentó pescado en el microondas. Todos los que tiene cerca caminan más rápido para alejarse, y a Lucho y a Yorka el olor les va quitando vida si se le acercan.', hp: 120, spd: 1, gold: 13, melee: 5, aura: { r: 2.6, haste: 1.35 }, smell: 1, make: crowd(mPescado), col: '#8fd0a0',
     ai(e, dt) { if (!every(e, dt, 1)) return; e.c5 = 1; for (const h of G.heroes) if (h.ko <= 0 && d2(h.x, h.z, e.x, e.z) < 4.8) C.heroHurt(h, 3 + C.S.wave * .4); } });
-  K.addEnemy('og', { name: 'Letras chiquitas', desc: 'Nadie las lee: las torres no las ven. Se descubren si las marcas tocándolas, si un héroe se les acerca, si pisan un charco o un letrero de piso mojado, o si el guardia las detiene.', hp: 66, spd: 1.35, gold: 9, melee: 8, stealth: 2.4, fem: 1, make: mLetras, col: PAP });
-  K.addEnemy('op', { name: 'Presentación eterna', desc: '«Solo son 212 diapositivas.» Lenta, aguantadora, y con cada diapositiva recupera vida: o la tumbas de corrido o no se acaba nunca.', hp: 320, spd: .65, gold: 16, lives: 2, melee: 10, regen: .012, armor: .15, big: 1, fem: 1, make: mPresenta, col: BLU });
+  K.addEnemy('og', { name: 'Letras chiquitas', desc: 'Nadie las lee: las torres no las ven. Se descubren si las marcas tocándolas, si un héroe se les acerca, si pisan un charco o un letrero de piso mojado, o si el guardia las detiene.', hp: 66, spd: 1.35, gold: 9, melee: 8, stealth: 2.4, fem: 1, make: crowd(mLetras), col: PAP });
+  K.addEnemy('op', { name: 'Presentación eterna', desc: '«Solo son 212 diapositivas.» Lenta, aguantadora, y con cada diapositiva recupera vida: o la tumbas de corrido o no se acaba nunca.', hp: 320, spd: .65, gold: 16, lives: 2, melee: 10, regen: .012, armor: .15, big: 1, fem: 1, make: crowd(mPresenta), col: BLU });
   K.addEnemy('ow', { name: 'Prórroga', desc: '«Les damos una semana más»: cada tanto les devuelve vida a los enemigos que tiene cerca. Márcala para tumbarla primero.', hp: 125, spd: .9, gold: 14, melee: 5, heal: true, fem: 1, make: mProrroga, col: '#ffffff' });
-  K.addEnemy('ob', { name: 'Bomberazo', desc: '«¡Urge para hoy!» Cada tanto mete el acelerador y se lleva de corbata al guardia y a cualquier bloqueo.', hp: 170, spd: 1.5, gold: 14, lives: 2, melee: 12, charge: [5.5, 2.3], trample: 1, big: 1, make: mBombero, col: RED });
+  K.addEnemy('ob', { name: 'Bomberazo', desc: '«¡Urge para hoy!» Cada tanto mete el acelerador y se lleva de corbata al guardia y a cualquier bloqueo.', hp: 150, spd: 1.5, gold: 14, lives: 2, melee: 12, charge: [5.5, 2.3], trample: 1, big: 1, make: crowd(mBombero), col: RED });
   K.addEnemy('os', { name: 'Se cayó el sistema', desc: 'Lento y blindadísimo; si llega, quita 3 vidas. Y cuando por fin lo tumbas se lleva la red entre las patas: las torres cercanas se quedan pasmadas un momento.', hp: 460, spd: .55, gold: 26, lives: 3, armor: .4, melee: 12, big: 1, make: mSistema, col: '#2456d6',
     onDie(e) {
       let any = false; for (const t of G.towers) if (!t.def.income && d2(t.x, t.z, e.x, e.z) < 6.8) { t.stun = Math.max(t.stun, 2.5); t.meet = 0; any = true; }
@@ -523,12 +743,31 @@
     phases: [[.5, e => { out(e, [['oq', 8]]); C.ui('toast', '¡El Lunes ya despertó! Y trae preguntitas.', 'bad'); C.ringFx(e.x, e.z, 2, 0xff5a4a, .6); C.sfx('ofLunes'); }]] });
   // the Client changes his mind: a bit of health back, a hurry, and more work for everybody
   const whim = (e, list, msg) => { e.hp = Math.min(e.max, e.hp + e.max * .05); out(e, list, 4); ST.haste(e, 1.5, 4); C.ui('toast', msg, 'bad'); C.ringFx(e.x, e.z, 2.2, 0xb28dff, .6); C.burst(e.x, e.y + 1.4, e.z, '#b28dff', 16, 2.6, .12); C.sfx('ofCambio'); };
-  K.addEnemy('OC', { name: 'Cliente', art: 'el ', desc: 'Jefe. Siempre tiene la razón y lo quiere para ayer: embiste y atropella al guardia. Tres veces cambia de opinión: recupera algo de vida, apura el paso y pide más cosas.', hp: 880, spd: .52, gold: 220, lives: 8, armor: .2, melee: 34, charge: [6, 3], trample: 1, big: 1, boss: 1, make: mCliente, col: '#6a3fa0',
-    phases: [[.75, e => whim(e, [['og', 3]], '«Mejor lo quiero en azul.» Y trae letras chiquitas.')], [.5, e => whim(e, [['oy', 2], ['oc', 3]], '«¿Y si lo hacemos como al principio?»')], [.25, e => whim(e, [['ob', 2]], '«Lo necesito para ayer.» ¡Bomberazos!')]] });
+  K.addEnemy('OC', { name: 'Cliente', art: 'el ', desc: 'Jefe. Siempre tiene la razón y lo quiere para ayer: embiste y atropella al guardia. Tres veces cambia de opinión: recupera algo de vida, apura el paso y pide más cosas.', hp: 800, spd: .52, gold: 220, lives: 8, armor: .2, melee: 34, charge: [6, 3], trample: 1, big: 1, boss: 1, make: mCliente, col: '#6a3fa0',
+    phases: [[.75, e => whim(e, [['og', 3]], '«Mejor lo quiero en azul.» Y trae letras chiquitas.')], [.5, e => whim(e, [['oh', 2], ['ov', 4]], '«¿Y si lo hacemos como al principio?» Y ahí viene otra versión final.')], [.25, e => whim(e, [['ob', 2]], '«Lo necesito para ayer.» ¡Bomberazos!')]] });
   K.addEnemy('OA', { name: 'Auditoría Externa', art: 'la ', fem: 1, desc: 'Jefa. Lo revisa todo con lupa: ningún golpe, por fuerte que sea, le quita más que un poquito. Se le gana con muchos golpes chicos, no con pocos grandes. Además sella tus torres «en revisión» y a media vida llama a sus consultores.', hp: 1400, spd: .65, gold: 300, lives: 10, melee: 40, big: 1, boss: 1, make: mAuditora, col: DRK,
     onHurt(e, amt) { return Math.min(amt, e.max * .003); },
     ai(e, dt) { if (every(e, dt, 3)) e.c5 = toss(e, 'ofSello', seal, 4.4, 'throw') ? 5 : 1; },
     phases: [[.5, e => { out(e, [['oc', 4], ['oh', 2]]); ST.haste(e, 1.4, 6); C.ui('banner', '«Hallazgo: faltan 37 firmas»', 'Llegaron sus consultores'); C.ringFx(e.x, e.z, 2.4, 0xe0433a, .7); C.sfx('ofSello'); }]] });
+  // Budget cuts: whatever tower it walks by reaches less, and it keeps cutting things: the coffee, the air conditioning and, at the end, itself.
+  const HALF = ['OR2', 'OR3'];
+  K.addEnemy('OR', { name: 'Recorte de Presupuesto', art: 'el ', desc: 'Jefe. «Vamos a hacer más con menos.» Unas tijeras gigantes con corbata: a las torres que le quedan cerca les recortan el alcance, y mientras va perdiendo vida va recortando otras cosas.', hp: 2000, spd: .5, gold: 380, lives: 12, armor: .2, melee: 40, cut: [3.4, .33], jamCol: '#ff8a80', big: 1, boss: 1, make: () => mTijera(0), col: '#d8352e',
+    phases: [
+      [.75, e => {
+        let n = 0; for (const t of G.towers) if (t.type === 'ofCaf') { t.stun = Math.max(t.stun, 10); t.meet = 0; n++; C.burst(t.x, t.g.top, t.z, COF, 12, 2.4, .11); }
+        C.ui('banner', '«Se recorta el café.»', n ? 'Las cafeteras se apagan 10 segundos' : 'Por suerte no tenías cafeteras'); C.ringFx(e.x, e.z, 3, 0xd8352e, .6); C.sfx('ofTijera'); G.cam.shake = .2;
+      }],
+      [.5, e => {
+        let n = 0; const until = C.S.t + 6; for (const t of G.towers) if (!t.def.income && d2(t.x, t.z, e.x, e.z) < 25) { t.ofAire = until; n++; }
+        C.ui('banner', '«Se recorta el aire acondicionado.»', n ? 'Las torres cercanas trabajan más lento 6 segundos' : 'No había nadie cerca para sudar'); C.fxk('calor', r2(e.x), r2(e.z)); C.ringFx(e.x, e.z, 5, 0xff8a2a, .7); C.sfx('ofTijera'); G.cam.shake = .2;
+      }],
+      [.25, e => {      // the two halves carry on, each on its own, and now they are in a hurry
+        e.alive = false; C.removeEnemy(e); if (C.S.focus === e.id) C.S.focus = 0; HALF.forEach((k, i) => C.spawn(k, e.lane, Math.max(0, e.d - i * .9)));
+        C.ui('banner', '«Ya no quedaba qué recortar…»', '…y se recortó solo: ahora son dos mitades'); C.burst(e.x, 1.2, e.z, '#dfe5ee', 40, 4, .16); C.ringFx(e.x, e.z, 2.6, 0xffffff, .6); C.sfx('ofTijera'); G.cam.shake = .4;
+      }]],
+    onDie(e) { says(e, 'OR', '«Nos vemos el próximo trimestre.»', 0); } });
+  HALF.forEach((k, i) => K.addEnemy(k, { name: 'Media tijera', desc: 'Lo que quedó del Recorte: va más rápido y todavía quita 6 vidas.', hp: 300, spd: .85, gold: 190, lives: 6, armor: .2, melee: 24, big: 1, last: e => none(HALF.filter(q => q !== e.type).concat('OR')), make: () => mTijera(i ? -1 : 1), col: '#d8352e',
+    onDie(e) { if (!none(HALF)) return; G.cam.shake = .5; C.sfx('bossdie'); C.ui('toast', '¡Recorte de Presupuesto derrotado!', 'good'); says(e, 'OR', '«Nos vemos el próximo trimestre.»', 0); } }));
   K.addEnemy('OJ', { name: 'Director General', art: 'el ', desc: 'Jefe final. No se levanta de su sillón ni para salir. Cada cuarto de vida que pierde hace una de las suyas: convoca una junta urgente (tus torres cercanas dejan de trabajar), se cambia de pasillo y, al final, decreta horas extra. Si llega a tu escritorio, hoy nadie sale.', hp: 2800, spd: .38, gold: 500, lives: 99, armor: .35, siege: 400, melee: 0, big: 1, boss: 1, make: mDirector, col: NAVY,
     phases: [
       [.75, e => {
@@ -542,7 +781,7 @@
       [.25, e => { ST.haste(e, 1.5, 8); out(e, [['ob', 3], ['os', 1]]); C.ui('banner', '«¡Horas extra para todos!»', 'Bomberazos… y se cayó el sistema'); C.ringFx(e.x, e.z, 3, 0xff5a4a, .7); C.sfx('roar'); G.cam.shake = .35; }]],
     onDie() { C.ui('toast', '«Bueno… nos vemos el lunes.»', 'good'); } });
 
-  /* ---------- the twenty waves ---------- */
+  /* ---------- the twenty-five waves: somebody new in almost every one ---------- */
   const WAVES = [
     [['oq', 8, 1.3, 0, 'N'], ['oq', 4, 1.3, 6, 'S']],
     [['oq', 8, 1, 0, 'S'], ['ov', 3, 1.6, 5, 'N'], ['oq', 5, 1, 8, 'N']],
@@ -550,29 +789,85 @@
     [['on', 3, 1.7, 0, 'N'], ['oq', 12, .8, 1, 'S'], ['ov', 6, 1, 6, 'N'], ['oh', 2, 3, 10, 'N'], ['on', 3, 1.7, 12, 'S']],
     [['oq', 10, .8, 0, 'N'], ['oq', 10, .8, 0, 'S'], ['OL', 1, 0, 6, 'N'], ['ov', 6, .9, 10, 'S'], ['oh', 3, 2.5, 12, 'S']],
     [['oj', 2, 5, 0, 'N'], ['oq', 14, .7, 1, 'N'], ['oh', 4, 2.4, 2, 'S'], ['ov', 8, .8, 8, 'S'], ['on', 6, 1, 12, 'N']],
-    [['ob', 4, 2.2, 0, 'N'], ['oq', 14, .7, 1, 'S'], ['on', 8, .9, 4, 'S'], ['og', 3, 2, 9, 'N'], ['oh', 4, 2.2, 12, 'N']],
-    [['ow', 2, 4, 0, 'N'], ['oc', 6, 1.4, 1, 'N'], ['oj', 2, 5, 2, 'S'], ['ov', 12, .7, 3, 'S'], ['og', 4, 1.8, 10, 'S'], ['ob', 3, 2.2, 12, 'N']],
-    [['op', 2, 5, 0, 'S'], ['ob', 5, 1.8, 0, 'N'], ['ok', 2, 5, 3, 'N'], ['on', 10, .8, 4, 'N'], ['oq', 16, .6, 6, 'S'], ['ow', 2, 4, 12, 'S'], ['oc', 5, 1.2, 12, 'N']],
-    [['oq', 14, .6, 0, 'N'], ['oc', 6, 1, 0, 'S'], ['OC', 1, 0, 6, 'S'], ['oh', 4, 2, 8, 'N'], ['oj', 2, 5, 9, 'S'], ['ob', 3, 2.2, 14, 'N']],
-    [['ot', 2, 6, 0, 'N'], ['oh', 6, 1.8, 0, 'S'], ['og', 6, 1.5, 4, 'N'], ['oy', 4, 2.5, 5, 'S'], ['ow', 2, 4, 6, 'S'], ['oc', 10, .8, 10, 'N'], ['on', 8, .8, 12, 'S']],
-    [['ox', 2, 3, 0, 'N'], ['ox', 1, 3, 1, 'S'], ['on', 7, .8, 4, 'N'], ['ob', 6, 1.6, 6, 'S'], ['op', 2, 6, 8, 'N'], ['oy', 3, 2.5, 10, 'N'], ['ov', 14, .6, 12, 'S']],
-    [['os', 1, 0, 0, 'N'], ['op', 3, 4, 0, 'S'], ['ok', 3, 4, 3, 'N'], ['oc', 14, .7, 5, 'S'], ['oj', 2, 5, 6, 'N'], ['og', 6, 1.4, 8, 'S'], ['ot', 2, 6, 10, 'N'], ['os', 1, 0, 12, 'S']],
-    [['os', 2, 5, 0, 'N'], ['oh', 10, 1.5, 0, 'S'], ['oc', 12, .7, 3, 'N'], ['ot', 2, 6, 5, 'S'], ['ow', 3, 4, 7, 'N'], ['oy', 5, 2, 9, 'S'], ['ox', 3, 2, 10, 'S'], ['ob', 6, 1.6, 14, 'N']],
-    [['oc', 12, .7, 0, 'N'], ['oc', 12, .7, 0, 'S'], ['OA', 1, 0, 7, 'N'], ['ow', 3, 4, 8, 'S'], ['ox', 3, 2, 10, 'S'], ['oh', 6, 1.8, 12, 'N'], ['og', 6, 1.4, 14, 'S']],
-    [['os', 3, 5, 0, 'S'], ['oh', 10, 1.4, 0, 'N'], ['oj', 3, 4, 3, 'S'], ['on', 14, .6, 5, 'S'], ['ow', 3, 4, 7, 'N'], ['ov', 20, .45, 10, 'S'], ['ot', 3, 5, 12, 'N']],
-    [['ob', 7, 1.5, 0, 'N'], ['op', 5, 3, 0, 'S'], ['ok', 4, 3.5, 2, 'N'], ['oy', 6, 1.8, 4, 'S'], ['oc', 16, .6, 8, 'S'], ['os', 2, 6, 10, 'N'], ['og', 8, 1.2, 12, 'N']],
-    [['ox', 4, 2, 0, 'N'], ['ox', 4, 2, 1, 'S'], ['ot', 3, 5, 3, 'N'], ['oc', 20, .5, 5, 'S'], ['on', 10, .7, 8, 'N'], ['oh', 8, 1.5, 12, 'S'], ['ob', 6, 1.5, 14, 'N']],
-    [['oh', 10, 1.3, 0, 'N'], ['oh', 9, 1.3, 1, 'S'], ['os', 2, 6, 3, 'N'], ['os', 2, 6, 5, 'S'], ['ow', 3, 4, 6, 'N'], ['oj', 3, 4, 8, 'S'], ['ob', 9, 1.3, 12, 'S'], ['op', 4, 3, 14, 'N'], ['og', 8, 1.2, 16, 'S']],
-    [['oc', 18, .5, 0, 'N'], ['ov', 20, .45, 2, 'S'], ['oh', 8, 1.5, 6, 'N'], ['OJ', 1, 0, 9, 'N'], ['OL', 1, 0, 10, 'S'], ['ow', 4, 3, 10, 'S'], ['oy', 6, 2, 12, 'N'], ['ot', 3, 5, 14, 'S'], ['ox', 6, 1.4, 16, 'N']]
+    [['ob', 4, 2.2, 0, 'N'], ['oq', 14, .7, 1, 'S'], ['on', 8, .9, 4, 'S'], ['oj', 1, 1, 8, 'N'], ['oh', 4, 2.2, 11, 'N']],
+    [['ohm', 8, .5, 0, 'S'], ['ov', 10, .8, 4, 'N'], ['ob', 3, 2.2, 8, 'N'], ['oh', 3, 2.4, 8, 'S'], ['on', 6, .9, 12, 'N'], ['oj', 1, 1, 12, 'S'], ['oq', 10, .7, 14, 'S']],
+    [['og', 5, 1.8, 0, 'N'], ['oq', 14, .6, 2, 'S'], ['ob', 4, 2, 6, 'S'], ['oj', 2, 5, 6, 'N'], ['ohm', 8, .5, 10, 'N'], ['on', 8, .8, 12, 'S'], ['oh', 4, 2, 14, 'N']],
+    [['oq', 14, .6, 0, 'N'], ['og', 4, 1.4, 1, 'S'], ['OC', 1, 0, 6, 'S'], ['oh', 3, 2, 8, 'N'], ['oj', 1, 5, 9, 'S'], ['ob', 2, 2.2, 14, 'N']],
+    [['ow', 2, 4, 0, 'N'], ['oh', 6, 1.8, 0, 'S'], ['og', 6, 1.5, 3, 'N'], ['ob', 3, 2.2, 6, 'S'], ['ohm', 8, .5, 9, 'N'], ['ow', 2, 4, 9, 'S'], ['on', 8, .8, 12, 'S'], ['ov', 8, .8, 14, 'N']],
+    [['oc', 8, 1.1, 0, 'N'], ['oh', 5, 1.8, 2, 'S'], ['on', 8, .7, 5, 'N'], ['oc', 5, 1.1, 8, 'S'], ['ow', 2, 4, 9, 'N'], ['ob', 4, 2, 11, 'S'], ['ov', 14, .6, 13, 'N']],
+    [['ok', 3, 4, 0, 'N'], ['oc', 12, .8, 1, 'N'], ['oh', 7, 1.6, 2, 'S'], ['og', 6, 1.4, 6, 'S'], ['oj', 3, 4, 7, 'N'], ['ohm', 10, .5, 10, 'S'], ['on', 8, .7, 12, 'N']],
+    [['opi', 2, 6, 0, 'N'], ['oc', 10, .8, 2, 'S'], ['ob', 6, 1.6, 6, 'N'], ['opi', 1, 0, 8, 'S'], ['ow', 3, 4, 8, 'N'], ['ok', 2, 4, 9, 'S'], ['oh', 8, 1.5, 11, 'N'], ['on', 8, .7, 14, 'S']],
+    [['oc', 12, .7, 0, 'N'], ['oc', 10, .7, 0, 'S'], ['OA', 1, 0, 7, 'N'], ['ow', 3, 4, 8, 'S'], ['oh', 6, 1.8, 10, 'N'], ['og', 6, 1.4, 12, 'S'], ['on', 8, .8, 14, 'N']],
+    [['ot', 2, 6, 0, 'N'], ['oh', 8, 1.5, 0, 'S'], ['ohm', 12, .42, 4, 'N'], ['ot', 1, 0, 6, 'S'], ['oc', 12, .7, 6, 'S'], ['opi', 2, 6, 8, 'N'], ['ov', 18, .45, 12, 'S'], ['on', 10, .7, 12, 'N']],
+    [['op', 3, 4, 0, 'S'], ['ob', 5, 1.8, 0, 'N'], ['ok', 3, 3.5, 2, 'S'], ['oc', 12, .7, 6, 'N'], ['op', 2, 5, 8, 'N'], ['ow', 3, 4, 8, 'S'], ['og', 8, 1.2, 10, 'S'], ['ot', 2, 5, 13, 'N']],
+    [['ox', 2, 3, 0, 'N'], ['ox', 2, 3, 1, 'S'], ['oc', 14, .6, 3, 'S'], ['op', 2, 6, 5, 'N'], ['ob', 4, 1.8, 8, 'N'], ['oh', 7, 1.6, 10, 'S'], ['ox', 1, 0, 14, 'N'], ['ov', 16, .5, 14, 'S']],
+    [['oy', 5, 2, 0, 'S'], ['opi', 2, 5, 0, 'N'], ['oc', 14, .6, 4, 'N'], ['ot', 3, 5, 6, 'S'], ['oy', 3, 2, 8, 'N'], ['op', 3, 4, 9, 'S'], ['ohm', 12, .42, 12, 'N'], ['ow', 3, 4, 12, 'N'], ['on', 12, .6, 12, 'S']],
+    [['oh', 8, 1.4, 0, 'N'], ['oc', 14, .6, 0, 'S'], ['OR', 1, 0, 8, 'S'], ['ob', 4, 1.8, 8, 'N'], ['ox', 3, 2, 11, 'N'], ['ow', 3, 4, 12, 'S'], ['oj', 3, 4, 14, 'S'], ['ohm', 10, .5, 15, 'N']],
+    [['os', 2, 6, 0, 'N'], ['op', 4, 3, 0, 'S'], ['os', 1, 0, 3, 'S'], ['ok', 4, 3.5, 3, 'N'], ['oc', 14, .6, 6, 'S'], ['oj', 3, 4, 8, 'N'], ['og', 8, 1.2, 10, 'S'], ['ot', 2, 6, 12, 'N'], ['on', 12, .6, 14, 'N']],
+    [['oh', 10, 1.3, 0, 'S'], ['ohm', 14, .4, 1, 'N'], ['os', 2, 5, 4, 'N'], ['oc', 16, .5, 6, 'N'], ['opi', 3, 5, 6, 'S'], ['ow', 3, 4, 9, 'N'], ['oy', 5, 2, 10, 'S'], ['ox', 4, 2, 13, 'N'], ['ob', 6, 1.5, 15, 'S']],
+    [['ob', 8, 1.3, 0, 'N'], ['op', 5, 3, 0, 'S'], ['ov', 22, .4, 3, 'N'], ['ok', 4, 3.5, 4, 'S'], ['oc', 18, .5, 7, 'S'], ['os', 2, 6, 8, 'N'], ['ox', 4, 2, 11, 'S'], ['ot', 3, 5, 12, 'N'], ['oh', 8, 1.4, 14, 'N']],
+    [['oh', 10, 1.2, 0, 'N'], ['oh', 8, 1.3, 1, 'S'], ['os', 2, 6, 3, 'N'], ['opi', 2, 5, 4, 'N'], ['os', 2, 6, 5, 'S'], ['ow', 3, 4, 6, 'N'], ['oj', 3, 4, 8, 'S'], ['oy', 6, 1.8, 9, 'N'], ['ob', 8, 1.3, 12, 'S'], ['op', 4, 3, 14, 'N'], ['ox', 4, 2, 15, 'S']],
+    [['oc', 18, .5, 0, 'N'], ['ov', 20, .45, 2, 'S'], ['oh', 8, 1.5, 6, 'N'], ['OJ', 1, 0, 9, 'N'], ['OL', 1, 0, 10, 'S'], ['ow', 4, 3, 10, 'S'], ['oy', 6, 2, 12, 'N'], ['ot', 3, 5, 14, 'S'], ['ox', 5, 1.6, 16, 'N'], ['ohm', 12, .45, 18, 'S']]
   ];
-  const SAY = ['Son las 5:40 del viernes. «¿Tienes un minutito?»', 'Recordatorios amistosos: saltan cualquier bloqueo', '«Te mandé una hoja de cálculo, ¿la viste?»', 'Notificaciones: llegan volando', '',
-    'Junta de seguimiento de la junta anterior', '¡Bomberazo! Y lee bien las letras chiquitas', 'Llegaron los consultores (cobran por hora)', '«Solo son 212 diapositivas»… y alguien calentó pescado', '',
-    '«¿Tienes cinco minutos?» (nunca son cinco)', 'Tienes 99+ notificaciones sin leer', 'Se cayó el sistema. Otra vez.', '«Ahorita te lo mando» (ahorita: de hoy a nunca)', '',
-    '«Hay que alinear expectativas»', '«Lo vemos en corto»… y ya van 40 minutos', '«Favor de confirmar de recibido»', 'El último pendiente… dijeron hace seis pendientes', ''];
+  const SAY = ['«¿Tienes un minutito?»', '«¿Cómo vas?» (y todavía ni te sientas)', '«Te mandé la versión final» (la primera)', '«Yo no te dije nada, pero…»', '',
+    'Junta de seguimiento de la junta anterior', '¡Bomberazo! Y era para ayer', '«Es solo un cafecito» (por ocho)', 'Lee bien las letras chiquitas', '',
+    '«Les damos una semana más»', 'Llegaron los consultores (cobran por hora)', '¿Quién calentó pescado?', '«¿Quieres ser tu propio jefe?»', '',
+    '«¿Tienes cinco minutos?» (nunca son cinco)', '«Solo son 212 diapositivas»', 'Tienes 99+ mensajes en el grupo de la oficina', '«Ya que estás en eso…»', '',
+    'Se cayó el sistema. Otra vez.', 'Falta cuadrar un peso. UN peso.', 'Cierre de mes: nadie respira', 'El último pendiente… dijeron hace seis pendientes', ''];
+
+  /* ---------- what each game keeps up its sleeve ----------
+     S.kx (it is saved with the game and travels to the other phone) = { e: { entrega: wave, dueno: wave }, m: { wave: who runs past with money }, r: [waves in which a refund arrives] } */
+  const WMAX = 25, one = a => a[(Math.random() * a.length) | 0];
+  function plan() {
+    const s = C.S; if (s.kx && s.kx.e) return s.kx;
+    const top = Math.min(WMAX - 1, s.maxW ? s.maxW - 1 : WMAX - 1), short = top < 15, lo = short ? 6 : 8, free = [], e = {}, m = {}, evs = Math.random() < .5 ? ['entrega', 'dueno'] : ['dueno', 'entrega'], who = Math.random() < .5 ? ['ode', 'oqu'] : ['oqu', 'ode'];
+    for (let w = Math.max(lo, s.wave); w <= top; w++) if (w % 5) free.push(w);
+    if (free.length) e[evs[0]] = one(free);
+    if (!short) { const far = free.filter(w => Math.abs(w - e[evs[0]]) >= 4); if (far.length) e[evs[1]] = one(far); }
+    let n = 0; for (let w = Math.max(6, s.wave + 1) + ((Math.random() * 2) | 0); w <= top; w += 2 + ((Math.random() * 2) | 0)) { while (w <= top && (!(w % 5) || w === e.entrega || w === e.dueno)) w++; if (w > top) break; m[w] = n < 2 ? who[n] : one(who); n++; }
+    return (s.kx = { e, m, r: (s.kx && s.kx.r) || [] });
+  }
+  // The two surprises cannot be hit: they are things that walk along the corridor. Everybody else keeps going round them.
+  const walkers = { ofReloj: mReloj, ofDueno: mDueno };
+  for (const kind in walkers) G.PROPS[kind] = { base: { r: .1 }, make() { return K.model('q_' + kind, walkers[kind]); },
+    anim(p, dt) {      // the other phone gets its position fifteen times a second: it is smoothed here for both
+      const g = p.g, k = Math.min(1, dt * 11); if (p.ux === undefined) { p.ux = p.x; p.uz = p.z; } p.ux += (p.x - p.ux) * k; p.uz += (p.z - p.uz) * k;
+      const a = Math.sin(p.t * (kind === 'ofReloj' ? 13 : 5.5)); g.position.set(p.ux, Math.abs(a) * .05, p.uz); g.rotation.y = p.a; g.legL.rotation.x = a * .75; g.legR.rotation.x = -a * .75; g.armR.rotation.x = a * .4;
+      if (kind === 'ofReloj') { g.body.rotation.z = Math.sin(p.t * 38) * .07; g.armL.rotation.x = -2.6 + a * .3; g.armR.rotation.x = -2.6 - a * .3; if (Math.random() < dt * 9) C.particle(p.ux + rnd(-.5, .5), 1.3 + Math.random() * .4, p.uz, rnd(-.6, .6), .8, 0, Math.random() < .5 ? '#ff5a4a' : '#ffd23d', .1, .5, 0); }
+      else g.armL.rotation.x = -.5 + Math.sin(p.t * 3) * .25;
+    } };
+  function stroll(p, dt, v) { p.at += v * dt; const len = G.world.paths[p.lane].len, q = C.roadPt(p.lane, p.at); p.x = q.x; p.z = q.z; p.a = Math.atan2(v < 0 ? -q.dx : q.dx, v < 0 ? -q.dz : q.dz); return p.at >= len - .5 || p.at <= .5; }
+  function bell(p, dt) { if (p.t < 9 && (p.c -= dt) <= 0) { p.c = 1.6; C.sfx('ofAlarma'); C.ringFx(p.x, p.z, 1.2, 0xff5a4a, .5); } if (stroll(p, dt, 1.75)) { C.burst(p.x, .8, p.z, '#ff5a4a', 20, 3, .12); talk('reloj', '«¡Riiiing!»', p.x, 1.8, p.z, 0); C.delProp(p); } }
+  function owner(p, dt) {
+    if (stroll(p, dt, p.v)) { p.v = -p.v; p.at = Math.max(.6, Math.min(G.world.paths[p.lane].len - .6, p.at)); }
+    if ((p.c -= dt) <= 0) { p.c = .4; for (const e of G.enemies) if (e.alive && !e.def.boss && d2(e.x, e.z, p.x, p.z) < 2.6) ST.haste(e, 1.35, 1.2); }
+    if ((p.q -= dt) <= 0) { p.q = 11; talk('dueno', '«¿Y tú qué haces aquí?»', p.x, 2.3, p.z, 0); }
+  }
+  const visit = () => G.props.filter(p => walkers[p.kind]);
+  function onWave(w) {
+    const p = plan(), s = C.S, extra = w > WMAX && w % 5 > 0; let ev = p.e.entrega === w ? 'entrega' : p.e.dueno === w ? 'dueno' : '', who = p.m[w];
+    if (extra) { if (Math.random() < .12) ev = one(['entrega', 'dueno']); else if (Math.random() < .35) who = one(['ode', 'oqu']); }      // after the last wave, whatever comes
+    if (who) { const last = s.queue.reduce((a, q) => Math.max(a, q.t), 0); s.queue.push({ t: Math.max(4, last * rnd(.3, .65)), type: who, lane: Math.random() < .5 ? 'N' : 'S' }); }
+    if (!ev) { if (s.mk.key === 'entrega' || s.mk.key === 'dueno') C.setMarket(G.MARKET.flat); return; }
+    C.setMarket(G.MARKET[ev]); C.ui('news', ev); const lane = Math.random() < .5 ? 'N' : 'S', q = C.roadPt(lane, 1), a = Math.atan2(q.dx, q.dz);
+    if (ev === 'entrega') { C.addProp('ofReloj', q.x, q.z, { lane, at: 1.5, a, c: 0, tick: bell }); return ['¡Se adelantó la entrega!', '«Siempre sí era para hoy.»']; }
+    C.addProp('ofDueno', q.x, q.z, { lane, at: 1, a, v: .8, c: 0, q: 3, tick: owner }); C.sfx('ofDueno'); return ['¡Viene el dueño!', 'Todos corren para que los vean trabajando'];
+  }
+  function onDone(w) {
+    const p = plan(), s = C.S, g = G.map.goal, k = s.mk.key;
+    for (const v of visit()) { if (v.kind === 'ofDueno') talk('dueno', '«Los felicito. Sigan así. ¿Quiénes son?»', v.x, 2.3, v.z, 0); C.burst(v.x, .8, v.z, '#ffffff', 16, 2.4, .12); C.delProp(v); }
+    if (k !== 'flat') { C.setMarket(G.MARKET.flat); if (k === 'entrega') talk('reloj', '«Entregado. ¿Lo puedes mandar en otro formato?»', g.x + 1.5, 2.4, g.z, 0); }
+    const due = p.r.filter(q => q <= w); if (due.length) { p.r = p.r.filter(q => q > w); K.gold(200 * due.length, g.x, g.z); C.sfx('ofDinero'); C.ui('toast', '¡Llegó el reembolso! +' + 200 * due.length + ' de oro. (Solo tardó tres oleadas.)', 'good'); }
+  }
+  let antT = 2;
+  function ants(dt) {      // the little coffees: one coin each, every two seconds
+    if ((antT -= dt) > 0) return; antT = 2; const s = C.S, l = G.enemies.filter(e => e.alive && e.type === 'ohm' && e.d > 1), n = Math.min(l.length, Math.floor(s.gold)); if (!n) return;
+    let a = l[0]; for (let i = 0; i < n; i++) { l[i].took = (l[i].took || 0) + 1; if (l[i].d > a.d) a = l[i]; } s.gold -= n; C.ui('float', '−' + n + ' de oro', a.x, a.g.H + .5, a.z, 'life');
+  }
 
   /* ---------- the powers of the two ---------- */
   const IC = {
-    ppt: '<svg viewBox="0 0 34 34"><rect x="3" y="6" width="24" height="16" rx="2" fill="#fff" stroke="#3b4a6b" stroke-width="1.6"/><path d="M8 18v-3M12.500 18v-6M17 18v-4M21.500 18v-8" stroke="#3b82f6" stroke-width="2.600" stroke-linecap="round"/><path d="M15 22v5M9 30l6-3 6 3" stroke="#3b4a6b" stroke-width="1.800" stroke-linecap="round" fill="none"/><path d="M25 3h6l-6 6h6" stroke="#ffd23d" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    ppt: '<svg viewBox="0 0 34 34"><rect x="3" y="6" width="24" height="16" rx="2" fill="#fff" stroke="#3b4a6b" stroke-width="1.6"/><path d="M7 9.500l4.500 1.500 3-1 4 4.500 4.500 4" stroke="#e0433a" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M19.500 18.800h3.800v-3.600" stroke="#e0433a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M15 22v5M9 30l6-3 6 3" stroke="#3b4a6b" stroke-width="1.800" stroke-linecap="round" fill="none"/><path d="M25 3h6l-6 6h6" stroke="#ffd23d" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     bono: '<svg viewBox="0 0 34 34"><rect x="4" y="14" width="26" height="15" rx="2" fill="#5dbb7a" stroke="#1f6b3c" stroke-width="1.500"/><circle cx="17" cy="21.500" r="4.600" fill="#d8f5df" stroke="#1f6b3c" stroke-width="1.200"/><path d="M17 18.500v6M15.300 20.300c.400-1.300 3.200-1.300 3.300 0s-3.400 1-3.300 2.400 3 1.300 3.400 0" stroke="#1f6b3c" stroke-width="1.100" stroke-linecap="round" fill="none"/><path d="M8 3v6M5 6h6M26 2v6M23 5h6M17 5v5M14.500 7.500h5" stroke="#ffd23d" stroke-width="2" stroke-linecap="round"/></svg>',
     din: '<svg viewBox="0 0 34 34"><circle cx="17" cy="18" r="11" fill="none" stroke="#ff8fc4" stroke-width="2" stroke-dasharray="3 3"/><g fill="#ffd9b8" stroke="#7a3a52" stroke-width="1.200"><circle cx="17" cy="7" r="3.800"/><circle cx="7.500" cy="24" r="3.800"/><circle cx="26.500" cy="24" r="3.800"/></g><path d="M17 12.500v4M12 21.500l3-1.500M22 21.500l-3-1.500" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="17" cy="19" r="2.600" fill="#ffd23d" stroke="#e09a1a"/></svg>',
     gua: '<svg viewBox="0 0 34 34"><path d="M17 3l11 4v8c0 8-5 13-11 16C11 28 6 23 6 15V7z" fill="#2b3a67" stroke="#dfe6ff" stroke-width="1.600" stroke-linejoin="round"/><path d="M17 9.500l2 4 4.400.600-3.200 3.100.800 4.400-4-2.100-4 2.100.800-4.400-3.200-3.100 4.400-.600z" fill="#ffd23d"/></svg>',
@@ -580,18 +875,23 @@
   };
   // The guard Yorka hires: he stops whoever comes down the corridor and lays about with his torch until his lunch break.
   function guardTick(p, dt) {
+    for (const e of G.enemies) if (e.def.cash && e.alive && !e.grab && d2(e.x, e.z, p.x, p.z) < 1) { e.grab = 1; ST.stun(e, 1.6); talk('guardia', '«¿A dónde tan rápido?»', p.x, 1.9, p.z, 0); C.sfx('ofPito'); }      // the only one who stops those who run past with the money
     if ((p.acc += dt) < .8) return; p.acc = 0;
     const h = G.heroes[p.who], dmg = (10 + 4 * (h ? h.lv : 1)) * (1 + C.S.wave * .05); let n = 0, first = null;
     for (const e of G.enemies.slice()) { if (!e.alive || e.fly || d2(e.x, e.z, p.x, p.z) > 1.5) continue; first = first || e; ST.reveal(e, 2); C.hurt(e, dmg, 'phys', h); if (++n >= 3) break; }
     if (first) { p.st = (p.st + 1) % 1000; p.a = Math.atan2(first.x - p.x, first.z - p.z); p.g.rotation.y = p.a; }
   }
   function guardEnd(p) { C.ui('float', p.hp <= 0 ? '«¡Esto no venía en mi contrato!»' : '«Es mi hora de comida»', p.x, 1.5, p.z, 'combo'); C.burst(p.x, .5, p.z, '#2b3a67', 10, 2, .1); }
+  // A power also hurts a little: a share of the health of each one, much less for a boss.
+  const pinch = (e, h) => C.hurt(e, e.max * (e.def.boss ? .03 : .13 + .005 * h.lv), 'magic', h);
+  const NOPE = ['«NO»', '«Falta un dato.»', '«Le falta el sello.»', '«Venía en otro mes.»']; let nope = 0;
   const HEROES = {
-    lucho: { role: 'Presentaciones y bonos', proj: 'ofTarjeta', dmg: 15, rate: .7, range: 3.4, shot: 'ofTarjeta', make: o => dress(V.hero(o), 'lucho'),
-      ab: [{ id: 'ofPpt', name: 'Presentación de 80 diapositivas', cd: 22, aim: 2.3, col: 0x7dc4ff, icon: IC.ppt, desc: 'Elige una zona: todos los enemigos de ahí, caminen o vuelen, se quedan dormidos unos segundos y despiertan lentos. Perfecta justo después de que Yorka los junte.',
+    lucho: { role: 'Finanzas', proj: 'ofFactura', dmg: 15, rate: .7, range: 3.4, shot: 'ofTarjeta', make: o => dress(V.hero(o), 'lucho'),
+      onHit(h, e) { if (Math.random() < .14 && !(said.factura > C.S.t - 5 && said.factura <= C.S.t)) { const y = e.y + e.g.H + .3; talk('factura', NOPE[nope++ % 4], e.x, y, e.z, 5); } },
+      ab: [{ id: 'ofPpt', name: 'Presentación de 80 diapositivas', cd: 22, aim: 2.3, col: 0x7dc4ff, icon: IC.ppt, desc: 'Elige una zona: todos los enemigos de ahí, caminen o vuelen, se quedan dormidos unos segundos y despiertan lentos. De paso les duele un poquito. Perfecta justo después de que Yorka los junte.',
         use(h, x, z) {
           const r = this.aim, tt = 2.6 + .12 * h.lv + (K.flag('ofDiapo') ? 1.5 : 0);
-          K.inR(x, z, r, e => { ST.stun(e, tt); ST.slow(e, .4, tt + 4); C.hurt(e, 30 + 12 * h.lv, 'magic', h); });
+          K.inR(x, z, r, e => { ST.stun(e, tt); ST.slow(e, .4, tt + 4); pinch(e, h); });
           h.swing = 1; h.tAng = Math.atan2(x - h.x, z - h.z);
           C.ringFx(x, z, r, 0x7dc4ff, .8); C.flashFx(x, .4, z, r * 1.3, 0xdff3ff, .35); C.fxk('ppt', r2(x), r2(z), r, r2(tt)); C.sfx('ofPpt');
         } },
@@ -602,17 +902,17 @@
           C.ui('toast', n ? '¡Bono para ' + n + (n === 1 ? ' torre!' : ' torres!') : 'Héroes curados. No había torres cerca.', 'good');
         } }] },
     yorka: { role: 'Recursos Humanos', proj: 'ofNota', dmg: 12, rate: .5, range: 3.9, slow: .35, shot: 'ofNota', make: o => dress(V.yorka(o), 'yorka'),
-      ab: [{ id: 'ofDin', name: 'Dinámica de integración', cd: 21, aim: 2.4, col: 0xff8fc4, icon: IC.din, desc: '«A ver, todos en círculo.» Elige una zona del pasillo: los que ya se habían adelantado regresan al círculo, y todos quedan lentos, apretados y recibiendo más daño. A los jefes y a lo que vuela solo los frena.',
+      ab: [{ id: 'ofDin', name: 'Dinámica de integración', cd: 21, aim: 2.4, col: 0xff8fc4, icon: IC.din, desc: '«A ver, todos en círculo.» Elige una zona del pasillo: los que ya se habían adelantado regresan al círculo, y todos quedan lentos, apretados, un poco lastimados y recibiendo más daño. A los jefes y a lo que vuela solo los frena.',
         use(h, x, z) {
           const r = this.aim, tt = 4 + .15 * h.lv, at = C.roadAt(x, z, r + .6);
           K.inR(x, z, r, e => {
             if (!e.fly && !e.def.boss && at[e.lane] !== undefined && e.d > at[e.lane] && e.d - at[e.lane] <= r + .8) { e.d = at[e.lane] + rnd(0, .35) * (e.def.big ? 2 : 1); e.seg = 0; C.place(e, 0); e.hit = .2; }
-            ST.slow(e, .5, tt); ST.vuln(e, .3, tt); C.hurt(e, 28 + 13 * h.lv, 'magic', h);
+            ST.slow(e, .5, tt); ST.vuln(e, .3, tt); pinch(e, h);
           });
           h.swing = 1; h.tAng = Math.atan2(x - h.x, z - h.z);
           C.ringFx(x, z, r, 0xff8fc4, .8); C.flashFx(x, .4, z, r * 1.3, 0xffc4e0, .35); C.fxk('din', r2(x), r2(z), r); C.sfx('ofDin');
         } },
-      { id: 'ofGua', name: 'Contratar guardia', cd: 30, icon: IC.gua, desc: 'Contrata al guardia de la entrada: se planta en el pasillo más cercano, detiene a los enemigos, les pega con su linterna y descubre a los que se esconden. Se va a los 10 s («es mi hora de comida»). Los que saltan o embisten no lo respetan.',
+      { id: 'ofGua', name: 'Contratar guardia', cd: 30, icon: IC.gua, desc: 'Contrata al guardia de la entrada: se planta en el pasillo más cercano, detiene a los enemigos, les pega con su linterna y descubre a los que se esconden. Se va a los 10 s («es mi hora de comida»). Los que saltan o embisten no lo respetan, pero a los que van corriendo con tu dinero sí los agarra.',
         use(h) {
           const at = C.roadAt(h.x, h.z, 2.6); let lane = null, bd = 99;
           for (const k in at) { const p = C.roadPt(k, at[k]), d = Math.hypot(p.x - h.x, p.z - h.z); if (d < bd && at[k] > 1.5 && at[k] < G.world.paths[k].len - 1.5) { bd = d; lane = k; } }
@@ -647,16 +947,17 @@
     { id: 'silla', name: 'Silla ergonómica', desc: 'Lucho y Yorka hacen 25% más daño con sus ataques.', ico: 'hero', mod: { hero: .25 }, max: 2 },
     { id: 'agenda', name: 'Agenda despejada', desc: 'Los poderes de los héroes se recargan 15% más rápido.', ico: 'time', mod: { cd: -.15 }, max: 2 },
     { id: 'cera', name: 'Cera extra', desc: 'Los charcos del Garrafón duran 40% más.', ico: 't:ofGar', mod: { 'pool.ofGar': .4 }, max: 2 },
-    { id: 'fondo', name: 'Fondo de inversión', desc: 'Las cajas de ahorro dan 30% más oro.', ico: 't:ofAho', mod: { 'income.ofAho': .3 }, max: 2 },
+    { id: 'fondo', name: 'Fondo de inversión', desc: 'Las inversiones dan 30% más oro.', ico: 't:ofAho', mod: { 'income.ofAho': .3 }, max: 2 },
     { id: 'yacasi', name: 'Ya casi son las 6', desc: '«¡Hora de salida!» se carga 30% más rápido.', ico: 'duo', mod: { duo: .3 }, max: 2 },
     { id: 'pizza', name: 'Día de pizza', desc: 'Recuperan 3 vidas ahora mismo.', ico: 'life', max: 4, now() { C.S.lives += 3; } },
-    { id: 'reembolso', name: 'Reembolso de gastos', desc: '120 de oro ahora mismo. (Sí: por fin lo aprobaron.)', ico: 'gold', max: 9, now: cash(120) },
+    { id: 'reembolso', name: 'Reembolso autorizado', desc: 'Ya lo autorizaron… para el otro trimestre: 200 de oro que llegan dentro de tres oleadas.', ico: 'gold', max: 9, need: c => !!c.S.endless || !c.S.maxW || c.S.wave + 3 < c.S.maxW, now() { plan().r.push(C.S.wave + 3); } },
+    { id: 'factura', name: 'Factura con todos sus datos', desc: 'Las facturas de Lucho hacen 35% más daño. Nadie sabe cómo la consiguió.', ico: 'hero', mod: { 'hero.lucho': .35 }, max: 2, need: () => G.heroes.some(h => h.key === 'lucho') },
     { id: 'titanio', name: 'Grapas de titanio', desc: 'Las Engrapadoras hacen 40% más daño.', ico: 't:ofEng', mod: { 'dmg.ofEng': .4 }, rare: 1 },
     { id: 'turbo', name: 'Cuchillas nuevas', desc: 'Las Trituradoras hacen 50% más daño.', ico: 't:ofTri', mod: { 'dmg.ofTri': .5 }, rare: 1 },
     { id: 'mesa', name: 'Mesa de ayuda 24/7', desc: 'Soporte técnico reinicia 50% más seguido.', ico: 't:ofSis', mod: { 'rate.ofSis': .5 }, rare: 1 },
     { id: 'grano', name: 'Café de especialidad', desc: 'El café de las Cafeteras llega 30% más lejos.', ico: 't:ofCaf', mod: { 'range.ofCaf': .3 }, rare: 1 },
     { id: 'aumento', name: 'Aumento de sueldo', desc: 'Todas las torres: 20% más daño y 10% más rápidas.', ico: 'star', mod: { dmg: .2, rate: .1 }, rare: 1 },
-    { id: 'aguinaldo', name: 'Aguinaldo doble', desc: '250 de oro ahora mismo y las cajas de ahorro dan 40% más.', ico: 'gold', mod: { 'income.ofAho': .4 }, rare: 1, now: cash(250) },
+    { id: 'aguinaldo', name: 'Aguinaldo doble', desc: '250 de oro ahora mismo y las inversiones dan 40% más.', ico: 'gold', mod: { 'income.ofAho': .4 }, rare: 1, now: cash(250) },
     { id: 'puente', name: 'Puente largo', desc: '8 vidas ahora mismo y los héroes hacen 30% más daño.', ico: 'life', mod: { hero: .3 }, rare: 1, now() { C.S.lives += 8; } },
     { id: 'reloj', name: 'Reloj adelantado', desc: '«¡Hora de salida!» se carga 60% más rápido.', ico: 'duo', mod: { duo: .6 }, rare: 1 },
     { id: 'planta', name: 'Contrato de planta', desc: 'El guardia de Yorka se queda 6 segundos más y aguanta el doble.', ico: 'hero', flag: 'ofPlanta', rare: 1 },
@@ -665,9 +966,9 @@
 
   /* ---------- effects both phones draw ---------- */
   let slideProto = null;
-  const slide = () => {      // the screen that comes down for the presentation of Lucho
-    if (!slideProto) { const b = [[0, 0, 0, 5, .5, 5, DRK], [0, .5, 0, .8, 9, .8, GRYD], [0, 9.5, 0, 15, 9.4, .7, BLK], [0, 10, .36, 14, 8.4, .1, WHT], [0, 17.2, .42, 14, 1.2, .1, BLU]];
-      [[-4.6, 2.4, RED], [-2.3, 4.2, YEL], [0, 3, GRN], [2.3, 5.4, BLU], [4.6, 3.6, ORG]].forEach(([x, h, c]) => b.push([x, 10.8, .44, 1.6, h, .1, c])); wr(b, '1/80', 0, 18.3, .5, .2, WHT); slideProto = V.mesh(b, .1); }
+  const slide = () => {      // the screen that comes down for the presentation of Lucho: the chart dives and the title says «VAMOS BIEN»
+    if (!slideProto) { const b = [[0, 0, 0, 5, .5, 5, DRK], [0, .5, 0, .8, 9, .8, GRYD], [0, 9.5, 0, 17, 11, .7, BLK], [0, 10, .36, 16, 10, .1, WHT], [0, 17.9, .42, 16, 2.1, .1, BILLD]]; wr(b, 'VAMOS BIEN', 0, 19.6, .5, .3, WHT);
+    b.push([-6.9, 10.8, .44, .2, 6.6, .1, GRYD], [0, 10.8, .44, 14, .2, .1, GRYD]); const P = [16.6, 16.2, 16.8, 15.2, 15.6, 13.8, 12.6, 11.4]; P.forEach((y, i) => { const x = -6 + i * 1.65; b.push([x, y, .5, .7, .7, .14, RED]); if (i) { const y0 = P[i - 1]; for (let k = 1; k < 5; k++) b.push([x - 1.65 + k * .33, y0 + (y - y0) * k / 5 + .15, .48, .4, .4, .1, RED]); } }); b.push([6.2, 10.9, .5, 1.4, .5, .14, RED], [6.6, 11.3, .5, .5, 1, .14, RED]); wr(b, '1/80', 5.6, 11.9, .5, .15, '#9aa0aa'); slideProto = V.mesh(b, .085); }
     return slideProto.clone();
   };
   const fxObj = (g, life, f) => { C.scene.add(g); G.fx.push({ m: g, life, max: life, f, shared: true }); };      // an effect made of a whole model (its geometry is shared and stays)
@@ -679,6 +980,16 @@
         if (Math.random() < .3) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * r; C.particle(x + Math.cos(a) * q, 1 + Math.random() * .4, z + Math.sin(a) * q, .25, .7, 0, Math.random() < .5 ? '#dff3ff' : '#ffffff', .1, 1, -.2); } });
     },
     bono(x, z) { timer(1.1, () => { for (let i = 0; i < 3; i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * 4.8; C.particle(x + Math.cos(a) * q, 3.6 + Math.random(), z + Math.sin(a) * q, rnd(-.3, .3), -2.6, rnd(-.3, .3), Math.random() < .6 ? '#5dbb7a' : '#ffc83d', .13, 1.1, 3); } }); },
+    // everybody on their feet: those who were caught by the break dance where they stand until it is over
+    pausa(x, z, r, tt) {
+      const L = G.enemies.filter(e => e.alive !== false && !e.fly && !e.def.boss && d2(e.x, e.z, x, z) <= (r + .3) * (r + .3));
+      fxObj(new T.Object3D(), tt, (o, k) => {
+        const n = k * tt;
+        for (const e of L) { const g = e.g; if (e.alive === false || !g.parent) continue; const b = n * 9 + e.id; g.rotation.y += Math.sin(b * .5) * .5; g.position.y = e.y + Math.abs(Math.sin(b)) * .1; if (g.armL) { g.armL.rotation.x = -1.6 + Math.sin(b) * 1.3; g.armR.rotation.x = -1.6 - Math.sin(b) * 1.3; } }
+        if (Math.random() < .35 && L.length) { const e = L[(Math.random() * L.length) | 0]; if (e.alive !== false) C.particle(e.x + rnd(-.3, .3), e.y + e.g.H + .1, e.z, 0, .9, 0, ['#ff8fc4', '#ffd23d', '#7ad0ff'][(Math.random() * 3) | 0], .11, .7, -.2); }
+      });
+    },
+    calor(x, z) { timer(6, () => { if (Math.random() < .5) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * 5; C.particle(x + Math.cos(a) * q, .3, z + Math.sin(a) * q, 0, 1.3, 0, Math.random() < .5 ? '#ff8a2a' : '#ffc27a', .11, .9, -.3); } }); },
     din(x, z, r) { timer(.9, k => { for (let i = 0; i < 3; i++) { const a = k * 7 + i * 2.094, q = r * (1 - k * .8); C.particle(x + Math.cos(a) * q, .35, z + Math.sin(a) * q, 0, 1.1, 0, i === 1 ? '#ffd23d' : '#ff8fc4', .12, .6, 0); } }); },
     salida(x, z) {
       const u = .17, str = '6:00', w = str.length * 4 - 1;      // «6:00» written in the air, and every sheet of paper on the floor goes flying
@@ -706,11 +1017,15 @@
     ['ARCHIVO MUERTO', 'Aquí descansan los pendientes de 2017', 6.5, 16.45, 2.7],
     ['VENTANILLA ÚNICA', 'Todos los pendientes, en una sola fila', 34.6, 11.45, 2.6],
     ['ZONA DE INNOVACIÓN', 'Pufs, plumones y cero ideas nuevas', 35, 18.45, 2.8],
-    ['CUMPLEAÑEROS DEL MES', 'Hay pastel a las 5:55. Es obligatorio cantar', 20.5, 6.45, 2.6]
+    ['CUMPLEAÑEROS DEL MES', 'Hay pastel a las 5:55. Es obligatorio cantar', 20.5, 6.45, 2.6],
+    ['REEMBOLSOS', 'De 5 a 500 días hábiles', 20.5, 21.45, 2.4],
+    ['NO HAY PRESUPUESTO', 'Pero sí hay junta para hablar del presupuesto', 8.4, 20.45, 2.9],
+    ['SE BUSCA UN PESO', 'La caja no cuadra desde marzo. Recompensa: un peso', 40, 19.45, 2.9],
+    ['CAFÉ GRATIS', 'Se descuenta del aguinaldo', 35.4, 24.45, 2]
   ];
   const DEF = K.addMap('oficina', {
     name: 'Hora de salida', tag: 'Vida godín', stars: 3, isNew: 1, size: [42, 26],
-    desc: 'Viernes, 5:59 de la tarde, piso 14. Los pendientes de última hora salen de la sala de juntas y de la Dirección, y todos quieren caer en los escritorios de Lucho y Yorka antes de las 6. Todo es nuevo: engrapadoras, garrafones, café, soporte técnico… y un Director que no se levanta de su sillón.',
+    desc: 'Viernes, 5:35 de la tarde, piso 14. Los pendientes de última hora salen de la sala de juntas y de la Dirección, y todos quieren caer en los escritorios de Lucho (Finanzas) y Yorka (Recursos Humanos) antes de las 6. Son 25 oleadas, ocho torres nuevas, gastos hormiga, gente que te debe dinero… y un Director que no se levanta de su sillón.',
     sky: ['#4a3a8a', '#ffa06e'], sun: [0xffc9a0, 2.5], hemi: [0xffe4d0, 0x9a80a0, 1.5], cloud: 0xffc9b8, seed: 1459, land: { pow: 10, noise: 0, flat: 1 },
     goal: { x: 21, z: 13 }, goalH: 2.4, startH: 2.2, homes: { N: [26.5, 10.5], S: [26.5, 15.5] }, flyTo: { N: [23.1, 12.4], S: [23.1, 13.6] },
     halfNames: ['ala norte', 'ala sur'], laneNames: { N: 'la sala de juntas', S: 'la Dirección' }, laneShort: { N: 'Juntas', S: 'Dirección' },
@@ -724,8 +1039,8 @@
     music: MUS[0],
     txt: { end: ['¡Son las 6:00! ¡Buen fin de semana!', 'Hoy hay horas extra'], goal: 'los escritorios de Lucho y Yorka',
       tip: 'Toca a un enemigo para marcarlo: todas las torres lo atacan primero. Y pon el Garrafón pegado al pasillo: ahí planta su letrero de «piso mojado».',
-      how: 'Mapa especial: viernes, 5:59 de la tarde. Aquí nada es como en los demás. La <b>Engrapadora</b> le da a todo; el <b>Garrafón</b> moja el pasillo y los frena; la <b>Cafetera</b> no dispara: acelera a las torres vecinas; la <b>Trituradora</b> remata a los que ya casi caen; <b>Soporte técnico</b> los «reinicia» y los manda de regreso. Cada torre llega a nivel 3 y después eliges una de dos especialidades. Cada pocas oleadas escogen un regalo entre tres. Toca a un enemigo para marcarlo. Y cuando el reloj redondo se llene, júntense y tóquenlo: ¡Hora de salida! Jefes: el Lunes, el Cliente, la Auditoría Externa… y el Director General.' },
-    tune: { hp: 1.45, fly: .9, late: [9, .25], coop: 1.5 },
+      how: 'Mapa especial: viernes, de 5:35 a 6:00, en <b>25 oleadas</b>. Aquí nada es como en los demás. La <b>Engrapadora</b> le da a todo; el <b>Garrafón</b> moja el pasillo y los frena; la <b>Cafetera</b> no dispara: acelera a las torres vecinas; la <b>Trituradora</b> remata a los que ya casi caen; <b>Soporte técnico</b> los «reinicia» y los manda de regreso; <b>Reclutamiento</b> manda becarios a detenerlos; la <b>Pausa activa</b> los pone a hacer ejercicio; y la <b>Inversión segurísima</b> da oro… cuando el mercado quiere. A los <b>gastos hormiga</b> túmbalos pronto: se van llevando tu oro mientras caminan. <b>El que te debe</b> y <b>la quincena</b> pasan corriendo más rápido que nadie: si los alcanzan, pagan todo junto. Y en alguna oleada puede adelantarse la entrega o aparecer el dueño. Cada torre llega a nivel 3 y después eliges una de dos especialidades. Cada pocas oleadas escogen un regalo entre tres. Toca a un enemigo para marcarlo. Y cuando el reloj redondo se llene, júntense y tóquenlo: ¡Hora de salida! Jefes: el Lunes, el Cliente, la Auditoría Externa, el Recorte de Presupuesto… y el Director General.' },
+    tune: { hp: 1.45, fly: .9, late: [10, .17], coop: 1.5 },
     col: {
       path: ['#2f8f8a', '#2b8782'], bed: '#2f8f8a', dirt: ['#d3d6dd', '#cdd0d8'], dirtRock: '#cdd0d8', stone: ['#4b5069', '#474c64', '#40455c'], plaza: '#e3d5bc',
       rock: () => '#cdd0d8',
@@ -862,6 +1177,15 @@
       for (const [x, c] of [[21.3, BLU], [21.52, PNK]]) { box(x - .1, .56, 5.25, x + .1, .66, 5.45, c); box(x - .07, .66, 5.28, x + .07, .76, 5.42, c); box(x - .035, .76, 5.31, x + .035, .86, 5.39, c); box(x - .02, .86, 5.33, x + .02, .9, 5.37, YEL); }
       box(19.36, .56, 5.2, 19.4, .58, 5.8, GRYD);
 
+      // ---- the window of Finance, in the middle of the south loop: it opens from 9:00 to 9:05 ----
+      stop(19, 20, 21, 20);
+      box(19.2, 0, 20.1, 21.8, .92, 20.8, '#f1e3c8'); box(19.14, .92, 20.05, 21.86, .99, 20.88, WD); box(19.2, .3, 20.8, 21.8, .64, 20.82, GRN); box(19.2, .64, 20.8, 21.8, .67, 20.825, GO); box(19.2, .27, 20.8, 21.8, .3, 20.825, GO);
+      for (const x of [19.2, 20.44, 21.68]) box(x, .99, 20.36, x + .12, 1.86, 20.48, WDD); box(19.1, 1.86, 20.26, 21.9, 2.14, 20.56, '#1f6b3c'); wr(GL, 'FINANZAS', 20.5, 2.09, 20.57, .036, '#ffe9a8', 'f', .01);
+      box(19.32, 1.12, 20.4, 20.44, 1.86, 20.42, GLA, GLS); for (let i = 0; i < 9; i++) box(20.56, .99 + i * .097, 20.39, 21.68, 1.07 + i * .097, 20.44, i & 1 ? '#8e95a3' : '#a7adb9');      // one half has glass; the other, the shutter down
+      box(20.72, 1.3, 20.44, 21.52, 1.58, 20.46, '#ffffff'); wr(S, 'CERRADO', 21.12, 1.53, 20.462, .03, RED, 'f', .006);
+      for (let i = 0; i < 12; i++) box(19.36 + (i % 3) * .015, .99 + i * .035, 20.5, 19.66 + (i % 3) * .015, 1.02 + i * .035, 20.8, i % 4 ? PAP : '#ffd0c8'); box(19.95, .99, 20.56, 20.25, 1.03, 20.78, DRK); box(19.98, 1.03, 20.58, 20.22, 1.045, 20.63, '#bfe8c8'); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) box(19.98 + i * .085, 1.03, 20.66 + j * .055, 20.04 + i * .085, 1.045, 20.7 + j * .055, i === 2 ? ORG : GRYL);
+      box(20.8, .99, 20.6, 20.92, 1.08, 20.72, RED); box(20.84, 1.08, 20.64, 20.88, 1.2, 20.68, WDD); box(21.3, .99, 20.58, 21.6, 1, 20.8, WHT); box(21.36, 1, 20.62, 21.54, 1.004, 20.68, RED);
+
       // ---- the cubicles (west) ----
       close(0, 9, 5, 12, 7);
       for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
@@ -902,6 +1226,11 @@
       table(1.5, 23.75, [[-.85, 0], [.85, 0], [0, .85]]); table(4.4, 24.1, [[-.85, 0], [0, -.85], [0, .85]]);
       box(1.2, .66, 23.55, 1.7, .68, 23.9, '#ffb37a'); box(1.3, .68, 23.62, 1.48, .76, 23.76, '#d9a25a'); box(1.52, .68, 23.7, 1.62, .74, 23.84, '#d9a25a'); box(1.8, .66, 23.5, 1.88, .84, 23.58, RED); box(4.2, .66, 23.9, 4.5, .76, 24.15, '#dff3ff'); box(4.19, .76, 23.89, 4.51, .79, 24.16, GRN); box(4.6, .66, 24.2, 4.7, .9, 24.3, '#3b6f8a');
       box(3.14, .92, 21.4, 3.18, 1.32, 21.44, FR); box(4.22, .92, 21.4, 4.26, 1.32, 21.44, FR); ox = 0;
+
+      // the cart with the free coffee: the bill comes in December
+      stop(35, 22, 35, 23); ox = -1;
+      box(36.15, .1, 22.95, 37.05, .74, 23.5, '#e07a5f'); box(36.1, .74, 22.9, 37.1, .8, 23.55, WD); for (const x of [36.28, 36.92]) for (const z of [23.05, 23.42]) box(x - .06, 0, z - .06, x + .06, .12, z + .06, DRK);
+      box(36.3, .8, 23, 36.68, 1.36, 23.36, DRK); box(36.3, 1.3, 22.98, 36.68, 1.42, 23.42, RED); box(36.36, .84, 23.36, 36.62, .88, 23.46, GRYL); box(36.42, .88, 23.37, 36.56, 1.02, 23.46, COF); box(36.44, 1.14, 23.36, 36.48, 1.18, 23.38, '#5dff8a', GL); for (let i = 0; i < 4; i++) box(36.8, .8 + i * .06, 23.1, 36.94, .85 + i * .06, 23.24, i & 1 ? '#f4f4ee' : WHT); box(36.78, .8, 23.32, 36.96, .9, 23.44, '#ffd9ea'); ox = 0;
 
       // ---- the Director's office (south-west; its numbers are those of a room in the east, mirrored): the south corridor comes out of its wooden doors ----
       close(0, 19, 5, 25, 4); mir = 1; glass(37, 19, W - .12, 19); glass(37, 19, 37, H - .1, [21.9, 23.1]);
@@ -948,19 +1277,21 @@
     },
     extras(grp, anim) {
       const k = G.mapKit, add = (p, x, y, z, tilt = 0) => { p.mesh.position.set(x, y, z); p.mesh.rotation.x = -tilt; grp.add(p.mesh); return p; };
-      const ST1 = { bg: '#ffffff', ink: '#1f6f6b', ink2: '#3a3f52', edge: '#2f8f8a' }, plate = (title, sub, w, h, o) => k.panel(w, h, k.signDraw(Object.assign({ title, sub }, ST1, o)));
-      for (const [title, sub, x, z, w] of SIGNS) add(plate(title, sub, w, .52), x, .3, z, .5);
-      add(plate('RELOJ CHECADOR', 'Entrada: puntual. Salida: ya veremos', 1.6, .42), 41, 2.06, .21);
-      add(plate('AIRE ACONDICIONADO', 'No tocar. Ni aunque te congeles', 1.5, .42), 32.3, 1.62, .18);
-      add(plate('VIERNES DE SALTEÑAS', 'Se acabaron a las 9:05', 1.12, .4, { bg: '#2a2d36', ink: '#ffd23d', ink2: '#ffffff', edge: '#8a5a34' }), 40.1, 1.13, 21.45);
-      add(plate('LUCHO', '', .7, .17, { bg: '#3b82f6', ink: '#ffffff', edge: 0 }), 21.5, .94, 12.725); add(plate('YORKA · RH', '', .7, .17, { bg: '#ff5fa2', ink: '#ffffff', edge: 0 }), 19.5, .94, 12.725);
-      add(k.panel(1.4, 1, (c, w, h) => {
+      // the signs that never change are painted on one sheet and drawn in a single go (one by one they were 26 pictures on every frame)
+      const SH = [], fix = (p, x, y, z, tilt = 0) => { SH.push([p, x, y, z, tilt]); }, pic = (w, h, draw) => ({ w, h, draw });
+      const ST1 = { bg: '#ffffff', ink: '#1f6f6b', ink2: '#3a3f52', edge: '#2f8f8a' }, plate = (title, sub, w, h, o) => pic(w, h, k.signDraw(Object.assign({ title, sub }, ST1, o)));
+      for (const [title, sub, x, z, w] of SIGNS) fix(plate(title, sub, w, .52), x, .3, z, .5);
+      fix(plate('RELOJ CHECADOR', 'Entrada: puntual. Salida: ya veremos', 1.6, .42), 41, 2.06, .21);
+      fix(plate('AIRE ACONDICIONADO', 'No tocar. Ni aunque te congeles', 1.5, .42), 32.3, 1.62, .18);
+      fix(plate('VIERNES DE SALTEÑAS', 'Se acabaron a las 9:05', 1.12, .4, { bg: '#2a2d36', ink: '#ffd23d', ink2: '#ffffff', edge: '#8a5a34' }), 40.1, 1.13, 21.45);
+      fix(plate('LUCHO · FINANZAS', '', .98, .17, { bg: '#3b82f6', ink: '#ffffff', edge: 0 }), 21.5, .94, 12.725); fix(plate('YORKA · RH', '', .7, .17, { bg: '#ff5fa2', ink: '#ffffff', edge: 0 }), 19.5, .94, 12.725);
+      fix(pic(1.4, 1, (c, w, h) => {
         c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = '#2f8f8a'; c.fillRect(0, 0, w, h * .27); c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillStyle = '#ffffff'; c.font = `800 ${Math.round(h * .15)}px ${FONT}`; c.fillText('MISIÓN Y VISIÓN', w / 2, h * .145, w * .9);
         c.fillStyle = '#3a3f52'; c.font = `800 ${Math.round(h * .13)}px ${FONT}`; c.fillText('Nadie se las sabe.', w / 2, h * .48, w * .9);
         c.fillStyle = '#8e95a3'; c.font = `600 ${Math.round(h * .085)}px ${FONT}`; c.fillText('(Pero están enmarcadas', w / 2, h * .7, w * .9); c.fillText('en la entrada.)', w / 2, h * .82, w * .9);
       }), 34, 1.5, .206);
-      add(k.panel(2.4, 1.3, (c, w, h) => {
+      fix(pic(2.4, 1.3, (c, w, h) => {
         c.fillStyle = '#fdfdf8'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle';
         c.strokeStyle = '#e0433a'; c.lineWidth = h * .03; c.strokeRect(w * .04, h * .08, w * .4, h * .36); c.fillStyle = '#e0433a'; c.font = `800 ${Math.round(h * .16)}px ${FONT}`; c.fillText('NO BORRAR', w * .24, h * .21, w * .36); c.font = `700 ${Math.round(h * .09)}px ${FONT}`; c.fillText('(desde 2019)', w * .24, h * .36);
         c.textAlign = 'left'; c.fillStyle = '#2456d6'; c.font = `800 ${Math.round(h * .1)}px ${FONT}`; c.fillText('OBJETIVOS DEL TRIMESTRE', w * .49, h * .14, w * .48);
@@ -969,12 +1300,24 @@
         c.textAlign = 'center'; c.font = `700 ${Math.round(h * .075)}px ${FONT}`; c.fillText('el proceso', w * .17, h * .72, h * .3);
         c.fillStyle = '#8a5ad0'; c.font = `700 ${Math.round(h * .08)}px ${FONT}`; c.fillText('¿Quién se llevó el plumón que sí pinta?', w * .66, h * .84, w * .6);
       }), 12.5, 1.35, .215);
-      add(k.panel(1.24, .46, (c, w, h) => { c.fillStyle = '#10141f'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffb02e'; c.font = `800 ${Math.round(h * .34)}px ${FONT}`; c.fillText('SU TURNO: 4582', w / 2, h * .3, w * .94); c.fillStyle = '#5dff8a'; c.font = `700 ${Math.round(h * .26)}px ${FONT}`; c.fillText('Atendiendo: 0017', w / 2, h * .72, w * .94); }), 28.01, 1.32, 2.845);
-      add(k.panel(2.9, 1.02, (c, w, h) => {
+      fix(pic(1.24, .46, (c, w, h) => { c.fillStyle = '#10141f'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffb02e'; c.font = `800 ${Math.round(h * .34)}px ${FONT}`; c.fillText('SU TURNO: 4582', w / 2, h * .3, w * .94); c.fillStyle = '#5dff8a'; c.font = `700 ${Math.round(h * .26)}px ${FONT}`; c.fillText('Atendiendo: 0017', w / 2, h * .72, w * .94); }), 28.01, 1.32, 2.845);
+      fix(pic(2.9, 1.02, (c, w, h) => {
         c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#2456d6'; c.font = `800 ${Math.round(h * .17)}px ${FONT}`; c.fillText('LLUVIA DE IDEAS', w / 2, h * .13, w * .9);
         const N = ['sinergia', '¿y si…?', 'otra junta', 'pizza', 'lo mismo\nde antes', '???', 'pensar fuera\nde la caja', 'una app', 'viernes\ncorto', 'café'], CO = ['#ffe14a', '#ff9ec7', '#9fe3a8', '#ffb37a', '#9fd0ff'];
         N.forEach((t, i) => { const x = w * (.06 + (i % 5) * .185), y = h * (.3 + ((i / 5) | 0) * .34), s = h * .27; c.save(); c.translate(x + s / 2, y + s / 2); c.rotate(((i * 37) % 11 - 5) * .02); c.fillStyle = CO[(i * 3) % 5]; c.fillRect(-s / 2, -s / 2, s, s); c.fillStyle = '#2a2d36'; c.font = `700 ${Math.round(h * .075)}px ${FONT}`; t.split('\n').forEach((q, j, a) => c.fillText(q, 0, (j - (a.length - 1) / 2) * h * .085, s * .92)); c.restore(); });
       }), 35, 1.03, 14.165);
+      {
+        const Q = 116, W = 1024, P = 4; let x = 0, y = 0, row = 0; SH.sort((a, b) => b[0].h - a[0].h);
+        for (const s of SH) { const w = Math.round(s[0].w * Q), h = Math.round(s[0].h * Q); if (x + w + P * 2 > W) { x = 0; y += row; row = 0; } s.at = [x + P, y + P, w, h]; x += w + P * 2; row = Math.max(row, h + P * 2); }
+        const cv = document.createElement('canvas'), H = y + row; cv.width = W; cv.height = H; const c = cv.getContext('2d'), tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+        const paint = () => { c.clearRect(0, 0, W, H); for (const s of SH) { const [a, b, w, h] = s.at; c.save(); c.beginPath(); c.rect(a, b, w, h); c.clip(); c.translate(a, b); s[0].draw(c, w, h); c.restore(); } tex.needsUpdate = true; };
+        paint(); if (document.fonts && document.fonts.load) Promise.all([600, 700, 800].map(n => document.fonts.load(n + ' 20px ' + FONT))).then(paint, () => {});
+        const V3 = [], UV = [], IX = []; SH.forEach(([p, px, py, pz, tilt], i) => {
+          const [a, b, w, h] = SH[i].at, cs = Math.cos(tilt), sn = Math.sin(tilt); for (const [u, v] of [[0, 1], [1, 1], [0, 0], [1, 0]]) { const yy = (v - .5) * p.h; V3.push(px + (u - .5) * p.w, py + yy * cs, pz - yy * sn); UV.push((a + u * w) / W, 1 - (b + (1 - v) * h) / H); }
+          IX.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 2, i * 4 + 3, i * 4 + 1);
+        });
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(V3, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setIndex(IX); grp.add(new T.Mesh(g, new T.MeshBasicMaterial({ map: tex, transparent: true })));
+      }
       // the screen of the meeting room: one more slide every few seconds, and there are 212
       const TIT = ['Resultados del trimestre', 'Áreas de oportunidad', 'Próximos pasos (otra vez)', 'Agenda de la próxima junta', 'Lluvia de ideas', '¿Dudas? (ya no hay tiempo)'], BAR = ['#e0433a', '#ffd23d', '#3fae6a', '#3b82f6', '#ff8a2a'];
       const proj = add(k.panel(2.9, 1.42, null), 2.1, 1.46, .215); let sl = 46, st = 9;
@@ -993,9 +1336,10 @@
         c.fillStyle = '#ffffff'; c.font = `700 ${Math.round(h * .2)}px ${FONT}`; c.fillText(sub[0], w * .8, h * .35, w * .36); c.fillStyle = col; c.fillText(sub[1], w * .8, h * .68, w * .36);
       });
       anim.push(() => {
-        const s = C.S, w = s.wave || 0, key = s.mode === 'win' || s.won ? 'w' : s.mode === 'over' ? 'o' : 'p' + w; if (key === shown) return; shown = key;
+        const s = C.S, w = s.wave || 0, rush = s.mode === 'play' && s.mk && s.mk.key === 'entrega', key = s.mode === 'win' || s.won ? 'w' : s.mode === 'over' ? 'o' : rush ? 'r' + (((s.t || 0) * 7) % 25 | 0) : 'p' + w; if (key === shown) return; shown = key;
         if (key === 'w') drawClock('6:00', ['¡VÁMONOS!', 'Buen finde'], '#5dff8a'); else if (key === 'o') drawClock('6:00', ['HOY HAY', 'HORAS EXTRA'], '#ff5a4a');
-        else drawClock('5:' + (39 + Math.min(w, 20)), ['VIERNES', w >= 20 ? '¡Ya casi!' : 'Salida: 6:00'], w >= 17 ? '#ffb02e' : '#7dc4ff');
+        else if (rush) drawClock('5:' + (35 + +key.slice(1)), ['¡ERA PARA', 'HOY!'], '#ff5a4a');      // the delivery came early: the clock goes mad
+        else drawClock('5:' + (34 + Math.min(w, 25)), ['VIERNES', w >= 25 ? '¡Ya casi!' : 'Salida: 6:00'], w >= 21 ? '#ffb02e' : '#7dc4ff');
       });
       // the doors open while a wave is on: the glass ones of the meeting room slide, the wooden ones of the Director swing
       const gm = new T.MeshLambertMaterial({ color: 0xcfe8ff, transparent: true, opacity: .42, depthWrite: false }), wm = new T.MeshLambertMaterial({ color: 0x6b4a30 }), gold = new T.MeshLambertMaterial({ color: 0xffc83d });
@@ -1014,11 +1358,15 @@
         l1.intensity = Math.sin(t * 13) * Math.sin(t * 3.1) > .55 ? .4 : 3; l2.intensity = 3.6 + Math.sin(t * 2) * .6;
       });
     },
-    kit: { towers: ['ofEng', 'ofGar', 'ofCaf', 'ofTri', 'ofSis', 'ofAho'], heroes: HEROES, duo: DUO, gifts: GIFTS, waves: WAVES, say: SAY, face: 'OL', fx: FX,
+    kit: { towers: ['ofEng', 'ofGar', 'ofCaf', 'ofTri', 'ofSis', 'ofRec', 'ofPau', 'ofAho'], heroes: HEROES, duo: DUO, gifts: GIFTS, waves: WAVES, say: SAY, face: 'OL', fx: FX, wave: onWave, done: onDone,
+      extra: ['ore', 'ode', 'oqu', 'oe', 'oe2', 'oe3', 'OR2'],      // those who are not in the list of waves (for «Cómo jugar»)
+      news: { entrega: { tag: 'Sorpresa', name: '¡Se adelantó la entrega!', desc: '«Siempre sí era para hoy.» En esta oleada los pendientes vienen más rápidos y aguantan más, pero dejan 50% más de oro. El despertador va adelante haciendo ruido: no ataca.', make: mReloj },
+        dueno: { tag: 'Sorpresa', name: '¡Viene el dueño!', desc: 'Todos corren para que los vean trabajando: los enemigos van más rápido, pero tus torres también. Quien pasa junto a él corre todavía más. A él no se le pega.', make: mDueno } },
       // Nobody is held for ever (that would be a wave that never ends): each enemy lets itself be pushed back only so many cells in all
       // (garrafones, reboots, dinámicas), and shakes off a stun that drags on.
       step(dt) {
-        const now = C.S.t;
+        const now = C.S.t; ants(dt);
+        for (const t of G.towers) if (t.ofAire > now) t.jam = Math.max(t.jam || 0, .35);      // the air conditioning was cut: everybody works slower
         for (const e of G.enemies) {
           if (!e.alive) continue;
           if (e.stun > 0) { if (e.ofFree > now) e.stun = 0; else if ((e.ofSt = (e.ofSt || 0) + dt) > 6) { e.stun = 0; e.ofSt = 0; e.ofFree = now + 4; } }
@@ -1033,7 +1381,9 @@
         }
       },
       frame(dt) {
-        const w = C.S.wave || 0, m = MUS[w >= 16 ? 3 : w >= 11 ? 2 : w >= 6 ? 1 : 0]; if (DEF.music !== m) DEF.music = m;      // the tune hurries as six o'clock gets closer
+        const w = C.S.wave || 0, m = MUS[w >= 20 ? 3 : w >= 13 ? 2 : w >= 7 ? 1 : 0]; if (DEF.music !== m) DEF.music = m;      // the tune hurries as six o'clock gets closer
+        for (const e of G.enemies) if (e.def.cash && e.alive !== false && Math.random() < dt * 22) C.particle(e.x + rnd(-.25, .25), e.y + rnd(.1, 1), e.z + rnd(-.25, .25), rnd(-.3, .3), 1, rnd(-.3, .3), Math.random() < .6 ? '#ffd23d' : '#fff3b0', .12, .6, 0);      // you can see the gold go by
+          else if (e.type === 'ohm' && e.alive !== false && e.d > 1 && Math.random() < dt * 1.6) C.particle(e.x, e.y + .4, e.z, rnd(-.3, .3), 1.6, rnd(-.3, .3), '#ffc83d', .1, .5, 3);
         for (const e of G.enemies) if (e.def.smell && e.alive !== false && Math.random() < dt * 7) C.particle(e.x + rnd(-.25, .25), e.y + e.g.H + .05, e.z + rnd(-.25, .25), rnd(-.2, .2), .8, rnd(-.2, .2), Math.random() < .5 ? '#9fdc6a' : '#c4f08a', .09, .9, -.3);
       } }
   });

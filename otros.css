@@ -58,7 +58,7 @@
 #arcBanner{position:absolute;top:22%;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 4px 0 rgba(10,16,40,.55),0 0 22px rgba(10,16,40,.35);opacity:0}
 #arcBanner b{display:block;font-size:clamp(32px,7vw,62px);font-weight:800;line-height:1}
 #arcBanner span{font-size:clamp(15px,2.6vw,22px);font-weight:700;color:#fff3c4}
-#arcBanner.show{animation:ban 2.2s forwards}
+#arcBanner.show{animation:ban 3.2s forwards}
 #arcBanner.count{animation:none;opacity:1}
 #arcBanner.count b{font-size:clamp(70px,16vw,130px)}
 #arcTip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));pointer-events:none;background:rgba(10,16,40,.72);border-radius:99px;padding:5px 8px 5px 14px;font-weight:700;font-size:13.5px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}

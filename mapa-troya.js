@@ -302,7 +302,7 @@
           h.guard = 8; h.swing = 1; C.ringFx(p.x, p.z, 1.3, 0xffc83d, .4); C.burst(p.x, .3, p.z, '#d8c9a0', 14, 2.4, .12); C.sfx('trMuro');
         } }] },
     yorka: { role: 'Encanto y bendición', proj: 'trLuz', dmg: 11, rate: .5, range: 3.9, slow: .35, shot: 'star', make: o => dress(V.yorka(o), 'yorka'),
-      ab: [{ id: 'trEnc', name: 'Encanto de Afrodita', cd: 24, aim: 2.4, col: 0xff8fc4, icon: IC.enc, desc: 'Elige una zona: los enemigos se enamoran, dan media vuelta y caminan de regreso unos segundos; además reciben más daño. A los jefes solo los frena.',
+      ab: [{ id: 'trEnc', name: 'Encanto de Afrodita', cd: 24, aim: 2.4, col: 0xff8fc4, icon: IC.enc, desc: 'Elige una zona: los enemigos se enamoran, dan media vuelta y caminan de regreso unos segundos; además reciben más daño. A los jefes y a los que vuelan solo los frena.',
         use(h, x, z) {
           const r = this.aim, tt = 3.2 + .15 * h.lv;
           K.inR(x, z, r, e => { ST.charm(e, tt); ST.vuln(e, .2, tt + 1); C.hurt(e, 20 + 10 * h.lv, 'magic', h); });

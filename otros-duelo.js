@@ -39,13 +39,13 @@
   const COST = { rep: 50, esc: 60 }, RELOAD = 1.7, POWER_CD = 40;
   // cards: one of three between rounds, kept for the whole duel. max: how many times it can be taken
   const CARDS = {
-    roca: { name: 'Roca maciza', d: 'Tus rocas pegan +1', max: 2 },
+    roca: { name: 'Roca maciza', d: 'Tus rocas pegan +1 a los bloques', max: 2 },
     rec: { name: 'Recarga veloz', d: 'Recargas 15 % más rápido', max: 3 },
     pol: { name: 'Pólvora extra', d: 'Bombas más grandes y más seguidas', max: 2 },
     cat: { name: 'Catalejo', d: 'La guía de puntería llega mucho más lejos', max: 2 },
     mur: { name: 'Muros reforzados', d: 'Tu piedra y tu hierro aguantan +1', max: 2 },
     alb: { name: 'Albañiles', d: 'Reparar levanta 2 bloques más y cuesta menos', max: 2 },
-    cor: { name: 'Corona blindada', d: 'Tu corona aguanta 2 golpes más', max: 2 },
+    cor: { name: 'Corona blindada', d: 'Tu corona aguanta una roca más', max: 2 },
     tes: { name: 'Tesorero', d: 'Ganas 40 % más oro', max: 2 },
     ars: { name: 'Arsenal', d: 'Empiezas cada ronda con 2 municiones especiales', max: 2 },
     esc: { name: 'Escudo largo', d: 'Tu escudo dura 2 s más y cuesta menos', max: 2 },
@@ -514,7 +514,7 @@
   function hurtCrown(s, dmg, src) {
     const cr = S.sd[s].crown; if (S.ph !== 'play' || cr.hp <= 0) return 0;
     const hp = Math.max(0, cr.hp - Math.min(2, dmg)); if (src && src.pl >= 0 && S.pl[src.pl].side !== s) S.pl[src.pl].st.crown += cr.hp - hp;
-    A.ev('cr', s, hp, src ? src.pl : -1);
+    A.ev('cr', s, hp, src ? src.pl : -1, cr.hp - hp);
     if (hp <= 0) endRound(1 - s);
     return hp > 0 ? 1 : 2;
   }
@@ -734,7 +734,7 @@
   function newRound(n, first) {
     S.round = n; S.time = 0; S.sudden = 0; S.metI = 2.4; S.metT = 1.5; S.windT = rnd(9, 13); S.pzT = rnd(6, 9); S.bossT = 16; S.chain.clear(); S.hitS.clear(); S.sched.length = 0; S.over = null; for (const sd of S.sd) sd.nRep = sd.nSh = 0;
     const lay = ROUNDS[(n - 1 + S.rot) % 3], lays = S.coop ? ['clasico', PHASES[Math.min(2, n - 1)]] : [lay, lay], plus = [0, 0], cmax = [6, 6];
-    for (const p of S.pl) { if (!p.key) continue; plus[p.side] = Math.max(plus[p.side], card(p, 'mur')); cmax[p.side] = Math.max(cmax[p.side], 6 + 2 * card(p, 'cor')); }
+    for (const p of S.pl) { if (!p.key) continue; plus[p.side] += card(p, 'mur'); cmax[p.side] += 2 * card(p, 'cor'); }
     if (S.coop) { cmax[1] = [6, 8, 10][Math.min(2, n - 1)]; plus[1] = n >= 3 ? 1 : 0; S.pl[3].on = n >= 2; for (const p of S.pl) if (!p.key) p.slowK = [1.9, 1.7, 1.55][Math.min(2, n - 1)] * (p.ai.D === AI.hard ? .93 : 1); }
     for (const p of S.pl) {
       p.cd = p.rl = 1; p.frozen = 0; p.cdB = 5; p.cdT = 2.5; p.cdR = 0; p.armed = null; p.turbo = 0; p.big = 0; p.queue = null; p.cdP = first ? 18 : Math.min(p.cdP, 18); p.picked = 0;
@@ -772,7 +772,7 @@
   /* ---------- the machine ---------- */
   const AI = {
     easy: { sa: .1, sv: .085, wait: [1.5, 2.8], smart: .15, bomb: .2, tri: .25, sp: .3, shield: 0, rep: .12, pow: .15, prize: 0 },
-    normal: { sa: .055, sv: .045, wait: [.7, 1.5], smart: .6, bomb: .55, tri: .4, sp: .6, shield: .3, rep: .45, pow: .6, prize: .18 },
+    normal: { sa: .068, sv: .056, wait: [.9, 1.9], smart: .45, bomb: .45, tri: .35, sp: .5, shield: .22, rep: .35, pow: .45, prize: .12 },
     hard: { sa: .028, sv: .022, wait: [.15, .7], smart: 1, bomb: .9, tri: .6, sp: .9, shield: .7, rep: .85, pow: 1, prize: .4 }
   }, ANG = [.42, .6, .8, 1, 1.2];
   const brain = diff => ({ D: (diff && typeof diff === 'object' ? diff : AI[diff]) || AI.normal, wait: 2, n: 0, key: '', defT: .5, repT: 3 });
@@ -869,7 +869,7 @@
       d = d || {}; S.ph = ph; S.pt = d.t || 0;
       if (ph === 'intro' || d.first) {
         S.round = d.n; S.time = 0; S.sudden = 0; S.wind = FX.wind = d.w; clearAir();
-        for (const sd of S.sd) if (!(d.keep && !sd.s && S.built)) { sd.kept = 0; setLay(sd, d.lays[sd.s], d.plus[sd.s], d.cmax[sd.s]); } else { sd.kept = 1; sd.plus = d.plus[0]; sd.crown.max = Math.max(sd.crown.max, d.cmax[0]); }
+        for (const sd of S.sd) if (!(d.keep && !sd.s && S.built)) { sd.kept = 0; setLay(sd, d.lays[sd.s], d.plus[sd.s], d.cmax[sd.s]); } else { const up = d.plus[0] - sd.plus; if (up > 0) for (let i = 0; i < NC; i++) if (sd.mat[i] > 1 && sd.mat[i] !== CROWN) { sd.hp[i] += up; sd.mx[i] += up; } sd.kept = 1; sd.plus = d.plus[0]; sd.crown.max = Math.max(sd.crown.max, d.cmax[0]); }
         d.on.forEach((v, i) => { if (S.pl[i]) S.pl[i].on = !!v; });
         S.built = true; S.rise = 0; S.focus = null; S.slow = 0; S.opts = null; closeCards(); aim.on = 0;
         for (const p of S.pl) { p.cheer = p.sad = p.swing = 0; p.queue = null; }
@@ -921,8 +921,8 @@
       G.sfx('dc_fall'); shake(Math.min(.5, .15 + list.length * .03)); duckGuards(s); if (list.length >= 5) say(s, ['¡Se nos cae el castillo!', '¡Albañil!', '¡Eso no estaba en el contrato!', '¡Agárrense!']);
     },
     cs(s, i) { const sd = S.sd[s], cr = sd.crown; S.fallers = S.fallers.filter(f => !(f.s === s && f.m === CROWN)); sd.mat[i] = CROWN; cr.i = i; cr.c = i % GW; cr.y = cellY((i / GW) | 0); cr.fall = 0; dust(cellX(s, cr.c), cr.y - .4, '#ffd766', 8, 2.5); G.sfx('dc_thud'); },
-    cr(s, hp, pi) {
-      const sd = S.sd[s], cr = sd.crown, was = cr.hp, x = cellX(s, cr.c), y = cr.y, me = myPl(); cr.hp = hp; cr.hit = 1; sd.hurtT = .6;
+    cr(s, hp, pi, lost) {
+      const sd = S.sd[s], cr = sd.crown, was = hp + lost, x = cellX(s, cr.c), y = cr.y, me = myPl(); cr.hp = hp; cr.hit = 1; sd.hurtT = .6;
       if (hp < was) { G.ui.float('−' + (was - hp), x, y + .9, PZ + 1.3, 'combo'); dust(x, y, '#ffd766', 10, 3.2, .12); G.sfx('dc_crown'); shake(.3); if (me && me.side === s) vig('red', .3); cheerGuards(1 - s); if (hp > 0) say(1 - s, ['¡Toma!', '¡En toda la corona!', '¡Así se hace!', '¡Otra, otra!', '¡Qué puntería!']); }
       if (hp <= 0) { if (cr.i >= 0 && sd.mat[cr.i] === CROWN) sd.mat[cr.i] = 0; cr.i = -1; S.fallers = S.fallers.filter(f => !(f.s === s && f.m === CROWN)); debris(x, y, CROWN, 16, 7); dust(x, y, '#fff3b0', 26, 5, .16); ring(x, y, 5, 0xffe27a, .6); G.sfx('dc_crownbreak'); shake(.8); S.slow = 1.1; S.focus = { x, y, t: 2.6 }; vig('white', .12); }
     },
@@ -952,7 +952,7 @@
       if (z) { G.ui.float(txt, z.x, z.y + .7, PZ + 1.3, 'gold'); dust(z.x, z.y, z.kind ? '#ffffff' : '#ff5a4a', 14, 3.5, .13); G.sfx(z.kind ? 'dc_squawk' : 'dc_pop'); dropPrize(z); }
       if (p && p === me) {
         G.sfx('dc_prize'); vig('gold', .2); if (what === 'esp') { if (!A.host()) p.sp[k] += n; if (!p.armed) p.armed = k; }
-        A.toast(what === 'esp' ? AMMO[k].name + ' ×' + n + ': ' + AMMO[k].tip : what === 'turbo' ? 'Recarga turbo: disparas el doble de rápido un rato' : what === 'gig' ? 'Tiro gigante: tu próximo disparo pega el doble' : 'Premio: +' + n + ' de oro', 'good');
+        A.toast(what === 'esp' ? AMMO[k].name + ' ×' + n + ': ' + AMMO[k].tip : what === 'turbo' ? 'Recarga turbo: disparas el doble de rápido un rato' : what === 'gig' ? 'Tiro gigante: tu próximo disparo pega el doble a los bloques' : 'Premio: +' + n + ' de oro', 'good');
       }
     },
     pe(id) { const z = S.prizes.find(q => q.id === id); if (z) dropPrize(z); },
@@ -978,11 +978,11 @@
   }
   function padIn(type, e) {
     const p = myPl(); if (!S || !p) return;
-    if (type === 'down') { if (aim.on || S.ph !== 'play' || p.ai) return; aim.on = 1; aim.id = e.pointerId; aim.x0 = aim.x = e.clientX; aim.y0 = aim.y = e.clientY; aim.ok = aim.bad = 0; aim.tick = 0; p.queue = null; hintEl.classList.remove('on'); S.hintT = -1.5; return; }
+    if (type === 'down') { if (aim.on || A.paused || S.ph !== 'play' || p.ai) return; aim.on = 1; aim.id = e.pointerId; aim.x0 = aim.x = e.clientX; aim.y0 = aim.y = e.clientY; aim.ok = aim.bad = 0; aim.tick = 0; p.queue = null; hintEl.classList.remove('on'); S.hintT = -1.5; return; }
     if (!aim.on || e.pointerId !== aim.id) return;
     aim.x = e.clientX; aim.y = e.clientY; readAim(p);
     if (type === 'move') { const st = Math.round(aim.pow * 14); if (aim.ok && st !== aim.tick) { aim.tick = st; pullF = aim.pow; G.sfx('dc_pull'); if (st % 2 === 0) kit.buzz(4); } return; }
-    aim.on = 0; if (e.type === 'pointercancel') return;
+    aim.on = 0; if (e.type === 'pointercancel' || A.paused) return;
     if (aim.bad) { A.toast('Al revés: arrastra hacia atrás, como una resortera', ''); G.sfx('error'); return; }
     if (aim.ok) { aim.last = 1; aim.lx = aim.x - aim.x0; aim.ly = aim.y - aim.y0; release(p, r3(aim.ang), r3(aim.pow)); }
   }
@@ -1111,7 +1111,7 @@
     A.act('esp', { name: spk ? AMMO[spk].name : 'Especial', n: spk ? '×' + p.sp[spk] : '—', off: !spk, cls: spk && p.armed === spk ? 'arm' : '' });
     A.act('rep', { n: cost(p, 'rep'), off: !play || p.gold < cost(p, 'rep'), cd: p.cdR / 4 });
     A.act('esc', { n: sd.sh > 0 ? Math.ceil(sd.sh) + ' s' : sd.shCd > 0 ? Math.ceil(sd.shCd) : cost(p, 'esc'), off: !play || sd.sh > 0 || p.gold < cost(p, 'esc'), cd: sd.sh > 0 ? 0 : sd.shCd / 14, cls: sd.sh > 0 ? 'go' : '' });
-    A.act('pod', { n: p.cdP > 0 ? Math.ceil(p.cdP) : '★', cd: p.cdP / POWER_CD, cls: p.cdP <= 0 && play ? 'rdy' : '' });
+    A.act('pod', { n: p.cdP > 0 ? Math.ceil(p.cdP) : '★', cd: p.cdP / POWER_CD, cls: p.cdP <= 0 && play && !(p.frozen > 0) ? 'rdy' : '', off: p.frozen > 0 });
     const q = p.queue ? 'Cargando… sale en cuanto esté lista' : p.frozen > 0 ? 'Catapulta congelada: ' + Math.ceil(p.frozen) + ' s' : p.armed ? 'Cargada: ' + AMMO[p.armed].name + (AMMO[p.armed].tip ? ' (' + AMMO[p.armed].tip + ')' : '') : p.turbo > 0 ? 'Recarga turbo: ' + Math.ceil(p.turbo) + ' s' : p.big > 0 ? 'Tiro gigante listo: tu próximo disparo pega el doble' : '';
     A.tip(play && !A.over ? q : '');
   }
@@ -1222,7 +1222,7 @@
     else { const v = r.vs || (r.vs = { lucho: 0, yorka: 0 }); v[w ? 'yorka' : 'lucho']++; }
     A.saveRec();
     const st = i => d.st[i] || [], acc = i => st(i)[0] ? Math.round(st(i)[1] / st(i)[0] * 100) : 0, two = f => [0, 1].map(i => `<span class="dcv c${i}">${f(i)}</span>`).join('');
-    const rows = [['', two(i => esc(S.pl[i].name))], ['Tiros', two(i => st(i)[0])], ['Puntería', two(i => st(i)[0] ? acc(i) + ' %' : '—')], ['Bloques tirados', two(i => st(i)[2])], ['Mejor tiro', two(i => st(i)[3] + (st(i)[3] === 1 ? ' bloque' : ' bloques'))], ['Golpes a la corona', two(i => st(i)[4])], ['Premios cazados', two(i => st(i)[5])], ['Oro ganado', two(i => st(i)[6])], ['Reparaciones', two(i => st(i)[7])], ['Tiros parados con escudo', two(i => st(i)[9])]];
+    const rows = [['', two(i => esc(S.pl[i].name))], ['Tiros', two(i => st(i)[0])], ['Puntería', two(i => st(i)[0] ? acc(i) + ' %' : '—')], ['Bloques tirados', two(i => st(i)[2])], ['Mejor tiro', two(i => st(i)[3] + (st(i)[3] === 1 ? ' bloque' : ' bloques'))], ['Daño a la corona', two(i => st(i)[4])], ['Premios cazados', two(i => st(i)[5])], ['Oro ganado', two(i => st(i)[6])], ['Reparaciones', two(i => st(i)[7])], ['Tiros parados con escudo', two(i => st(i)[9])]];
     // the star of the duel, with a title for what it did best
     const score = i => st(i)[2] + st(i)[4] * 4 + st(i)[3] * 1.5 + st(i)[5] * 3 + acc(i) / 10, solo = A.o.mode === 'bot' && me, m = solo ? me.idx : score(1) > score(0) ? 1 : 0, val = k => k < 0 ? (st(m)[0] >= 8 ? acc(m) : 0) : st(m)[k], fig = FIG.find(f => val(f[0]) >= f[1]) || FIG[5];
     const sub = coop ? (w === 0 ? 'Las tres fases en ' + A.clock(d.t) : 'Llegaron a la fase ' + d.ph + ' de 3') : 'Rondas: ' + esc(S.pl[0].name) + ' ' + d.wins[0] + ' — ' + d.wins[1] + ' ' + esc(S.pl[1].name);
