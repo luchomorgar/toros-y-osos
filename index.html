@@ -20,7 +20,7 @@
 <meta property="og:image" content="https://luchomorgar.github.io/toros-y-osos/icons/icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="otros.css?v=12">
+<link rel="stylesheet" href="otros.css?v=12.2">
 <style>
 :root{ /* One bright world: sky behind, navy glass panels, gold accent. The HUD hugs the edges and the island owns the middle. */
   --sky1:#62bbff; --sky2:#d9f1ff; --panel:rgba(19,27,58,.88); --panel2:rgba(255,255,255,.1); --ink:#fff; --mute:#b9c5ea;
@@ -157,6 +157,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #tpStats dt{color:var(--mute)}#tpStats dd{margin:0;font-weight:700}#tpStats em{font-style:normal;color:var(--green)}
 #tp p{margin:0 0 9px;font-size:12.5px;color:var(--mute);line-height:1.25}
 #tp .row{display:flex;gap:8px}#tp .row .btn{flex:1;padding:7px 6px;font-size:14px}
+/* selling lives at the top, small and far from «Mejorar»: when a tower reached its last level the button under the finger used to sell it */
+#tpSell{position:relative;display:block;margin:0 0 7px;padding:3px 11px 4px;border-radius:999px;background:none;border:1.5px solid rgba(255,140,125,.55);color:#ffb3a8;font-weight:700;font-size:12.5px;line-height:1.35}#tpSell::after{content:"";position:absolute;inset:-5px -6px}#tpSell:active{background:rgba(255,140,125,.2)}
+@media (hover:hover){#tpSell:hover{background:rgba(255,140,125,.2)}}
+#tp .row.pick{display:none}
+@media (orientation:portrait){#tp .row{position:sticky;bottom:-12px;margin:0 -12px -12px;padding:6px 12px 12px;background:linear-gradient(rgba(23,32,68,0),#172044 10px);border-radius:0 0 16px 16px}}
+@media (orientation:portrait) and (max-height:700px){#tpDesc{display:none}}
 #tpX{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:var(--panel2);font-weight:800}
 #bottom{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:flex-end;padding:0 calc(10px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px));pointer-events:none}
 #bottom>*{pointer-events:auto}
@@ -203,16 +209,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 /* the big notice, clear of the cards: between them and the wave with the phone lying down, under them with the phone upright */
 @media (max-height:520px) and (orientation:landscape){#banner{left:calc(222px + env(safe-area-inset-left,0px));right:calc(186px + env(safe-area-inset-right,0px));top:26%}#banner b{font-size:calc(clamp(30px,5.6vw,46px)*var(--k,1))}}
 @media (max-width:560px) and (orientation:portrait){#banner{top:calc(300px + env(safe-area-inset-top,0px));padding:0 10px}}
-@media (max-height:520px){#tp{bottom:auto;top:46px;right:190px;padding:8px 10px 10px}#tpDesc{display:none}#tp header{margin-bottom:3px}#tp header img{width:36px;height:36px}#tp h3{font-size:15px}#tpStats{grid-template-columns:auto 1fr auto 1fr;font-size:12px;margin:2px 0 6px;gap:1px 7px}#tpStats dd{white-space:nowrap}#tp{width:290px}#tp .row .btn{padding:5px;font-size:13px}#cards{width:min(210px,30vw)}}
+@media (max-height:520px){#tpSell{margin-bottom:5px;padding:2px 10px 3px;font-size:12px}#tp{bottom:auto;top:46px;right:190px;padding:8px 10px 10px}#tpDesc{display:none}#tp header{margin-bottom:3px}#tp header img{width:36px;height:36px}#tp h3{font-size:15px}#tpStats{grid-template-columns:auto 1fr auto 1fr;font-size:12px;margin:2px 0 6px;gap:1px 7px}#tpStats dd{white-space:nowrap}#tp{width:290px}#tp .row .btn{padding:5px;font-size:13px}#cards{width:min(210px,30vw)}}
 @media (max-width:560px) and (orientation:portrait){#top{gap:4px}#top .pill small:first-child{display:none}.pill{padding:3px 8px}.seg button{min-width:26px;padding:2px 5px}#cards{top:132px;width:min(260px,70vw)}#tp .row .btn{white-space:nowrap;font-size:13px}#bottom{flex-wrap:wrap}.hcard{order:1}#bar{order:2;width:100%}#tp{bottom:150px}#tip{bottom:150px}}
 </style>
   <div id="tip" class="glass hidden"></div>
   <div id="tp" class="glass hidden">
     <button id="tpX" aria-label="Cerrar">×</button>
     <header><img id="tpImg" alt=""><div><h3 id="tpName"></h3><div id="tpLv"></div></div></header>
+    <button id="tpSell"></button>
     <dl id="tpStats"></dl><p id="tpDesc"></p>
     <div id="tpMode" class="hidden"></div><div id="tpBr" class="hidden"></div>
-    <div class="row"><button class="btn" id="tpUp"></button><button class="btn alt" id="tpSell"></button></div>
+    <div class="row"><button class="btn" id="tpUp"></button></div>
   </div>
   <div id="side"><button id="duo" class="hidden" aria-label="Poder en pareja"><span class="dIco"></span><small></small></button><button id="blk" class="hidden" aria-label="Poner un bloqueo en el camino" title="Bloqueo: tócalo y luego toca una casilla del camino"><span class="dIco"><svg viewBox="0 0 34 34"><path d="M5 27h24" stroke="#2a2d36" stroke-width="3" stroke-linecap="round"/><rect x="4" y="12" width="26" height="8" rx="2" fill="#ffc83d" stroke="#2a2d36" stroke-width="1.6"/><path d="M9 12l-4 8M17 12l-4 8M25 12l-4 8" stroke="#2a2d36" stroke-width="3"/><path d="M9 20v7M25 20v7" stroke="#8a8f9c" stroke-width="3"/></svg></span><small></small></button></div>
   <div id="gift" class="hidden"><div class="gsheet glass"><h3 id="giftT"></h3><p id="giftP"></p><div id="giftC"></div><button id="giftMin">Ver el mapa primero</button></div><button id="giftOpen" class="btn hidden">Elegir regalo</button></div>
@@ -396,7 +403,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 }
 @media (max-width:380px){.set{flex-wrap:wrap}.set .seg2,.set .seg3{width:100%}.set input[type=range]{width:100%}.modes button{font-size:14.5px}.hpick small{display:none}}
 </style>
-<link rel="stylesheet" href="especial.css?v=12">
+<link rel="stylesheet" href="especial.css?v=12.2">
 <div id="menu" class="menu">
   <section id="scrHome" class="home scr">
     <div class="logo" data-cover><h1>Toros <span>y Osos</span></h1><p>Defiendan la isla. Mejor en pareja.</p></div>
@@ -525,20 +532,20 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 <button id="endBack" class="btn hidden">Volver al resumen</button>
 </div>
 <script src="three.min.js"></script>
-<script src="vox.js?v=12"></script>
-<script src="world.js?v=12"></script>
-<script src="game.js?v=12"></script>
-<script src="especial.js?v=12"></script>
-<script src="mapa-troya.js?v=12"></script>
-<script src="mapa-navidad.js?v=12"></script>
-<script src="mapa-oficina.js?v=12"></script>
+<script src="vox.js?v=12.2"></script>
+<script src="world.js?v=12.2"></script>
+<script src="game.js?v=12.2"></script>
+<script src="especial.js?v=12.2"></script>
+<script src="mapa-troya.js?v=12.2"></script>
+<script src="mapa-navidad.js?v=12.2"></script>
+<script src="mapa-oficina.js?v=12.2"></script>
 <script src="peerjs.min.js"></script>
-<script src="net.js?v=12"></script>
-<script src="ui.js?v=12"></script>
-<script src="otros.js?v=12"></script>
-<script src="otros-horda.js?v=12"></script>
-<script src="otros-paint.js?v=12"></script>
-<script src="otros-duelo.js?v=12"></script>
-<script src="otros-calabozo.js?v=12"></script>
+<script src="net.js?v=12.2"></script>
+<script src="ui.js?v=12.2"></script>
+<script src="otros.js?v=12.2"></script>
+<script src="otros-horda.js?v=12.2"></script>
+<script src="otros-paint.js?v=12.2"></script>
+<script src="otros-duelo.js?v=12.2"></script>
+<script src="otros-calabozo.js?v=12.2"></script>
 </body>
 </html>

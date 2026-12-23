@@ -660,7 +660,7 @@
     pay(t) {
       if (t.lv === 3) return 150; let n = Math.round(Math.random() * [90, 155, 240, 0, 0][t.lv]);
       if (t.lv === 4) { if ((t.zero || 0) < 3 && Math.random() < .42) { t.zero = (t.zero || 0) + 1; n = 0; } else { t.zero = 0; n = 180 + Math.round(Math.random() * 270); } }
-      if (n < 6) { n = 0; C.ui('float', '«Hoy el mercado amaneció en rojo»', t.x, 1.4, t.z, 'life'); }
+      if (n < 6) { n = 0; C.ui('float', '+0', t.x, 1.4, t.z, 'life'); }
       return n;
     } });
 
@@ -676,49 +676,42 @@
   const every = (e, sec, first) => { if (e.c5 === undefined) e.c5 = first; return (e.c5 -= sec) <= 0; };
 
   K.addEnemy('oq', { name: 'Preguntita rápida', desc: '«¿Te puedo hacer una preguntita?» Débil… pero nunca viene sola: llegan por docenas.', hp: 28, spd: 1.1, gold: 4, melee: 3, fem: 1, make: crowd(mPregunta), col: '#dfe9ff' });
-  // What they say as they go, in a white balloon both phones show. Each line waits its turn, so that the corridor does not fill with talk.
-  const said = {}; let lastSay = -9;
-  function talk(key, text, x, y, z, gap = 6) {
-    const now = C.S.t; if (gap && ((said[key] > now - gap && said[key] <= now) || (lastSay > now - .8 && lastSay <= now))) return;
-    said[key] = lastSay = now; C.ui('float', text, r2(x), r2(y), r2(z), 'say');
+  // Only a few of them talk, and only the first of each kind in the whole game: a corridor full of balloons was tiring (asked by Lucho). He and Yorka never do.
+  const HOLA = { ov: '«¿Cómo vas?»', ohm: '«Es solo un cafecito.»', opi: '«¿Quieres ser tu propio jefe?»', ode: '«Te pago el viernes.»', oqu: '«¡Cayó la quincena!»', ofDueno: '«¿Y tú qué haces aquí?»' };
+  let holaT = 0;
+  function hello(dt) {
+    if ((holaT -= dt) > 0) return; holaT = .3; const p = plan(), h = p.h || (p.h = {});
+    for (const e of G.enemies) if (HOLA[e.type] && !h[e.type] && e.alive && e.d > 1) { h[e.type] = 1; C.ui('float', HOLA[e.type], r2(e.x), r2(e.y + e.g.H + .4), r2(e.z), 'say'); return; }
+    for (const o of G.props) if (HOLA[o.kind] && !h[o.kind] && o.at > 3) { h[o.kind] = 1; C.ui('float', HOLA[o.kind], r2(o.x), 2.3, r2(o.z), 'say'); return; }
   }
-  const says = (e, key, text, gap) => talk(key, text, e.x, e.y + e.g.H + .4, e.z, gap);
   const none = type => !G.enemies.some(o => o.alive && (Array.isArray(type) ? type.includes(o.type) : o.type === type));
 
-  K.addEnemy('ov', { name: '«¿Cómo vas?»', desc: 'Buenísima persona, y ese es el problema: pasa rodando en su silla cada cinco minutos «nomás a ver cómo vas». Corre muchísimo y esquiva al guardia, a los becarios y a cualquier bloqueo.', hp: 34, spd: 2.2, gold: 5, melee: 3, leap: 1, make: () => light(mComoVas()), col: '#f28a3c',
-    ai(e, dt) { if (e.hi || (e.c6 = (e.c6 || 0) - dt) > 0) return; e.c6 = .25; for (const p of G.props) if (p.block && d2(p.x, p.z, e.x, e.z) < 1) { e.hi = 1; says(e, 'ov1', '«¡Con permisito!»', 9); break; } },
-    onDie(e) { says(e, 'ov2', '«Bueno, te dejo trabajar.»', 14); }, onLeak(e) { says(e, 'ov3', '«¿Y ya merito?»', 8); } });
-  K.addEnemy('on', { name: 'Chisme', desc: '«Yo no te dije nada, pero…» Un avioncito de papel que vuela directo a los escritorios. Casi ninguna torre lo alcanza: solo la Engrapadora, Soporte técnico y el Café hirviendo.', hp: 38, spd: 1.9, gold: 6, fly: true, make: () => E.plane(), col: '#ffffff',
-    onLeak(e) { says(e, 'on', '«Yo no te dije nada, ¿eh?»', 8); } });
-  K.addEnemy('ox', { name: 'El grupo de la oficina', desc: '99+ mensajes sin leer, y la mitad son stickers de buenos días. Vuela, aguanta mucho y, al reventar, suelta cuatro chismes.', hp: 150, spd: 1.2, gold: 12, lives: 2, fly: true, big: 1, split: 4, child: 'on', make: mGrupo, col: '#1f9b8e',
-    ai(e) { if (!e.hi) { e.hi = 1; says(e, 'ox1', '«99+ mensajes sin leer»', 12); } }, onDie(e) { says(e, 'ox2', '«Saliste del grupo.»', 5); } });
-  const VER = ['oe', 'oe2', 'oe3'], verDie = e => { if (none(VER.concat('oh'))) says(e, 'oe', '«Oye… le cambiaron algo.»', 9); };
+  K.addEnemy('ov', { name: '«¿Cómo vas?»', desc: 'Buenísima persona, y ese es el problema: pasa rodando en su silla cada cinco minutos «nomás a ver cómo vas». Corre muchísimo y esquiva al guardia, a los becarios y a cualquier bloqueo.', hp: 34, spd: 2.2, gold: 5, melee: 3, leap: 1, make: () => light(mComoVas()), col: '#f28a3c' });
+  K.addEnemy('on', { name: 'Chisme', desc: '«Yo no te dije nada, pero…» Un avioncito de papel que vuela directo a los escritorios. Casi ninguna torre lo alcanza: solo la Engrapadora, Soporte técnico y el Café hirviendo.', hp: 38, spd: 1.9, gold: 6, fly: true, make: () => E.plane(), col: '#ffffff' });
+  K.addEnemy('ox', { name: 'El grupo de la oficina', desc: '99+ mensajes sin leer, y la mitad son stickers de buenos días. Vuela, aguanta mucho y, al reventar, suelta cuatro chismes.', hp: 150, spd: 1.2, gold: 12, lives: 2, fly: true, big: 1, split: 4, child: 'on', make: mGrupo, col: '#1f9b8e' });
+  const VER = ['oe', 'oe2', 'oe3'];
   K.addEnemy('oh', { name: '«Final_final_v3»', desc: 'La versión definitiva. Ahora sí. Viene amarrada con ligas que aguantan los primeros cinco golpes, y al romperse salen corriendo la «v4», la «ahora sí» y la «ahora sí la buena».', hp: 105, spd: .8, gold: 10, lives: 2, armor: .15, shield: 5, melee: 9, fem: 1, make: crowd(mFinal), col: KRA,
-    onHurt(e, amt) { if (e.sh <= 0 && !e.hi) { e.hi = 1; C.burst(e.x, .5, e.z, RED, 8, 2.4, .08); says(e, 'oh', '«Esta ya es la buena.»', 8); } return amt; },
+    onHurt(e, amt) { if (e.sh <= 0 && !e.hi) { e.hi = 1; C.burst(e.x, .5, e.z, RED, 8, 2.4, .08); } return amt; },
     onDie(e) { VER.forEach((k, i) => C.spawn(k, e.lane, Math.max(0, e.d - i * .38))); } });
-  ['«v4»', '«Ahora sí»', '«Ahora sí la buena»'].forEach((name, i) => K.addEnemy(VER[i], { name, desc: 'Salió de adentro de la «versión final». Chiquita, rápida y frágil.', hp: 22, spd: 1.6, gold: 2, melee: 3, fem: 1, make: () => light(mVersion(i)), col: ['#cfe6ff', '#ffe49a', '#c4efcc'][i], onDie: verDie }));
+  ['«v4»', '«Ahora sí»', '«Ahora sí la buena»'].forEach((name, i) => K.addEnemy(VER[i], { name, desc: 'Salió de adentro de la «versión final». Chiquita, rápida y frágil.', hp: 22, spd: 1.6, gold: 2, melee: 3, fem: 1, make: () => light(mVersion(i)), col: ['#cfe6ff', '#ffe49a', '#c4efcc'][i] }));
   // Each ant takes a coin every two seconds (see `ants` below); knocked down, it only gives back half of what it was carrying.
-  let cafes = 0;
   K.addEnemy('ohm', { name: 'Gasto hormiga', desc: '«Es solo un cafecito.» El enemigo número uno del departamento de Finanzas: llegan en fila y cada una va sacando monedas de tu oro mientras camina. Al tumbarla solo regresa la mitad de lo que se llevaba: mientras más pronto caiga, menos pierdes.', hp: 46, spd: 1.2, gold: 5, melee: 4, make: () => light(mHormiga()), col: ANT,
-    pay: e => 5 + Math.floor((e.took || 0) / 2),
-    ai(e) { if (!e.hi) { e.hi = 1; says(e, 'ohm', '«Es solo un cafecito.»', 14); } },
-    onLeak() { cafes++; const h = G.heroes.find(o => o.key === 'lucho' && o.ko <= 0), n = 30 + cafes * 4; if (h) talk('ohm2', '«¿Y este cargo de ' + n + ' cafés?»', h.x, 1.8, h.z, 12); } });
+    pay: e => 5 + Math.floor((e.took || 0) / 2) });
   K.addEnemy('opi', { name: 'El de la pirámide', desc: '«¿Quieres ser tu propio jefe?» No es una pirámide, es una oportunidad: cada cuatro segundos recluta a alguien para que camine con él. Márcalo primero o te llena el pasillo.', hp: 190, spd: .9, gold: 18, lives: 2, melee: 8, make: crowd(mPiramide), col: '#1fa0a8',
     ai(e, dt) {
-      if (!every(e, dt, 2.2)) return; if ((e.rec || 0) >= 6) { e.c5 = 7; says(e, 'opi2', '«No es pirámide, es multinivel.»', 9); return; }
+      if (!every(e, dt, 2.2)) return; if ((e.rec || 0) >= 6) { e.c5 = 7; return; }
       e.c5 = 4; e.rec = (e.rec || 0) + 1; const o = C.spawn('ore', e.lane, Math.max(0, e.d - .5 - (e.rec % 3) * .3)); o.pir = e.id; C.burst(o.x, .4, o.z, GO, 10, 2, .09); C.ringFx(e.x, e.z, 1, 0xffc83d, .4); C.sfx('ofRecluta');
-      if (e.rec % 3 === 2) says(e, 'opi2', '«No es pirámide, es multinivel.»', 9); else says(e, 'opi1', '«¿Quieres ser tu propio jefe?»', 7);
     },
-    onDie(e) { for (const o of G.enemies) if (o.alive && o.pir === e.id) ST.slow(o, .4, 30); says(e, 'opi3', '«Se cayó la pirámide.»', 3); } });      // without him, his people lose heart
+    onDie(e) { for (const o of G.enemies) if (o.alive && o.pir === e.id) ST.slow(o, .4, 30); } });      // without him, his people lose heart
   K.addEnemy('ore', { name: 'Recluta', desc: 'Ya renunció, ya compró su paquete de bienvenida y ya te mandó mensaje. Chiquito y rápido.', hp: 26, spd: 1.4, gold: 2, melee: 3, make: () => light(mRecluta()), col: '#9fe0e2' });
   // Those who run past with your money: the fastest of the whole floor. They take no lives; caught, they pay everything at once.
-  const corre = (key, o, hola, adios) => K.addEnemy(key, Object.assign({ tag: 'Trae dinero', spd: 4.8, gold: 10, lives: 0, melee: 0, leap: 1, cash: 1, pay: (e, s) => 60 + 8 * s.wave,
-    onEnter(e) { e.hp = e.max = Math.round(e.max * (1 + Math.max(0, C.S.wave - 9) * .08)); says(e, key, hola, 0); C.sfx('ofDinero'); C.ui('toast', '¡' + o.name + ' va corriendo! Si lo alcanzan, paga todo junto.'.replace('lo', o.fem ? 'la' : 'lo'), 'good'); },
-    onLeak(e) { talk(key + '2', adios, e.x, 1.7, e.z, 0); C.sfx('error'); } }, o));
+  const corre = (key, o) => K.addEnemy(key, Object.assign({ tag: 'Trae dinero', spd: 4.8, gold: 10, lives: 0, melee: 0, leap: 1, cash: 1, pay: (e, s) => 60 + 8 * s.wave,
+    onEnter(e) { e.hp = e.max = Math.round(e.max * (1 + Math.max(0, C.S.wave - 9) * .08)); C.sfx('ofDinero'); C.ui('toast', '¡' + o.name + ' va corriendo! Si lo alcanzan, paga todo junto.'.replace('lo', o.fem ? 'la' : 'lo'), 'good'); },
+    onLeak() { C.sfx('error'); } }, o));
   corre('ode', { name: 'El que te debe', desc: '«Te pago el viernes.» Hoy es viernes, y va saliendo con tenis nuevos y bolsas de compras. Nadie corre más rápido. No quita vidas: si lo alcanzas te paga todo con intereses; si se escapa, «se me pasó, el lunes sin falta».', hp: 185, make: mDebe, col: '#59636f',
-    onDie(e) { says(e, 'ode3', '«Te pagó. Con intereses.»', 0); C.burst(e.x, .8, e.z, GO, 26, 3.4, .12); C.sfx('ofDinero'); } }, '«Te pago el viernes.»', '«Se me pasó. El lunes sin falta.»');
+    onDie(e) { C.burst(e.x, .8, e.z, GO, 26, 3.4, .12); C.sfx('ofDinero'); } });
   corre('oqu', { name: 'La quincena', fem: 1, desc: 'Llega y se va. Un costal de dinero que pasa corriendo más rápido que nadie: si la alcanzas te la quedas completa; si no, ni la viste. No quita vidas.', hp: 165, spd: 5.1, make: mQuincena, col: '#c79a5c',
-    onDie(e) { C.burst(e.x, .8, e.z, GO, 32, 3.8, .12); C.sfx('ofDinero'); } }, '«¡Cayó la quincena!»', '«Y ya se fue la quincena.»');
+    onDie(e) { C.burst(e.x, .8, e.z, GO, 32, 3.8, .12); C.sfx('ofDinero'); } });
   K.addEnemy('oj', { name: 'Junta de seguimiento', desc: 'Una junta para darle seguimiento a la junta anterior. Las torres que tiene cerca se distraen y trabajan a media máquina. Márcala tocándola para acabar con ella primero.', hp: 150, spd: .85, gold: 14, melee: 6, jam: [2.6, .5], jamCol: '#ffffff', fem: 1, make: mJunta, col: WD });
   K.addEnemy('oy', { name: '«Ya que estás…»', desc: '«Ya que estás en eso, ¿me ayudas con otra cosita?» Empieza chiquito y no para de crecer: entre más tardes en despacharlo, más vida tiene (llega hasta el triple).', hp: 80, spd: 1, gold: 11, melee: 6, grow: .022, make: crowd(mFavor), col: '#fff8d0',
     ai(e) { if (e.sc > 1.83) { const q = Math.pow(1.83 / e.sc, 1 / .55); e.max *= q; e.hp *= q; e.sc = 1.83; } } });
@@ -764,10 +757,9 @@
       [.25, e => {      // the two halves carry on, each on its own, and now they are in a hurry
         e.alive = false; C.removeEnemy(e); if (C.S.focus === e.id) C.S.focus = 0; HALF.forEach((k, i) => C.spawn(k, e.lane, Math.max(0, e.d - i * .9)));
         C.ui('banner', '«Ya no quedaba qué recortar…»', '…y se recortó solo: ahora son dos mitades'); C.burst(e.x, 1.2, e.z, '#dfe5ee', 40, 4, .16); C.ringFx(e.x, e.z, 2.6, 0xffffff, .6); C.sfx('ofTijera'); G.cam.shake = .4;
-      }]],
-    onDie(e) { says(e, 'OR', '«Nos vemos el próximo trimestre.»', 0); } });
+      }]] });
   HALF.forEach((k, i) => K.addEnemy(k, { name: 'Media tijera', desc: 'Lo que quedó del Recorte: va más rápido y todavía quita 6 vidas.', hp: 300, spd: .85, gold: 190, lives: 6, armor: .2, melee: 24, big: 1, last: e => none(HALF.filter(q => q !== e.type).concat('OR')), make: () => mTijera(i ? -1 : 1), col: '#d8352e',
-    onDie(e) { if (!none(HALF)) return; G.cam.shake = .5; C.sfx('bossdie'); C.ui('toast', '¡Recorte de Presupuesto derrotado!', 'good'); says(e, 'OR', '«Nos vemos el próximo trimestre.»', 0); } }));
+    onDie(e) { if (!none(HALF)) return; G.cam.shake = .5; C.sfx('bossdie'); C.ui('toast', '¡Recorte de Presupuesto derrotado!', 'good'); } }));
   K.addEnemy('OJ', { name: 'Director General', art: 'el ', desc: 'Jefe final. No se levanta de su sillón ni para salir. Cada cuarto de vida que pierde hace una de las suyas: convoca una junta urgente (tus torres cercanas dejan de trabajar), se cambia de pasillo y, al final, decreta horas extra. Si llega a tu escritorio, hoy nadie sale.', hp: 2800, spd: .38, gold: 500, lives: 99, armor: .35, siege: 400, melee: 0, big: 1, boss: 1, make: mDirector, col: NAVY,
     phases: [
       [.75, e => {
@@ -837,11 +829,10 @@
       else g.armL.rotation.x = -.5 + Math.sin(p.t * 3) * .25;
     } };
   function stroll(p, dt, v) { p.at += v * dt; const len = G.world.paths[p.lane].len, q = C.roadPt(p.lane, p.at); p.x = q.x; p.z = q.z; p.a = Math.atan2(v < 0 ? -q.dx : q.dx, v < 0 ? -q.dz : q.dz); return p.at >= len - .5 || p.at <= .5; }
-  function bell(p, dt) { if (p.t < 9 && (p.c -= dt) <= 0) { p.c = 1.6; C.sfx('ofAlarma'); C.ringFx(p.x, p.z, 1.2, 0xff5a4a, .5); } if (stroll(p, dt, 1.75)) { C.burst(p.x, .8, p.z, '#ff5a4a', 20, 3, .12); talk('reloj', '«¡Riiiing!»', p.x, 1.8, p.z, 0); C.delProp(p); } }
+  function bell(p, dt) { if (p.t < 9 && (p.c -= dt) <= 0) { p.c = 1.6; C.sfx('ofAlarma'); C.ringFx(p.x, p.z, 1.2, 0xff5a4a, .5); } if (stroll(p, dt, 1.75)) { C.burst(p.x, .8, p.z, '#ff5a4a', 20, 3, .12); C.delProp(p); } }
   function owner(p, dt) {
     if (stroll(p, dt, p.v)) { p.v = -p.v; p.at = Math.max(.6, Math.min(G.world.paths[p.lane].len - .6, p.at)); }
     if ((p.c -= dt) <= 0) { p.c = .4; for (const e of G.enemies) if (e.alive && !e.def.boss && d2(e.x, e.z, p.x, p.z) < 2.6) ST.haste(e, 1.35, 1.2); }
-    if ((p.q -= dt) <= 0) { p.q = 11; talk('dueno', '«¿Y tú qué haces aquí?»', p.x, 2.3, p.z, 0); }
   }
   const visit = () => G.props.filter(p => walkers[p.kind]);
   function onWave(w) {
@@ -851,18 +842,18 @@
     if (!ev) { if (s.mk.key === 'entrega' || s.mk.key === 'dueno') C.setMarket(G.MARKET.flat); return; }
     C.setMarket(G.MARKET[ev]); C.ui('news', ev); const lane = Math.random() < .5 ? 'N' : 'S', q = C.roadPt(lane, 1), a = Math.atan2(q.dx, q.dz);
     if (ev === 'entrega') { C.addProp('ofReloj', q.x, q.z, { lane, at: 1.5, a, c: 0, tick: bell }); return ['¡Se adelantó la entrega!', '«Siempre sí era para hoy.»']; }
-    C.addProp('ofDueno', q.x, q.z, { lane, at: 1, a, v: .8, c: 0, q: 3, tick: owner }); C.sfx('ofDueno'); return ['¡Viene el dueño!', 'Todos corren para que los vean trabajando'];
+    C.addProp('ofDueno', q.x, q.z, { lane, at: 1, a, v: .8, c: 0, tick: owner }); C.sfx('ofDueno'); return ['¡Viene el dueño!', 'Todos corren para que los vean trabajando'];
   }
   function onDone(w) {
     const p = plan(), s = C.S, g = G.map.goal, k = s.mk.key;
-    for (const v of visit()) { if (v.kind === 'ofDueno') talk('dueno', '«Los felicito. Sigan así. ¿Quiénes son?»', v.x, 2.3, v.z, 0); C.burst(v.x, .8, v.z, '#ffffff', 16, 2.4, .12); C.delProp(v); }
-    if (k !== 'flat') { C.setMarket(G.MARKET.flat); if (k === 'entrega') talk('reloj', '«Entregado. ¿Lo puedes mandar en otro formato?»', g.x + 1.5, 2.4, g.z, 0); }
+    for (const v of visit()) { C.burst(v.x, .8, v.z, '#ffffff', 16, 2.4, .12); C.delProp(v); }
+    if (k !== 'flat') C.setMarket(G.MARKET.flat);
     const due = p.r.filter(q => q <= w); if (due.length) { p.r = p.r.filter(q => q > w); K.gold(200 * due.length, g.x, g.z); C.sfx('ofDinero'); C.ui('toast', '¡Llegó el reembolso! +' + 200 * due.length + ' de oro. (Solo tardó tres oleadas.)', 'good'); }
   }
-  let antT = 2;
+  let antT = 2, antN = 0, antK = 0;
   function ants(dt) {      // the little coffees: one coin each, every two seconds
     if ((antT -= dt) > 0) return; antT = 2; const s = C.S, l = G.enemies.filter(e => e.alive && e.type === 'ohm' && e.d > 1), n = Math.min(l.length, Math.floor(s.gold)); if (!n) return;
-    let a = l[0]; for (let i = 0; i < n; i++) { l[i].took = (l[i].took || 0) + 1; if (l[i].d > a.d) a = l[i]; } s.gold -= n; C.ui('float', '−' + n + ' de oro', a.x, a.g.H + .5, a.z, 'life');
+    let a = l[0]; for (let i = 0; i < n; i++) { l[i].took = (l[i].took || 0) + 1; if (l[i].d > a.d) a = l[i]; } s.gold -= n; antN += n; if (++antK % 2 === 0) { C.ui('float', '−' + antN + ' de oro', a.x, a.g.H + .5, a.z, 'life'); antN = 0; }
   }
 
   /* ---------- the powers of the two ---------- */
@@ -875,19 +866,17 @@
   };
   // The guard Yorka hires: he stops whoever comes down the corridor and lays about with his torch until his lunch break.
   function guardTick(p, dt) {
-    for (const e of G.enemies) if (e.def.cash && e.alive && !e.grab && d2(e.x, e.z, p.x, p.z) < 1) { e.grab = 1; ST.stun(e, 1.6); talk('guardia', '«¿A dónde tan rápido?»', p.x, 1.9, p.z, 0); C.sfx('ofPito'); }      // the only one who stops those who run past with the money
+    for (const e of G.enemies) if (e.def.cash && e.alive && !e.grab && d2(e.x, e.z, p.x, p.z) < 1) { e.grab = 1; ST.stun(e, 1.6); C.sfx('ofPito'); }      // the only one who stops those who run past with the money
     if ((p.acc += dt) < .8) return; p.acc = 0;
     const h = G.heroes[p.who], dmg = (10 + 4 * (h ? h.lv : 1)) * (1 + C.S.wave * .05); let n = 0, first = null;
     for (const e of G.enemies.slice()) { if (!e.alive || e.fly || d2(e.x, e.z, p.x, p.z) > 1.5) continue; first = first || e; ST.reveal(e, 2); C.hurt(e, dmg, 'phys', h); if (++n >= 3) break; }
     if (first) { p.st = (p.st + 1) % 1000; p.a = Math.atan2(first.x - p.x, first.z - p.z); p.g.rotation.y = p.a; }
   }
-  function guardEnd(p) { C.ui('float', p.hp <= 0 ? '«¡Esto no venía en mi contrato!»' : '«Es mi hora de comida»', p.x, 1.5, p.z, 'combo'); C.burst(p.x, .5, p.z, '#2b3a67', 10, 2, .1); }
+  function guardEnd(p) { C.burst(p.x, .5, p.z, '#2b3a67', 10, 2, .1); }
   // A power also hurts a little: a share of the health of each one, much less for a boss.
   const pinch = (e, h) => C.hurt(e, e.max * (e.def.boss ? .03 : .13 + .005 * h.lv), 'magic', h);
-  const NOPE = ['«NO»', '«Falta un dato.»', '«Le falta el sello.»', '«Venía en otro mes.»']; let nope = 0;
   const HEROES = {
     lucho: { role: 'Finanzas', proj: 'ofFactura', dmg: 15, rate: .7, range: 3.4, shot: 'ofTarjeta', make: o => dress(V.hero(o), 'lucho'),
-      onHit(h, e) { if (Math.random() < .14 && !(said.factura > C.S.t - 5 && said.factura <= C.S.t)) { const y = e.y + e.g.H + .3; talk('factura', NOPE[nope++ % 4], e.x, y, e.z, 5); } },
       ab: [{ id: 'ofPpt', name: 'Presentación de 80 diapositivas', cd: 22, aim: 2.3, col: 0x7dc4ff, icon: IC.ppt, desc: 'Elige una zona: todos los enemigos de ahí, caminen o vuelen, se quedan dormidos unos segundos y despiertan lentos. De paso les duele un poquito. Perfecta justo después de que Yorka los junte.',
         use(h, x, z) {
           const r = this.aim, tt = 2.6 + .12 * h.lv + (K.flag('ofDiapo') ? 1.5 : 0);
@@ -1365,7 +1354,7 @@
       // Nobody is held for ever (that would be a wave that never ends): each enemy lets itself be pushed back only so many cells in all
       // (garrafones, reboots, dinámicas), and shakes off a stun that drags on.
       step(dt) {
-        const now = C.S.t; ants(dt);
+        const now = C.S.t; ants(dt); hello(dt);
         for (const t of G.towers) if (t.ofAire > now) t.jam = Math.max(t.jam || 0, .35);      // the air conditioning was cut: everybody works slower
         for (const e of G.enemies) {
           if (!e.alive) continue;
@@ -1374,7 +1363,7 @@
           if (e.fly) continue;
           if (e.ofL === e.lane && e.d < e.ofD - .02) {
             const room = Math.max(0, (e.def.big ? 6 : 10) - (e.ofB || 0)), back = e.ofD - e.d;
-            if (back > room) { e.d = e.ofD - room; e.seg = 0; C.place(e, 0); if (!e.ofDug) { e.ofDug = 1; if (!(DEF.digT > now - 2 && DEF.digT <= now)) { DEF.digT = now; C.ui('float', '«¡Ya no me muevo!»', e.x, e.y + e.g.H + .4, e.z, 'combo'); } } }
+            if (back > room) { e.d = e.ofD - room; e.seg = 0; C.place(e, 0); }
             e.ofB = (e.ofB || 0) + Math.min(back, room);
           }
           e.ofD = e.d; e.ofL = e.lane;

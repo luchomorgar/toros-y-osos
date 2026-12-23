@@ -160,8 +160,13 @@
   }
   // The panel opens under the finger: the click of that same tap must not press one of its buttons (it used to sell or
   // upgrade the tower, or choose its speciality, by accident). The panel ignores clicks for a moment after it opens.
-  let tpAt = 0, tpT = null, tpL = -1;   // a tower that reaches its last common level changes the buttons under the finger: the second tap of a double tap sold it
-  tp.addEventListener('click', e => { if (performance.now() - tpAt < 380) { e.stopPropagation(); e.preventDefault(); } }, true);
+  let tpAt = 0, tpT = null, tpL = -1, sellAt = 0;   // a tower that reaches its last common level changes the buttons under the finger: the second tap of a double tap sold it
+  // The spot where someone has just tapped «Mejorar» (or a speciality) is deaf to any other button for a moment, and while the taps go on: the buttons move under the finger.
+  let hot = null; const heat = e => { hot = e && e.isTrusted ? { x: e.clientX, y: e.clientY, t: performance.now() + 900 } : null; };
+  tp.addEventListener('click', e => {
+    const now = performance.now(), near = hot && e.isTrusted && now < hot.t && Math.hypot(e.clientX - hot.x, e.clientY - hot.y) < 34 && !e.target.closest('#tpUp'); if (near) hot.t = now + 900;
+    if (near || now - tpAt < 380) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
   function selectTower(t) {
     if (t && t !== sel.tower) tpAt = performance.now();
     sel.build = null; sel.tower = t; sel.blk = false; setAim(null); for (const x of KEYS) btns[x].classList.remove('sel'); G.setGhost('m', null); showTip(''); terr();
@@ -177,7 +182,7 @@
     showTip(`<b>${ab.name}</b><br><span>Toca el lugar donde quieres usarla.</span>`);
   }
   function fillPanel() {
-    const t = sel.tower; if (!t) return; if (t === tpT && t.lv !== tpL && t.lv >= 2) tpAt = performance.now() + 250; tpT = t; tpL = t.lv; const d = t.def, lv = t.lv, nx = lv < 2 ? lv + 1 : -1, row = (a, v, n) => `<dt>${a}</dt><dd>${v}${n !== undefined && nx >= 0 && n !== v ? ` <em>→ ${n}</em>` : ''}</dd>`;
+    const t = sel.tower; if (!t) return; if (t === tpT && t.lv !== tpL) { sellAt = performance.now() + 900; if (t.lv >= 2) tpAt = performance.now() + 250; } tpT = t; tpL = t.lv; const d = t.def, lv = t.lv, nx = lv < 2 ? lv + 1 : -1, row = (a, v, n) => `<dt>${a}</dt><dd>${v}${n !== undefined && nx >= 0 && n !== v ? ` <em>→ ${n}</em>` : ''}</dd>`;
     $('#tpImg').src = TH[`t_${t.type}_${lv + 1}`]; $('#tpName').textContent = d.name; $('#tpLv').textContent = lv > 2 ? '★★★ ' + d.br[lv - 3].name : '★'.repeat(lv + 1) + '☆'.repeat(2 - lv); $('#tpDesc').textContent = lv > 2 ? d.br[lv - 3].desc : d.desc;
     let h = '';
     if (d.kit) { const R = KIT.rows(d, lv), N = nx >= 0 ? KIT.rows(d, nx) : []; for (const [a, v] of R) { const n = N.find(r => r[0] === a); h += row(a, v, n ? n[1] : undefined); } for (const n of N) if (!R.some(r => r[0] === n[0])) h += `<dt>${n[0]}</dt><dd><em>→ ${n[1]}</em></dd>`; h += d.income ? row('Ha generado', t.earned) : row('Bajas', t.kills); }
@@ -188,18 +193,18 @@
       h += row('Bajas', t.kills);
     }
     $('#tpStats').innerHTML = h;
-    const up = $('#tpUp'), brs = !!(d.kit && d.br && lv === 2), box = $('#tpBr'), md = $('#tpMode'); box.classList.toggle('hidden', !brs); up.classList.toggle('hidden', brs);
+    const up = $('#tpUp'), brs = !!(d.kit && d.br && lv === 2), box = $('#tpBr'), md = $('#tpMode'); box.classList.toggle('hidden', !brs); up.parentNode.classList.toggle('pick', brs);
     if (brs) { const cs = d.br.map((b, i) => G.upgradeCost(t, i)), sig = t.cx + ',' + t.cz + '|' + cs.map(c => c + (G.S.gold < c ? 'x' : '')).join(); if (box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = '<small>Elige su especialidad</small>' + d.br.map((b, i) => `<button class="brb" data-b="${i}"${G.S.gold < cs[i] ? ' disabled' : ''}><img alt="" src="${TH[`t_${t.type}_${4 + i}`]}"><span><b>${b.name}</b><small>${b.desc}</small></span><em>${coin} ${cs[i]}</em></button>`).join(''); } }
     else { box.dataset.sig = ''; const c = G.upgradeCost(t); up.innerHTML = c ? `Mejorar ${coin} ${c}` : 'Nivel máximo'; up.disabled = !c || G.S.gold < c; }
     const aims = !!d.kit && !d.strong && !d.noMode && AIMS.includes(d.mech), ms = aims ? t.cx + ',' + t.cz + '|' + (t.mode || 0) : ''; md.classList.toggle('hidden', !aims);
     if (md.dataset.sig !== ms) { md.dataset.sig = ms; md.innerHTML = aims ? '<small>Apunta al</small>' + MODES.map((m, i) => `<button data-m="${i}" class="${(t.mode || 0) === i ? 'on' : ''}">${m}</button>`).join('') : ''; }
     $('#tpSell').innerHTML = `Vender +${G.sellValue(t)}`; tp.classList.remove('hidden');
   }
-  $('#tpUp').onclick = () => { const t = sel.tower; if (t && G.upgrade(t)) selectTower(t); else G.sfx('error'); };
+  $('#tpUp').onclick = e => { heat(e); const t = sel.tower; if (t && G.upgrade(t)) selectTower(t); else G.sfx('error'); };
   const MODES = ['Primero', 'Fuerte', 'Débil', 'Último'], AIMS = ['shot', 'lob', 'chain', 'beam', 'warp', 'strike'];
-  $('#tpBr').onclick = e => { const b = e.target.closest('.brb'), t = sel.tower; if (!b || !t) return; if (G.upgrade(t, +b.dataset.b)) selectTower(t); else G.sfx('error'); };
+  $('#tpBr').onclick = e => { const b = e.target.closest('.brb'), t = sel.tower; if (!b || !t) return; heat(e); if (G.upgrade(t, +b.dataset.b)) selectTower(t); else G.sfx('error'); };
   $('#tpMode').onclick = e => { const b = e.target.closest('button'), t = sel.tower; if (!b || !t) return; G.sfx('click'); G.cmdX('mode', activeHero(), t.cx, t.cz, +b.dataset.m); t.mode = +b.dataset.m; fillPanel(); };
-  $('#tpSell').onclick = () => { if (sel.tower) { G.sell(sel.tower); selectTower(null); } };
+  $('#tpSell').onclick = () => { if (sel.tower && performance.now() > sellAt) { G.sell(sel.tower); selectTower(null); } };
   $('#tpX').onclick = () => selectTower(null);
 
   /* ---------- hero cards ---------- */

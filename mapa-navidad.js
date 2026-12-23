@@ -503,7 +503,8 @@
     C.sfx('throw');
   }
   const QS = ['¿Y el novio?', '¿Y la boda para cuándo?', '¿Y los hijos?', '¿Ya comiste?', '¿Te sirvo otro plato?', '¿Y tu trabajo, bien?', '¿No tienes frío?', '¿Me arreglas el celular?', '¿Ya no me saludas?'];
-  function auntAi(e, dt) { if ((e.nt = (e.nt === undefined ? rnd(1, 3) : e.nt) - dt) > 0) return; e.nt = rnd(4.5, 7.5); C.ui('float', pickOf(QS), e.x, e.y + e.g.H + .5, e.z, 'combo'); if (Math.random() < .5) C.sfx('nvTia'); }
+  function auntAi(e, dt) { if ((e.nt = (e.nt === undefined ? rnd(1, 3) : e.nt) - dt) > 0) return; e.nt = rnd(4.5, 7.5); const k = C.S.kx || (C.S.kx = {}); if (!k.tia) { k.tia = 1; C.ui('float', pickOf(QS), e.x, e.y + e.g.H + .5, e.z, 'combo'); }      // only the first aunt of the game says it aloud
+    if (Math.random() < .5) C.sfx('nvTia'); }
 
   K.addEnemy('nc', { name: 'Carbón', desc: 'Lo que les toca a quienes se portaron mal. Débil, pero viene por costales.', hp: 30, spd: 1.05, gold: 4, melee: 4, make: () => coal(), col: '#3a3a42' });
   K.addEnemy('na', { name: 'Galleta de jengibre', desc: '«¡Corre, corre, que no me alcanzas!» Rapidísima: salta por encima de tus cascanueces y de cualquier bloqueo.', hp: 36, spd: 2.2, gold: 5, melee: 4, leap: 1, fem: 1, make: cookie, col: '#b5753a' });
@@ -535,7 +536,7 @@
       [.33, e => { out(e, [['nq', 7]]); ST.haste(e, 1.5, 6); C.ui('banner', '¡Toda la ratonera!', 'Y el rey sale corriendo'); C.ringFx(e.x, e.z, 2.6, 0xb9b9c4, .7); C.sfx('charge'); }]] });
   K.addEnemy('NC', { name: 'General Cascarrabias', art: 'el ', desc: 'Jefe. El cascanueces que se cansó de romper nueces. Su «¡CRAC!» aturde a las torres cercanas y, cada tanto, grita «¡Firmes!» y vuelve a levantar su escudo: lo rápido o lo que quema es lo que le duele. A media vida llama a su guardia.', hp: 600, spd: .6, gold: 300, lives: 10, armor: .35, shield: 8, melee: 40, roar: [3.2, 2.5], roarMsg: '¡CRAC! El General dejó aturdidas tus torres.', big: 1, boss: 1,
     make: sol({ s: .105, coat: '#4a2a6a', trim: GO, hat: '#221a2a', plume: RED, eye: '#ff3b30', pants: '#2a2430', hair: '#b9b3c4', shield: '#6a3a8a', long: 9, extra(b, L, y) { b.push([0, .6, -2.3, 7, L + 4.2, .6, '#8a1c2a'], [0, L + 4.2, -2.1, 7.4, .8, 1.2, GO], [-2, L + 2.6, 1.75, 1, 1, .2, GO], [-2, L + 1.4, 1.75, .8, .8, .2, '#c9ccd4']); } }), col: '#4a2a6a',
-    ai(e, dt) { if ((e.ns = (e.ns === undefined ? 9 : e.ns) - dt) > 0) return; e.ns = 10; e.sh = 8; C.ui('float', '¡Firmes!', e.x, e.y + e.g.H + .5, e.z, 'lvl'); C.ringFx(e.x, e.z, 1.4, 0xffc83d, .5); C.sfx('nvCrac'); },
+    ai(e, dt) { if ((e.ns = (e.ns === undefined ? 9 : e.ns) - dt) > 0) return; e.ns = 10; e.sh = 8; if (!e.nf) { e.nf = 1; C.ui('float', '¡Firmes!', e.x, e.y + e.g.H + .5, e.z, 'lvl'); } C.ringFx(e.x, e.z, 1.4, 0xffc83d, .5); C.sfx('nvCrac'); },
     phases: [[.5, e => { ST.haste(e, 1.5, 6); out(e, [['ne', 5]]); C.ui('banner', '¡A mí la guardia!', 'El General llama a sus renegados'); C.ringFx(e.x, e.z, 2.4, 0xffc83d, .7); C.sfx('charge'); }]] });
   const sack = (e, list, msg) => { out(e, list); C.fxk('humo', r2(e.x), r2(e.z)); G.cam.shake = Math.max(G.cam.shake, .3); if (msg) C.ui('toast', msg, 'bad'); };
   K.addEnemy('NK', { name: 'Krampus', desc: 'Jefe final: el que viene por los que se portaron mal. Azota tus torres con sus cadenas; a tres cuartos de vida las sacude todas a la vez, a la mitad vacía su canasto y, cuando le queda poco, apaga TODAS las luces del pueblo y se enfurece. Si llega al árbol, se acabó la Navidad.', hp: 1600, spd: .38, gold: 500, lives: 99, armor: .3, siege: 400, melee: 45, enrage: [.25, 1.45], big: 1, boss: 1, make: krampus, col: '#3a2a22',
