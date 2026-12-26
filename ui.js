@@ -379,9 +379,9 @@
   // The online room: which game the two play. The owner chooses; the partner sees the owner's choice (it comes in the lobby message).
   const inRoomUI = () => online && !!Net.role && !!G.arc;
   const roomGame = () => !inRoomUI() ? 'td' : !ro() ? G.arc.roomGame() : lobby.game && G.arc.games[lobby.game] ? lobby.game : 'td';
-  const GCOL = { td: ['#3f9b4f', '#1b4a35'], horda: ['#cf5f2c', '#52210f'], paint: ['#3a6fd8', '#1b2862'], duelo: ['#b8862a', '#4a330b'], calabozo: ['#7a55c8', '#2a1c52'] };
+  const GCOL = { td: ['#3f9b4f', '#1b4a35'], horda: ['#cf5f2c', '#52210f'], paint: ['#3a6fd8', '#1b2862'], duelo: ['#b8862a', '#4a330b'], calabozo: ['#7a55c8', '#2a1c52'], nubes: ['#4a9be0', '#1d4a86'] };
   function drawGames(cur) {
-    const A = G.arc, img = { td: TH.t_archer_3, horda: TH.e_o, paint: hth(heroPick), duelo: TH.t_cannon_3, calabozo: TH.e_sk };
+    const A = G.arc, img = { td: TH.t_archer_3, horda: TH.e_o, paint: hth(heroPick), duelo: TH.t_cannon_3, calabozo: TH.e_sk, nubes: A.games.nubes && A.games.nubes.pic ? A.games.nubes.pic() : '' };
     const L = [['td', 'Toros y Osos', 'Defensa de torres']].concat(A.order.map(k => [k, A.games[k].name, A.short[k] || '']));
     $('#games').innerHTML = L.map(([k, name, sub]) => { const c = GCOL[k] || ['#4a5a9a', '#232c55']; return `<button class="gpick${k === cur ? ' on' : ''}" data-game="${k}" style="--g1:${c[0]};--g2:${c[1]}" aria-pressed="${k === cur}"${ro() && k !== cur ? ' disabled' : ''}>${k !== 'td' ? '<span class="beta">Beta</span>' : ''}<b>${name}</b><small>${sub}</small>${img[k] ? `<img alt="" src="${img[k]}">` : ''}</button>`; }).join('');
     if (cur !== 'td') A.drawRoom($('#arcRoom'), cur, ro(), lobby.ag); else $('#arcRoom').innerHTML = '';

@@ -386,7 +386,7 @@
   Net.on('left', () => { if (A.on && A.net) { A.stop(); A.note('Se cerró la sala'); } });
   // A note on the menu, for when the game is already put away: on the Otros juegos screen, or in the online room.
   A.note = t => { const n = $('#moreNote'); if (n && !$('#scrMore').classList.contains('hidden')) { n.textContent = t; n.classList.remove('hidden'); } else if (kit.note) kit.note(t); };
-  A.AV = 8;
+  A.AV = 9;
   // What a player asks for: the phone that runs the game does it.
   A.cmd = function (c, d) { if (A.net === 'guest') sendArc({ a: 'c', c, d: d || {} }); else if (gm.cmd && A.my) gm.cmd(A.my, c, d || {}); };
   A.host = () => A.net !== 'guest';
@@ -414,7 +414,7 @@
     gm.init(o); insN = 0;
     A.my = A.my || heroes[0]; A.my.local = true; for (const h of heroes) if (h !== A.my && A.net && !h.bot) h.remote = true;
     const c = G.cam; c.yaw = 0; c.pitch = PITCH; c.ty = 0; c.tx = A.my.x; c.tz = A.my.z; c.shake = 0; camera(1);
-    if (kit.touchy && innerHeight > innerWidth) setTimeout(() => { if (A.on) A.toast('Tip: gira el celular, se juega mejor acostado', ''); }, 1200);
+    if (kit.touchy && innerHeight > innerWidth && !game.port) setTimeout(() => { if (A.on) A.toast('Tip: gira el celular, se juega mejor acostado', ''); }, 1200);
   };
   // Start a game from the menu. With the partner, tell their phone to come along.
   A.launch = function (key, mode, diff, map, keep) {
@@ -544,7 +544,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   A.drawMenu = function () {
     const body = $('#moreBody'); if (!body) return; const on = Net.connected && Net.role, me = kit.hero(), opt = A.rec('opt'), diff = opt.diff || 'normal';
-    let h = '<p class="note">Cuatro juegos que siguen en prueba. Se juegan mejor con el <b>celular acostado</b>: el pulgar izquierdo camina y el derecho apunta.</p><p class="note hidden" id="moreNote" style="color:#ffd27a;font-weight:800"></p>';
+    let h = '<p class="note">Cinco juegos que siguen en prueba. Se juegan mejor con el <b>celular acostado</b>; la Batalla entre Nubes, también de pie.</p><p class="note hidden" id="moreNote" style="color:#ffd27a;font-weight:800"></p>';
     h += on ? `<div class="gline on"><span>En línea con ${esc(kit.pName())}. Tú eres ${HERO[me].name}.</span></div>` : `<div class="gline"><span>Juegas con</span><div class="seg2" id="moreHero"><button data-h="lucho"${me === 'lucho' ? ' class="on"' : ''}>Lucho</button><button data-h="yorka"${me === 'yorka' ? ' class="on"' : ''}>Yorka</button></div></div>`;
     h += `<div class="gline"><span>La máquina juega</span><div class="seg3" id="moreDiff">${[['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']].map(d => `<button data-d="${d[0]}"${d[0] === diff ? ' class="on"' : ''}>${d[1]}</button>`).join('')}</div></div>`;
     for (const k of A.order) {
